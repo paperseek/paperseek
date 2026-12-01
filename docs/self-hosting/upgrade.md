@@ -82,9 +82,9 @@ The journal ranking tables download from GitHub on the first search into a `jour
 
 Reviews that have no written sections yet extract evidence again the next time you generate the outline, which uses your writing model once more. Reviews with written sections keep their evidence.
 
-The supplied `compose.yaml` publishes the port on 127.0.0.1 only and answers only to this machine's names. If you open PaperSeek from another device, take the new `compose.yaml`, set `PAPERSEEK_HOST=0.0.0.0` and `PAPERSEEK_ALLOWED_HOSTS` to the name or address you use in `.env`, and protect access as described in [Network access](index.md#network-access).
+The supplied `compose.yaml` publishes the port on 127.0.0.1 only. If you open PaperSeek from another device, take the new `compose.yaml`, set `PAPERSEEK_HOST=0.0.0.0` in `.env`, and protect access as described in [Network access](index.md#network-access).
 
-`paperseek serve` listens on this machine only unless told otherwise, and then answers only to `localhost`, `127.0.0.1` and `[::1]`. If you reach it under another name, for example through a reverse proxy or a forwarded port, set `PAPERSEEK_ALLOWED_HOSTS` to that name.
+PaperSeek answers to `localhost` and to IP addresses. If you open it under a host name, for example a reverse proxy's domain or `my-computer.local`, set `PAPERSEEK_ALLOWED_HOSTS` to that name; see [Network access](index.md#network-access).
 
 ## Roll back
 

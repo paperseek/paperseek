@@ -91,7 +91,7 @@ def create_app(
     deployment_settings: CommunityDeploymentSettings | None = None,
     credential_store: EncryptedRunCredentialStore | None = None,
     review_execution_resolver: Callable[[RunDetail, CancellationToken], ReviewExecution] | None = None,
-    # Host names the server answers to besides loopback ones; None answers to any name.
+    # Host names the server answers to besides localhost and IP addresses; None answers to any name.
     allowed_hosts: frozenset[str] | None = None,
 ) -> FastAPI:
     database = Path(database_path).expanduser().resolve()

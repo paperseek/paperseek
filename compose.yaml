@@ -10,9 +10,6 @@ services:
     env_file:
       - path: .env
         required: false
-    environment:
-      # Host names the server answers to besides this machine's own; list yours in .env to open it from elsewhere.
-      PAPERSEEK_ALLOWED_HOSTS: ${PAPERSEEK_ALLOWED_HOSTS:-localhost}
     volumes:
       - paperseek-data:/var/lib/paperseek
 

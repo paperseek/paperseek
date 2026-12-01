@@ -30,7 +30,8 @@ class CommunityDeploymentSettings(BaseModel):
     proxy: ProxyPolicy = Field(default_factory=ProxyPolicy, repr=False, exclude=True)
     # Searches and reviews that run at the same time; 0 removes the limit.
     max_concurrent_runs: int = Field(default=4, ge=0)
-    # Host names the server is reached under besides loopback ones, such as a reverse proxy's public name.
+    # Host names the server is reached under besides localhost and IP addresses, such as a reverse
+    # proxy's public name; "*" accepts any name.
     allowed_hosts: frozenset[str] = frozenset()
 
     @field_validator("llm_base_url")

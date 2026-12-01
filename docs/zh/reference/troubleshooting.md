@@ -81,7 +81,7 @@ PaperSeek 服务的积分与上游服务商的余额是两套限制，增加其�
 
 ### 用其他主机名访问 PaperSeek
 
-`host_not_allowed`（HTTP 421）表示访问用的主机名不在服务接受的范围内，错误信息里会写出服务收到的主机名。只监听本机的服务和用 Docker Compose 部署的服务，在列出更多名字之前只接受 `localhost`、`127.0.0.1` 和 `[::1]`。`cross_site_request`（HTTP 403）表示修改请求来自 PaperSeek 之外的页面；经过反向代理、且用的是普通 HTTP 地址时，如果代理替换了 `Host` 头或去掉了其中的端口，也会出现这个错误。
+`host_not_allowed`（HTTP 421）表示访问 PaperSeek 时用了它不认识的主机名，错误信息里会写出服务收到的主机名。服务接受 `localhost`、IP 地址，以及 `PAPERSEEK_ALLOWED_HOSTS` 中列出的名字。`cross_site_request`（HTTP 403）表示修改请求来自 PaperSeek 之外的页面；经过反向代理、且用的是普通 HTTP 地址时，如果代理替换了 `Host` 头或去掉了其中的端口，也会出现这个错误。
 
 两种情况都把这个主机名加入 `PAPERSEEK_ALLOWED_HOSTS` 后重启。见[网络访问](../self-hosting/index.md#network-access)。
 

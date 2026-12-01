@@ -81,7 +81,7 @@ For separate processes, confirm both API and worker use the same database.
 
 ### PaperSeek is opened under another host name
 
-`host_not_allowed` (HTTP 421) means the address is not one the server answers to; the message names the host it received. A server that listens on this machine only, and a Docker Compose deployment, accept `localhost`, `127.0.0.1` and `[::1]` until more are listed. `cross_site_request` (HTTP 403) means a change was requested by a page that is not PaperSeek's own; behind a reverse proxy on a plain HTTP address it also appears when the proxy replaces the `Host` header or drops its port.
+`host_not_allowed` (HTTP 421) means PaperSeek was opened under a host name it does not know; the message names the host it received. It answers to `localhost`, to IP addresses, and to the names in `PAPERSEEK_ALLOWED_HOSTS`. `cross_site_request` (HTTP 403) means a change was requested by a page that is not PaperSeek's own; behind a reverse proxy on a plain HTTP address it also appears when the proxy replaces the `Host` header or drops its port.
 
 In both cases add the host name to `PAPERSEEK_ALLOWED_HOSTS` and restart. See [network access](../self-hosting/index.md#network-access).
 

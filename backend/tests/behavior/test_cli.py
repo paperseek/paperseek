@@ -215,7 +215,7 @@ class M4CliProductEntryContract(unittest.TestCase):
     def test_serve_no_worker_accepts_but_does_not_claim_runs(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
             database = Path(temp) / "paperseek.db"
-            with patch.dict("os.environ", {"PAPERSEEK_ALLOWED_HOSTS": "2001:db8::5, https://papers.example:8443"}, clear=True):
+            with patch.dict("os.environ", {"PAPERSEEK_ALLOWED_HOSTS": "other.example, https://papers.example:8443"}, clear=True):
                 settings = CommunityDeploymentSettings.from_environment()
             with patch("uvicorn.run") as run:
                 exit_code = cli_main(
@@ -225,17 +225,18 @@ class M4CliProductEntryContract(unittest.TestCase):
                         str(database),
                         "--no-worker",
                         "--host",
-                        "LOCALHOST",
+                        "0.0.0.0",
                     ],
                     deployment_settings=settings,
                     execution_resolver=_fixed_resolver,
                 )
             app = run.call_args.args[0]
             with TestClient(app, base_url="http://127.0.0.1:8765") as client:
-                # Listening on this machine only, the server answers to loopback names and the listed ones.
+                # Whatever address it listens on, the server answers to addresses, localhost and the listed names:
+                # a domain re-pointed at this machine arrives under its own name.
                 self.assertEqual(client.get("/health", headers={"Host": "rebound.example:8765"}).status_code, 421)
-                for listed in ("papers.example", "[2001:db8::5]:8765"):
-                    self.assertEqual(client.get("/health", headers={"Host": listed}).status_code, 200)
+                for known in ("papers.example", "192.168.1.20:8765", "[2001:db8::5]:8765", "localhost:8765"):
+                    self.assertEqual(client.get("/health", headers={"Host": known}).status_code, 200)
                 response = client.post(
                     "/api/v1/runs",
                     # A proxy that replaces Host still forwards the page's Origin, here the listed name.
@@ -246,6 +247,12 @@ class M4CliProductEntryContract(unittest.TestCase):
                 run_id = response.json()["id"]
                 asyncio.run(asyncio.sleep(0.1))
                 detail = client.get(f"/api/v1/runs/{run_id}").json()
+            # "*" accepts any host name, for a deployment that is public anyway.
+            with patch("uvicorn.run") as run:
+                cli_main(["serve", "--database", str(database), "--no-worker"], execution_resolver=_fixed_resolver,
+                         deployment_settings=settings.model_copy(update={"allowed_hosts": frozenset({"*"})}))
+            with TestClient(run.call_args.args[0]) as client:
+                self.assertEqual(client.get("/health", headers={"Host": "rebound.example"}).status_code, 200)
 
         self.assertEqual(exit_code, 0)
         self.assertEqual(detail["status"], "queued")

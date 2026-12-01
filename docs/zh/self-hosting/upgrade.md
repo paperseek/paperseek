@@ -82,9 +82,9 @@ paperseek serve --database /data/paperseek/paperseek.db
 
 尚未写出正文的综述，下次生成大纲时会重新提取证据，因此会再次调用写作模型；已有正文的综述保留原有证据。
 
-随附的 `compose.yaml` 只向本机 127.0.0.1 发布端口，并且只接受本机的主机名。如需从其他设备访问，请使用新的 `compose.yaml`，在 `.env` 中设置 `PAPERSEEK_HOST=0.0.0.0`，把访问用的名字或地址写入 `PAPERSEEK_ALLOWED_HOSTS`，并按[网络访问](index.md#network-access)中的说明保护访问。
+随附的 `compose.yaml` 只向本机 127.0.0.1 发布端口。如需从其他设备访问，请使用新的 `compose.yaml`，在 `.env` 中设置 `PAPERSEEK_HOST=0.0.0.0`，并按[网络访问](index.md#network-access)中的说明保护访问。
 
-`paperseek serve` 默认只监听本机，此时只接受 `localhost`、`127.0.0.1` 和 `[::1]`。如果通过其他名字访问，例如经过反向代理或端口转发，请把这个名字写入 `PAPERSEEK_ALLOWED_HOSTS`。
+PaperSeek 接受 `localhost` 和 IP 地址。如果用主机名访问，例如反向代理的域名或 `my-computer.local`，请把这个名字写入 `PAPERSEEK_ALLOWED_HOSTS`，见[网络访问](index.md#network-access)。
 
 ## 回退
 

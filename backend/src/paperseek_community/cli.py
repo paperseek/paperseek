@@ -33,7 +33,6 @@ from paperseek_community.persistence import (
     migrate_database,
     migrate_v0_2_database,
 )
-from paperseek_community.request_guard import configured_name, is_loopback
 from paperseek_community.settings import CommunityDeploymentSettings
 from paperseek_community.workspace_settings import WorkspaceSettingsStore
 from paperseek_app.source_catalog import SOURCE_BY_ID
@@ -188,9 +187,7 @@ def main(
                 static_dir=community_static_dir(),
                 deployment_settings=settings,
                 credential_store=credentials,
-                # Opened to the network, the server checks host names only when some are listed.
-                allowed_hosts=(settings.allowed_hosts
-                               if settings.allowed_hosts or is_loopback(configured_name(args.host)) else None),
+                allowed_hosts=settings.allowed_hosts,
             ),
             host=args.host,
             port=args.port,

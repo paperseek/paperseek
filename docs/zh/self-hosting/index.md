@@ -75,19 +75,17 @@ paperseek worker --database /srv/paperseek/paperseek.db
 社区版没有登录，因此服务会检查浏览器请求的来源：
 
 - 其他网站的页面发起的修改请求会被拒绝，返回 HTTP 403。脚本等不经过浏览器调用 API 的程序不受影响。
-- 只监听本机时，服务只接受 `localhost`、`127.0.0.1` 和 `[::1]` 这几个主机名，用其他主机名访问会返回 HTTP 421。
+- 服务接受 `localhost` 和 IP 地址，例如 `127.0.0.1` 或 `192.168.1.20`。用其他主机名访问会返回 HTTP 421，因为恶意域名可以被指向这台电脑。
 
-需要用其他名字访问时，例如经过反向代理或端口转发，把这个名字写入 `PAPERSEEK_ALLOWED_HOSTS` 后重启。多个名字用逗号分隔：
+需要用主机名访问时，例如反向代理的域名或这台电脑在网络上的名字，把这个名字写入 `PAPERSEEK_ALLOWED_HOSTS` 后重启。多个名字用逗号分隔。`*` 表示接受任何名字，适合本来就公开的部署。
 
 ```sh
 PAPERSEEK_ALLOWED_HOSTS=papers.example.org paperseek serve
 ```
 
-PowerShell 中先执行 `$env:PAPERSEEK_ALLOWED_HOSTS = "papers.example.org"`。列出的名字下任何端口上的页面，都被当作 PaperSeek 自己的页面。
+PowerShell 中先执行 `$env:PAPERSEEK_ALLOWED_HOSTS = "papers.example.org"`。使用 Docker Compose 时，把这一行写入 `.env`。
 
-监听其他地址的服务在设置 `PAPERSEEK_ALLOWED_HOSTS` 之前接受任何主机名；设置之后，只有列出的名字和本机名字可用。随附的 Compose 文件默认把它设为 `localhost`，因此用 Compose 部署的服务只接受本机的名字。需要从其他设备访问时，在 `.env` 中设置 `PAPERSEEK_HOST=0.0.0.0`，并把浏览器里输入的名字或地址写入 `PAPERSEEK_ALLOWED_HOSTS`。
-
-经过反向代理时，PaperSeek 看到的是代理发来的 `Host` 头。请让代理转发原始的 `Host`（nginx 用 `proxy_set_header Host $http_host;`，Caddy 和 Traefik 默认如此），并把这个名字列入。如果代理发来的是上游地址，把上游地址也列入。
+经过反向代理时，PaperSeek 看到的是代理发来的 `Host` 头。请让代理转发原始的 `Host`（nginx 用 `proxy_set_header Host $http_host;`，Caddy 和 Traefik 默认如此），并把这个名字列入。如果代理发来的是上游的名字，例如 Compose 的服务名，把它也列入。使用普通 HTTP 时，列出的名字下的页面不论端口，都被当作 PaperSeek 自己的页面。
 
 ## 备份
 
