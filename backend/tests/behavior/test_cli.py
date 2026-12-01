@@ -72,7 +72,7 @@ class M4CliProductEntryContract(unittest.TestCase):
         result = ResearchResult(
             question="complete CLI output", search_intent="", search_plan={},
             source="openalex", final_query="complete CLI output", db="OPENALEX",
-            ranked=[FinalPaperResult(rank=i + 1, uid=f"paper-{i}", title=f"Paper {i}") for i in range(256)],
+            ranked=[FinalPaperResult(rank=i + 1, uid=f"paper-{i}", title=f"Schäfer 文献 {i}") for i in range(256)],
         )
         result = result.model_copy(update={"artifacts": FinalResultAssembler().artifacts_for(result)})
 
@@ -80,16 +80,19 @@ class M4CliProductEntryContract(unittest.TestCase):
             return result
 
         with tempfile.TemporaryDirectory() as temp, patch.object(WorkflowExecution, "run", run):
-            output = io.StringIO()
-            with redirect_stdout(output):
+            # Redirected output on Chinese Windows is a GBK stream, which has no "ä"; a shell may read it in any code page.
+            written = io.BytesIO()
+            with redirect_stdout(io.TextIOWrapper(written, encoding="gbk")) as output:
                 code = cli_main(
                     ["search", result.question, "--database", str(Path(temp) / "paperseek.db"), "--output", "json"],
                     deployment_settings=_settings(), execution_resolver=_fixed_resolver,
                 )
-            payload = json.loads(output.getvalue())
+                output.flush()
+            payload = json.loads(written.getvalue().decode("ascii"))
         self.assertEqual(code, 0)
         self.assertEqual(payload["result_count"], 256)
         self.assertEqual([item["uid"] for item in payload["results"]], [f"paper-{i}" for i in range(256)])
+        self.assertEqual(payload["results"][0]["title"], "Schäfer 文献 0")
 
     def test_parser_exposes_formal_commands_without_fixture_product_option(self) -> None:
         parser = _parser()

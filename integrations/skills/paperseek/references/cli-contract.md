@@ -25,7 +25,7 @@ paperseek search "QUESTION" \
 
 Supported sources are `openalex`, `arxiv`, `semanticscholar`, `pubmed`, `googlescholar`, `paperhub`, `crossref`, `wos`, `wanfang`, `nssd`, and `yiigle`. Optional functional switches include repeated `--field-id`, `--field-hint`, `--wos-db`, and `--citation-enabled`. LLM provider, API type, model, and base URL can be selected without placing a key on the command line; keys come from current environment configuration.
 
-Search uses the same submission normalizer, SQLite unit of work, artifact store, executor, and durable run state as the HTTP API. JSON output contains `run_id`, `status`, `source`, `result_count`, `error_code`, `warnings`, and normalized `results`.
+Search uses the same submission normalizer, SQLite unit of work, artifact store, executor, and durable run state as the HTTP API. JSON output contains `run_id`, `status`, `source`, `result_count`, `error_code`, `warnings`, and normalized `results`. When redirected or captured it is ASCII with `\uXXXX` escapes, so it parses the same in any shell and code page.
 
 ## Serve and worker
 

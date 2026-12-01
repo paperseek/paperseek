@@ -164,7 +164,7 @@ def main(
             wos_db=args.wos_db,
         )
         if args.json:
-            print(json.dumps(report, ensure_ascii=False, sort_keys=True))
+            _print_json(report)
         else:
             for check in report["checks"]:
                 print(f"{str(check['status']).upper():7} {check['id']}: {check['summary']}")
@@ -291,13 +291,7 @@ def _search(
     try:
         prepared = prepare_run_submission(submission, settings)
     except SubmissionValidationError as exc:
-        print(
-            json.dumps(
-                {"error_code": exc.code, "message": exc.message, "status": "failed"},
-                ensure_ascii=False,
-                sort_keys=True,
-            )
-        )
+        _print_json({"error_code": exc.code, "message": exc.message, "status": "failed"})
         return 2
 
     uow = SQLiteRunUnitOfWork(database)
@@ -330,7 +324,7 @@ def _search(
             cursor = page.next_cursor
             if cursor is None:
                 break
-        print(json.dumps(_result_payload(detail, results), ensure_ascii=False, sort_keys=True))
+        _print_json(_result_payload(detail, results))
         return 0 if detail.status in {RunStatus.COMPLETED, RunStatus.COMPLETED_WITH_WARNINGS} else 1
     finally:
         uow.close()
@@ -401,6 +395,13 @@ def _worker(
         return 0
     finally:
         uow.close()
+
+
+def _print_json(payload: object) -> None:
+    # A terminal that takes UTF-8 shows the text itself. Redirected output is read in whatever code page the
+    # shell or program assumes, which may not hold every character, so it is written with ASCII escapes.
+    readable = sys.stdout.isatty() and sys.stdout.encoding.lower() == "utf-8"
+    print(json.dumps(payload, ensure_ascii=not readable, sort_keys=True))
 
 
 def _result_payload(detail: RunDetail, results) -> dict[str, object]:

@@ -31,6 +31,8 @@ paperseek search "Efficient long-context language models" --source arxiv --field
 
 模型覆盖参数包括 `--llm-provider`、`--llm-api-type`、`--llm-model` 和 `--llm-base-url`。密钥应从环境读取，避免把真实值写入命令历史。
 
+输出被重定向到文件或由其他程序读取时，JSON 以 ASCII 写出，其他字符用 `\uXXXX` 转义，因此在任何终端和代码页下读到的内容都相同。直接在终端中运行时显示原文。
+
 ## 指定数据库
 
 ```sh
