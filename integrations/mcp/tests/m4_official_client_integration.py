@@ -382,10 +382,10 @@ class M4OfficialClientIntegration(unittest.TestCase):
         try:
             self.assertEqual(importlib.metadata.version("paperseek"), "1.0.0b6")
             self.assertEqual(importlib.metadata.version("paperseek-mcp"), "1.0.0b6")
-            self.assertEqual(importlib.metadata.version("mcp"), "2.0.0")
+            self.assertEqual(importlib.metadata.version("mcp"), "2.2.0")
             requirements = importlib.metadata.requires("paperseek-mcp") or []
             self.assertIn("paperseek==1.0.0b6", requirements)
-            self.assertIn("mcp==2.0.0", requirements)
+            self.assertIn("mcp==2.2.0", requirements)
             registry_metadata = json.loads(
                 (
                     gate.isolated_prefix

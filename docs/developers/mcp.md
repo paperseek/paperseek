@@ -62,6 +62,8 @@ paperseek-mcp --transport streamable-http --host 127.0.0.1 --port 8766 --path /m
 
 Legacy SSE is available as `--transport sse-legacy` for older clients. Prefer stdio or Streamable HTTP for new configurations.
 
+A Streamable HTTP session that stays idle for 30 minutes is closed, and its ID is then answered with 404; the client starts a new session. Searches are not affected: keep using the same `run_id`.
+
 Non-loopback HTTP requires `PAPERSEEK_MCP_SERVICE_TOKEN`, an HTTPS `PAPERSEEK_MCP_PUBLIC_URL`, and explicit `PAPERSEEK_MCP_ALLOWED_HOSTS` and `PAPERSEEK_MCP_ALLOWED_ORIGINS`. TLS terminates at a reverse proxy. Do not expose an unauthenticated local server publicly.
 
 This HTTP option is for a private Community workspace. If a service token is configured, the client must send `Authorization: Bearer <token>` on every request. It does not implement an OAuth login flow; clients that require automatic OAuth discovery should use stdio instead. All clients of one instance share its database and configured provider credentials, so this is not a public, per-user BYOK endpoint.

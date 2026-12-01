@@ -27,7 +27,7 @@ classifiers = [
     "Topic :: Scientific/Engineering :: Information Analysis",
 ]
 dependencies = [
-    "mcp==2.0.0",
+    "mcp==2.2.0",
     "paperseek==1.0.0b6",
 ]
 

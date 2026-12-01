@@ -62,6 +62,8 @@ paperseek-mcp --transport streamable-http --host 127.0.0.1 --port 8766 --path /m
 
 旧客户端仍可使用 `--transport sse-legacy`。新配置优先选择 stdio 或 Streamable HTTP。
 
+Streamable HTTP 会话空闲 30 分钟后会被关闭，此后使用原会话 ID 的请求返回 404，客户端需要重新建立会话。检索任务不受影响，继续使用同一个 `run_id` 即可。
+
 非回环 HTTP 必须配置 `PAPERSEEK_MCP_SERVICE_TOKEN`、HTTPS 的 `PAPERSEEK_MCP_PUBLIC_URL`，以及明确的 `PAPERSEEK_MCP_ALLOWED_HOSTS` 和 `PAPERSEEK_MCP_ALLOWED_ORIGINS`。TLS 由反向代理终止，不要将未认证的本地服务直接开放到公网。
 
 此 HTTP 入口用于私有社区版工作区。配置服务令牌后，客户端每个请求均须携带 `Authorization: Bearer <token>`。它不提供 OAuth 登录流程；只支持自动 OAuth 发现的客户端请改用 stdio。同一实例的客户端共享数据库和配置的模型凭据，因此它不是面向公众、按用户隔离的 BYOK 服务。

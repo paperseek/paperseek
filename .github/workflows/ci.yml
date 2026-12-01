@@ -64,6 +64,17 @@ jobs:
       - name: Sync locked backend
         run: uv sync --locked
 
+      - name: Check prebuilt dependencies on every supported Python
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          # A pinned dependency without a wheel for some Python makes the package uninstallable there.
+          for python in 3.12 3.13 3.14 3.15; do
+            for platform in x86_64-manylinux_2_28 aarch64-manylinux_2_28 x86_64-pc-windows-msvc aarch64-apple-darwin; do
+              uv pip compile pyproject.toml ../integrations/mcp/pyproject.toml --only-binary :all: --quiet \
+                --python-version "$python" --python-platform "$platform" --output-file "$RUNNER_TEMP/resolved.txt"
+            done
+          done
+
       - name: Lint Python
         if: matrix.os == 'ubuntu-latest'
         run: uv run --locked ruff check --config pyproject.toml src ../integrations/mcp/src

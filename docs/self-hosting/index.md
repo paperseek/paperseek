@@ -6,7 +6,7 @@ Just want to try it out? The [local quick start](../get-started/local.md) walks 
 
 ## Install the Python package
 
-Requires **Python 3.12 or newer**. The package includes the built Web UI; Node.js is only needed when developing the frontend.
+Requires **Python 3.12 or newer**. The package includes the built Web UI; Node.js is only needed when developing the frontend. Intel Macs have no prebuilt `cryptography` package, so installing there needs a Rust toolchain; Docker avoids that.
 
 ```sh
 python -m pip install "paperseek==1.0.0b6"

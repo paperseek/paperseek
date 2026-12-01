@@ -6,7 +6,7 @@
 
 ## 安装 Python 包
 
-需要 **Python 3.12 或更新版本**。发行包自带已构建的网页，只有开发前端时才需要 Node.js。
+需要 **Python 3.12 或更新版本**。发行包自带已构建的网页，只有开发前端时才需要 Node.js。Intel 芯片的 Mac 没有预编译的 `cryptography` 包，直接安装需要 Rust 工具链，可改用 Docker。
 
 ```sh
 python -m pip install "paperseek==1.0.0b6"

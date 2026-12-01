@@ -29,10 +29,10 @@ classifiers = [
 ]
 dependencies = [
     "alembic==1.19.1",
-    "cryptography==49.0.0",
+    "cryptography==50.0.2",
     "fastapi==0.141.1",
     "httpx==0.28.1",
-    "pydantic==2.13.4",
+    "pydantic==2.14.4",
     "python-docx==1.2.0",
     "sqlalchemy==2.0.51",
     "uvicorn==0.52.1",
