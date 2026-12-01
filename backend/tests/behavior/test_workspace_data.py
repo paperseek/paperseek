@@ -64,6 +64,20 @@ class WorkspaceDataTest(unittest.TestCase):
         self.assertEqual([summary[key] for key in ("searches", "analyses", "reviews", "active")], [0, 0, 0, 0])
         self.assertEqual(self.client.get("/api/v1/history").json()["items"], [])
 
+    def test_another_website_cannot_clear_history(self):
+        self.create_review()
+        # What a browser sends for a form on another site, a page on another local port, an old browser and a sandboxed frame.
+        for headers in ({"Sec-Fetch-Site": "cross-site"}, {"Sec-Fetch-Site": "same-site"},
+                        {"Origin": "https://example.org"}, {"Origin": "null"}):
+            with self.subTest(headers=headers):
+                refused = self.client.post("/api/v1/data/history/clear", headers=headers)
+                self.assertEqual((refused.status_code, refused.json()["error"]["code"]), (403, "cross_site_request"))
+        self.assertEqual(self.client.get("/api/v1/reviews").json()["total_count"], 1)
+        # The application's own page still can, with or without the newer header.
+        for headers in ({"Sec-Fetch-Site": "same-origin", "Origin": "http://testserver"}, {"Origin": "http://testserver"}):
+            with self.subTest(headers=headers):
+                self.assertEqual(self.client.post("/api/v1/data/history/clear", headers=headers).json()["status"], "cleared")
+
     def test_clearing_secrets_removes_connections_and_source_keys_only(self):
         created = self.client.post("/api/v1/settings/connections", json={
             "kind": "llm", "provider": "deepseek", "api_type": "openai_chat", "base_url": "https://api.deepseek.com",

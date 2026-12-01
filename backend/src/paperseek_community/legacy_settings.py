@@ -36,9 +36,11 @@ CURRENT_SETTING_NAMES = (
     "PAPERSEEK_GOOGLE_SCHOLAR_API_KEY",
     "PAPERSEEK_WANFANG_API_KEY",
     "PAPERSEEK_CONTACT_EMAIL",
+    "PAPERSEEK_UNPAYWALL_EMAIL",
     "PAPERSEEK_PROXY_URLS",
     "PAPERSEEK_PROXY_SCOPE",
     "PAPERSEEK_MAX_CONCURRENT_RUNS",
+    "PAPERSEEK_ALLOWED_HOSTS",
 )
 
 # Docker Compose reads these from the same .env file; the application does not, but they stay in place.

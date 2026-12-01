@@ -72,6 +72,23 @@ Do not start an additional worker unintentionally by omitting `--no-worker`.
 
 The default server binds to loopback. Community is designed for a trusted local environment. Binding the CLI with `--host 0.0.0.0` or setting Compose's `PAPERSEEK_HOST=0.0.0.0` exposes it beyond your machine; add appropriate authentication and network controls before sharing access. Changing the listen address does not turn Community into a multi-user service.
 
+Because there is no sign-in, the server checks where browser requests come from:
+
+- A change requested by a page on another website is refused with HTTP 403. Programs that call the API without a browser, such as scripts, are not affected.
+- A server that listens on this machine only answers to `localhost`, `127.0.0.1` and `[::1]`. A request under any other host name gets HTTP 421.
+
+To open PaperSeek under another name, for example through a reverse proxy or a forwarded port, list the name in `PAPERSEEK_ALLOWED_HOSTS` and restart. Separate several names with commas:
+
+```sh
+PAPERSEEK_ALLOWED_HOSTS=papers.example.org paperseek serve
+```
+
+On PowerShell, run `$env:PAPERSEEK_ALLOWED_HOSTS = "papers.example.org"` first. A page served under a listed name, on any port, counts as PaperSeek's own.
+
+A server that listens on other addresses accepts any host name until `PAPERSEEK_ALLOWED_HOSTS` is set; from then on only the listed names and the loopback ones work. The supplied Compose file sets it to `localhost`, so a Compose deployment answers only to this machine's names. To open it from another device, set `PAPERSEEK_HOST=0.0.0.0` in `.env` and `PAPERSEEK_ALLOWED_HOSTS` to the name or address you type in the browser.
+
+Behind a reverse proxy, PaperSeek sees the `Host` header the proxy sends. Let the proxy pass the original one (`proxy_set_header Host $http_host;` in nginx; Caddy and Traefik do so by default) and list that name. If the proxy sends the upstream address instead, list that as well.
+
 ## Back up
 
 Stop the API and worker before copying the whole data directory or Docker volume. Restore into a separate location first and verify history, results, and artifacts before replacing a live installation.

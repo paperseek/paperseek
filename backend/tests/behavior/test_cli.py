@@ -212,6 +212,8 @@ class M4CliProductEntryContract(unittest.TestCase):
     def test_serve_no_worker_accepts_but_does_not_claim_runs(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
             database = Path(temp) / "paperseek.db"
+            with patch.dict("os.environ", {"PAPERSEEK_ALLOWED_HOSTS": "2001:db8::5, https://papers.example:8443"}, clear=True):
+                settings = CommunityDeploymentSettings.from_environment()
             with patch("uvicorn.run") as run:
                 exit_code = cli_main(
                     [
@@ -219,15 +221,22 @@ class M4CliProductEntryContract(unittest.TestCase):
                         "--database",
                         str(database),
                         "--no-worker",
+                        "--host",
+                        "LOCALHOST",
                     ],
-                    deployment_settings=_settings(),
+                    deployment_settings=settings,
                     execution_resolver=_fixed_resolver,
                 )
             app = run.call_args.args[0]
-            with TestClient(app) as client:
+            with TestClient(app, base_url="http://127.0.0.1:8765") as client:
+                # Listening on this machine only, the server answers to loopback names and the listed ones.
+                self.assertEqual(client.get("/health", headers={"Host": "rebound.example:8765"}).status_code, 421)
+                for listed in ("papers.example", "[2001:db8::5]:8765"):
+                    self.assertEqual(client.get("/health", headers={"Host": listed}).status_code, 200)
                 response = client.post(
                     "/api/v1/runs",
-                    headers={"Idempotency-Key": "cli-no-worker"},
+                    # A proxy that replaces Host still forwards the page's Origin, here the listed name.
+                    headers={"Idempotency-Key": "cli-no-worker", "Origin": "https://papers.example"},
                     json={"question": "queued only", "source": "arxiv"},
                 )
                 self.assertEqual(response.status_code, 202)

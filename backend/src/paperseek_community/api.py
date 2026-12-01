@@ -34,6 +34,7 @@ from paperseek_community.artifacts import FileArtifactStore
 from paperseek_community.credentials import EncryptedRunCredentialStore
 from paperseek_community.persistence import migrate_database
 from paperseek_community.persistence.sqlite_review_jobs import SQLiteReviewUnitOfWork
+from paperseek_community.request_guard import RequestGuard
 from paperseek_community.review_composition import CommunityReviewResolver
 from paperseek_community.settings import CommunityDeploymentSettings
 from paperseek_community.workspace_settings import (
@@ -90,6 +91,8 @@ def create_app(
     deployment_settings: CommunityDeploymentSettings | None = None,
     credential_store: EncryptedRunCredentialStore | None = None,
     review_execution_resolver: Callable[[RunDetail, CancellationToken], ReviewExecution] | None = None,
+    # Host names the server answers to besides loopback ones; None answers to any name.
+    allowed_hosts: frozenset[str] | None = None,
 ) -> FastAPI:
     database = Path(database_path).expanduser().resolve()
     migrate_database(database)
@@ -145,6 +148,7 @@ def create_app(
     app.state.worker_required = execution_resolver is not None
     app.state.worker_task = None
 
+    app.add_middleware(RequestGuard, allowed_hosts=allowed_hosts)
     api_dependencies.register_error_handlers(app)
     system_routes.register_system_routes(app, database=database, settings=settings, workspace=workspace)
     register_settings_routes(app, settings=settings, store=workspace)

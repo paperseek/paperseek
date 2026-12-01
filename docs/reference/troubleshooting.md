@@ -17,6 +17,7 @@ Find your symptom in the index, check the likely cause, then follow the link to 
 | A review outline or section fails | Model availability or a provider error | [A review outline or section fails](#a-review-outline-or-section-fails) |
 | Auto-select by topic returns nothing usable | The writing model returned an invalid list or could not be reached | [Auto-select by topic returns nothing usable](#auto-select-by-topic-returns-nothing-usable) |
 | The local service cannot start | Python version, database path, or port conflict | [Local service cannot start](#local-service-cannot-start) |
+| `host_not_allowed` or `cross_site_request` | PaperSeek is opened under a host name it does not know | [Opened under another host name](#paperseek-is-opened-under-another-host-name) |
 | Sign-in or email-code problems | Spam folder, expired or replaced code | [Your account](../online/account.md#email-or-password-problems) |
 
 ## Search problems
@@ -77,6 +78,12 @@ The writing model did not return a valid list, or could not be reached. Check th
 Run `paperseek doctor --json`. Check Python 3.12+, the selected database path, write permissions, port conflicts, and model settings. Read the launching terminal or service manager's logs; the Web UI intentionally focuses on status rather than raw execution logs.
 
 For separate processes, confirm both API and worker use the same database.
+
+### PaperSeek is opened under another host name
+
+`host_not_allowed` (HTTP 421) means the address is not one the server answers to; the message names the host it received. A server that listens on this machine only, and a Docker Compose deployment, accept `localhost`, `127.0.0.1` and `[::1]` until more are listed. `cross_site_request` (HTTP 403) means a change was requested by a page that is not PaperSeek's own; behind a reverse proxy on a plain HTTP address it also appears when the proxy replaces the `Host` header or drops its port.
+
+In both cases add the host name to `PAPERSEEK_ALLOWED_HOSTS` and restart. See [network access](../self-hosting/index.md#network-access).
 
 ## Report a reproducible issue
 
