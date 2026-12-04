@@ -25,6 +25,7 @@
 | `PAPERSEEK_PROXY_URLS` | HTTP(S) 代理池，每行一个或用逗号分隔；设置后取代设置页中保存的代理 |
 | `PAPERSEEK_PROXY_SCOPE` | 哪些请求走代理：`models`、`ip_limited_sources`、`other_sources`，默认三项都走 |
 | `PAPERSEEK_MAX_CONCURRENT_RUNS` | 同时运行的检索和综述任务数，默认 `4`，`0` 表示不限制 |
+| `PAPERSEEK_ALLOWED_HOSTS` | 除 `localhost` 和 IP 地址外，访问服务时使用的主机名，例如反向代理的对外域名；多个用逗号分隔，`*` 表示任意。见[网络访问](../self-hosting/index.md#network-access) |
 
 直接运行 CLI 或服务时读取进程环境。Docker Compose 会加载可选 `.env`。仅复制模板不会配置直接启动的 Python 进程。
 

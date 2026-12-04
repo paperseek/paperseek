@@ -4,6 +4,7 @@ from contextlib import closing, redirect_stderr, redirect_stdout
 import hashlib
 import io
 import json
+import os
 from pathlib import Path
 import sqlite3
 import tempfile
@@ -191,6 +192,30 @@ class V02SQLiteMigrationContract(unittest.TestCase):
             self.assertTrue(valid_backup.exists())
             with closing(sqlite3.connect(valid_backup)) as connection:
                 self.assertEqual(connection.execute("PRAGMA integrity_check").fetchone()[0], "ok")
+
+    def test_partial_artifact_promotion_rolls_back_and_can_retry(self):
+        with tempfile.TemporaryDirectory() as raw:
+            root = Path(raw).resolve()
+            source = _materialize_fixture(root)
+            with closing(sqlite3.connect(source)) as connection:
+                connection.execute("UPDATE search_runs SET status='success' WHERE status='error'")
+                connection.commit()
+            target = root / "current" / "paperseek.db"
+            backup = root / "backup.db"
+            runs = target.parent / "artifacts" / "runs"
+            replace = os.replace
+
+            def fail_after_first_run(src, dst):
+                if dst.parent == runs and any(runs.iterdir()):
+                    raise OSError("second artifact directory unavailable")
+                replace(src, dst)
+
+            with patch("paperseek_community.persistence.legacy_v0_2.os.replace", side_effect=fail_after_first_run):
+                with self.assertRaises(V02MigrationError):
+                    migrate_v0_2_database(source, target, backup)
+            self.assertEqual(list(runs.iterdir()), [])
+            self.assertFalse(target.exists())
+            self.assertEqual(migrate_v0_2_database(source, target, backup)["status"], "migrated")
 
     def test_backup_creation_failure_does_not_create_or_mutate_the_target(self):
         with tempfile.TemporaryDirectory() as raw:

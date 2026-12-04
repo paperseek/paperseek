@@ -17,6 +17,7 @@ Find your symptom in the index, check the likely cause, then follow the link to 
 | A review outline or section fails | Model availability or a provider error | [A review outline or section fails](#a-review-outline-or-section-fails) |
 | Auto-select by topic returns nothing usable | The writing model returned an invalid list or could not be reached | [Auto-select by topic returns nothing usable](#auto-select-by-topic-returns-nothing-usable) |
 | The local service cannot start | Python version, database path, or port conflict | [Local service cannot start](#local-service-cannot-start) |
+| `host_not_allowed` or `cross_site_request` | Unknown host name or a workspace and API served at different origins | [Host and origin settings](#paperseek-is-opened-under-another-host-name) |
 | Sign-in or email-code problems | Spam folder, expired or replaced code | [Your account](../online/account.md#email-or-password-problems) |
 
 ## Search problems
@@ -77,6 +78,12 @@ The writing model did not return a valid list, or could not be reached. Check th
 Run `paperseek doctor --json`. Check Python 3.12+, the selected database path, write permissions, port conflicts, and model settings. Read the launching terminal or service manager's logs; the Web UI intentionally focuses on status rather than raw execution logs.
 
 For separate processes, confirm both API and worker use the same database.
+
+### PaperSeek is opened under another host name
+
+`host_not_allowed` (HTTP 421) names the host the server received. If you use that name to reach PaperSeek, add it to `PAPERSEEK_ALLOWED_HOSTS` and restart.
+
+`cross_site_request` (HTTP 403) means the server could not verify the browser page as its own origin. Use the same scheme, host and port for the workspace and API. Behind a reverse proxy, check that PaperSeek receives the public host, port and scheme. See [network access](../self-hosting/index.md#network-access).
 
 ## Report a reproducible issue
 

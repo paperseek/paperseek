@@ -4,7 +4,17 @@ outline: 2
 
 # Changelog
 
-Features, improvements, and upgrade notes, from the first demo to PaperSeek 1.0.0-beta6.
+Features, improvements, and upgrade notes, from the first demo to PaperSeek 1.0.0.
+
+## 1.0.0 {#v1-0-0}
+
+- Configure a contact email in Settings or `PAPERSEEK_UNPAYWALL_EMAIL` to look up open-access copies of papers with a DOI. Result cards open HTTP and HTTPS links.
+- When a review model returns malformed JSON, the formatting and retry prompts include the text around the error.
+- Self-hosted Ollama models can serve searches, paper suggestions and reviews over a service host name with an optional API key. The connection test now gives Ollama the same 180-second read timeout as a search.
+- For a reverse proxy or a local network host name, set `PAPERSEEK_ALLOWED_HOSTS` before upgrading. Serve the workspace and API at the same origin. See [network access](self-hosting/index.md#network-access).
+- Redirected CLI JSON preserves Unicode text across Windows code pages. The MCP server uses the SDK's 30-minute idle session timeout.
+- Windows can save results on volumes that do not allow hard links. If a 0.2 migration stops while moving result directories, it removes the directories created by that attempt before a retry.
+- To upgrade from beta6, back up your data directory, then install `paperseek==1.0.0` and, if used, `paperseek-mcp==1.0.0`. For Docker, pin `PAPERSEEK_VERSION=1.0.0`. See the [upgrade guide](self-hosting/upgrade.md).
 
 ## 1.0.0-beta6 {#v1-0-0-beta6}
 

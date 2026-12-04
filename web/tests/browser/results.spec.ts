@@ -10,6 +10,10 @@ test("result cards show score badges, DOI and PDF, and details open in a dialog"
   await expect(cards).toHaveCount(4);
   await expect(cards.first().getByTestId("result-score")).toHaveText("9/10");
   await expect(cards.nth(3).getByRole("link", { name: "PDF" })).toBeVisible();
+  // Only a web address becomes the title link.
+  await expect(cards.first().locator("a.paper-title")).toHaveAttribute("href", "https://example.test/1");
+  await expect(cards.nth(2).locator(".paper-title")).toHaveText("Paper 3 on screening");
+  await expect(cards.nth(2).locator("a.paper-title")).toHaveCount(0);
   await expect(cards.nth(3)).toContainText("未提供摘要。");
   await expect(page.getByTestId("results-summary")).toContainText("共 6 篇");
   await cards.first().getByRole("button", { name: /更多操作/ }).click();

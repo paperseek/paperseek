@@ -40,7 +40,9 @@ async def probe_connection(
     prompt = "Reply with OK."
     requests: list[tuple[str, dict]] = []
     if kind == "llm" and route["api_type"] == "anthropic_messages":
-        headers = {"Content-Type": "application/json", "x-api-key": api_key, "anthropic-version": "2023-06-01"}
+        headers = {"Content-Type": "application/json", "anthropic-version": "2023-06-01"}
+        if api_key:
+            headers["x-api-key"] = api_key
         requests = [(f"{base}/v1/messages", {"model": route["model"], "max_tokens": 16,
                                             "messages": [{"role": "user", "content": prompt}]})]
     elif kind == "llm" and route["api_type"] == "openai_responses":
@@ -74,8 +76,10 @@ async def probe_connection(
     started = time.perf_counter()
     try:
         async with client_factory([route]) as client:
+            # Ollama may cold-load the model during a probe, just as on the first search.
+            timeout = client.timeout if kind == "llm" and route.get("provider") == "ollama" else PROBE_TIMEOUT
             for index, (url, body) in enumerate(requests):
-                response = await client.post(url, json=body, headers=headers, timeout=PROBE_TIMEOUT)
+                response = await client.post(url, json=body, headers=headers, timeout=timeout)
                 if response.status_code not in {400, 422} or index == len(requests) - 1:
                     break
     except Exception as exc:  # noqa: BLE001 - every failure is reported, never raised

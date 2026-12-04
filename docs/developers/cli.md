@@ -31,6 +31,8 @@ paperseek search "Efficient long-context language models" --source arxiv --field
 
 Model overrides are `--llm-provider`, `--llm-api-type`, `--llm-model`, and `--llm-base-url`. Read credentials from the environment rather than embedding secrets in command history.
 
+When output is redirected to a file or read by another program, the JSON is written in ASCII with `\uXXXX` escapes, so it reads the same in any shell and code page. In a terminal it shows the text itself.
+
 ## Use a particular database
 
 ```sh

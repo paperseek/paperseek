@@ -25,6 +25,7 @@ The repository's [.env.example](https://github.com/paperseek/paperseek/blob/main
 | `PAPERSEEK_PROXY_URLS` | HTTP(S) proxy pool, one URL per line or comma-separated; replaces the proxy saved in Settings |
 | `PAPERSEEK_PROXY_SCOPE` | What goes through the pool: `models`, `ip_limited_sources`, `other_sources`; defaults to all three |
 | `PAPERSEEK_MAX_CONCURRENT_RUNS` | Searches and reviews that run at the same time; defaults to `4`, `0` removes the limit |
+| `PAPERSEEK_ALLOWED_HOSTS` | Host names the server is reached under besides `localhost` and IP addresses, such as a reverse proxy's public name; comma-separated, `*` for any. See [network access](../self-hosting/index.md#network-access) |
 
 Direct CLI/server execution reads the process environment. Docker Compose loads the optional `.env` file. A copied template alone does not configure a directly launched Python process.
 

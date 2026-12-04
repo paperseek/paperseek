@@ -8,8 +8,8 @@ import unittest
 
 MCP_ROOT = Path(__file__).resolve().parents[1]
 COMMUNITY_ROOT = MCP_ROOT.parents[1]
-VERSION = "1.0.0b6"
-RELEASE = "1.0.0-beta6"
+VERSION = "1.0.0"
+RELEASE = "1.0.0"
 SERVER_NAME = "io.github.paperseek/paperseek"
 
 
@@ -24,7 +24,7 @@ class M4MCPDistributionContract(unittest.TestCase):
         self.assertEqual(project["version"], VERSION)
         self.assertEqual(project["scripts"], {"paperseek-mcp": "paperseek_mcp.cli:main"})
         self.assertIn(f"paperseek=={VERSION}", project["dependencies"])
-        self.assertIn("mcp==2.0.0", project["dependencies"])
+        self.assertIn("mcp==2.2.0", project["dependencies"])
         self.assertEqual(
             configuration["tool"]["setuptools"]["data-files"],
             {"share/paperseek-mcp": ["server.json"]},

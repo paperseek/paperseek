@@ -160,7 +160,7 @@ class M4SubmissionProductEntryContractTest(unittest.TestCase):
         responses = []
         with TestClient(create_app(
             self.database, accept_submissions_without_worker=True, credential_store=store,
-        )) as client:
+        ), base_url="http://localhost") as client:
             with patch.object(store, "save", side_effect=delayed_save):
                 thread = Thread(target=lambda: responses.append(client.post(
                     "/api/v1/runs", json=payload, headers={"Idempotency-Key": "atomic"},
@@ -203,7 +203,7 @@ class M4SubmissionProductEntryContractTest(unittest.TestCase):
         payload = {"question": "Rollback credentials", "credentials": {"llm": {"api_key": "secret"}}}
         with TestClient(create_app(
             self.database, accept_submissions_without_worker=True, credential_store=store,
-        )) as client:
+        ), base_url="http://localhost") as client:
             with patch.object(store, "save", side_effect=fail_after_write):
                 failed = client.post("/api/v1/runs", json=payload, headers={"Idempotency-Key": "retry"})
             self.assertEqual(failed.status_code, 500)
@@ -218,7 +218,7 @@ class M4SubmissionProductEntryContractTest(unittest.TestCase):
             self.assertEqual(store.resolve(run_id), {})
 
     def test_community_rejects_hosted_service_selection_without_creating_a_run(self) -> None:
-        with TestClient(create_app(self.database, accept_submissions_without_worker=True)) as client:
+        with TestClient(create_app(self.database, accept_submissions_without_worker=True), base_url="http://localhost") as client:
             for path in ("/api/v1/runs", "/api/v1/diagnostics"):
                 payload = {"service": {"mode": "byok"}}
                 if path.endswith("/runs"):
@@ -240,7 +240,8 @@ class M4SubmissionProductEntryContractTest(unittest.TestCase):
                 self.database,
                 execution_resolver=_execution,
                 static_dir=static_dir,
-            )
+            ),
+            base_url="http://localhost",
         ) as client:
             response = client.post(
                 "/api/v1/runs",
@@ -321,7 +322,8 @@ class M4SubmissionProductEntryContractTest(unittest.TestCase):
             create_app(
                 self.database,
                 execution_resolver=_execution,
-            )
+            ),
+            base_url="http://localhost",
         ) as client:
             response = client.get("/api/v1/sources")
             self.assertEqual(response.status_code, 200)
@@ -393,7 +395,8 @@ class M4SubmissionProductEntryContractTest(unittest.TestCase):
             create_app(
                 self.database,
                 execution_resolver=_execution,
-            )
+            ),
+            base_url="http://localhost",
         ) as client:
             accepted = client.post(
                 "/api/v1/runs",
@@ -422,7 +425,8 @@ class M4SubmissionProductEntryContractTest(unittest.TestCase):
             create_app(
                 self.database,
                 execution_resolver=_execution,
-            )
+            ),
+            base_url="http://localhost",
         ) as client:
             schema = client.get("/openapi.json").json()
             submission_schema = schema["components"]["schemas"]["RunSubmission"]
@@ -489,7 +493,7 @@ class M4SubmissionProductEntryContractTest(unittest.TestCase):
 
     def test_diagnostics_reuses_submission_configuration_without_network_or_persistence(self) -> None:
         secret = "diagnostics-contract-secret"
-        with TestClient(create_app(self.database, execution_resolver=_execution)) as client:
+        with TestClient(create_app(self.database, execution_resolver=_execution), base_url="http://localhost") as client:
             schema = client.get("/openapi.json").json()
             operation = schema["paths"]["/api/v1/diagnostics"]["post"]
             request_schema = operation["requestBody"]["content"]["application/json"]["schema"]
@@ -606,7 +610,7 @@ class M4SubmissionProductEntryContractTest(unittest.TestCase):
             google_scholar_api_key="",
             contact_email="",
         )
-        with TestClient(create_app(self.database, deployment_settings=settings)) as client:
+        with TestClient(create_app(self.database, deployment_settings=settings), base_url="http://localhost") as client:
             diagnostics = client.post(
                 "/api/v1/diagnostics",
                 json={

@@ -4,7 +4,17 @@ outline: 2
 
 # 更新日志
 
-从首个演示版本到 PaperSeek 1.0.0-beta6，记录各版本的功能、改进与升级事项。
+从首个演示版本到 PaperSeek 1.0.0，记录各版本的功能、改进与升级事项。
+
+## 1.0.0 {#v1-0-0}
+
+- 在设置或 `PAPERSEEK_UNPAYWALL_EMAIL` 中填写联系邮箱，即可为有 DOI 的论文查找开放获取版本。结果卡片支持打开 HTTP 和 HTTPS 链接。
+- 综述模型返回格式有误的 JSON 时，格式修复和重试提示会附上出错位置附近的原文。
+- 检索、综述选文及写作都可通过服务名连接自托管 Ollama，密钥可留空。Ollama 连接测试与检索使用相同的 180 秒读取超时，给首次加载模型留出时间。
+- 使用反向代理域名或局域网主机名访问时，请在升级前配置 `PAPERSEEK_ALLOWED_HOSTS`，并让工作区与 API 使用同一来源。详见[网络访问](self-hosting/index.md#network-access)。
+- 命令行重定向输出的 JSON 可在不同 Windows 代码页下保留 Unicode 文本。MCP 服务采用 SDK 的 30 分钟空闲会话超时。
+- Windows 可在不支持硬链接的数据卷上保存结果。从 0.2 迁移数据时，如果移动结果目录中途失败，程序会先清理本次迁移已移入的目录，以便重试。
+- 从 beta6 升级时，请先备份数据目录，然后安装 `paperseek==1.0.0` 及按需使用的 `paperseek-mcp==1.0.0`。Docker 部署请设置 `PAPERSEEK_VERSION=1.0.0`。详见[升级指南](self-hosting/upgrade.md)。
 
 ## 1.0.0-beta6 {#v1-0-0-beta6}
 

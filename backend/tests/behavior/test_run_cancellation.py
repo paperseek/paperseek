@@ -299,7 +299,7 @@ class M3CancellationRequestLifecycleContractTest(unittest.IsolatedAsyncioTestCas
     async def test_cancel_api_acknowledges_queued_and_running_states(self) -> None:
         app = create_app(self.database)
         transport = httpx.ASGITransport(app=app)
-        async with httpx.AsyncClient(transport=transport, base_url="http://paperseek.test") as client:
+        async with httpx.AsyncClient(transport=transport, base_url="http://localhost") as client:
             queued = self._create_run()
             response = await asyncio.wait_for(client.post(f"/api/v1/runs/{queued.id}/cancel"), 5)
             self.assertEqual(response.status_code, 202)
@@ -477,7 +477,7 @@ class M3CancellationRequestLifecycleContractTest(unittest.IsolatedAsyncioTestCas
                     transport = httpx.ASGITransport(app=app)
                     async with httpx.AsyncClient(
                         transport=transport,
-                        base_url="http://paperseek.test",
+                        base_url="http://localhost",
                     ) as client:
                         response = await asyncio.wait_for(client.post(f"/api/v1/runs/{run.id}/cancel"), 5)
                     self.assertEqual(response.status_code, 202)

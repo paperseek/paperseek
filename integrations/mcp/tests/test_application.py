@@ -65,7 +65,7 @@ class SubmissionAdapterTests(unittest.TestCase):
             with self.subTest(options=options), tempfile.TemporaryDirectory() as directory:
                 api_db, mcp_db = (Path(directory) / name for name in ("api.db", "mcp.db"))
                 values = {"question": "  Durable submission equivalence  ", **options}
-                with TestClient(create_app(api_db, execution_resolver=lambda *_args: None)) as client:
+                with TestClient(create_app(api_db, execution_resolver=lambda *_args: None), base_url="http://localhost") as client:
                     response = client.post("/api/v1/runs", headers={"Idempotency-Key": "same"}, json=values)
                     self.assertEqual(response.status_code, 202, response.text)
                 application = CommunityMCPApplication(mcp_db)
@@ -90,7 +90,7 @@ class SubmissionAdapterTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             application = CommunityMCPApplication(Path(directory) / "mcp.db")
             values = {"question": "x", "source": "arxiv", "citation_enabled": True}
-            with TestClient(create_app(Path(directory) / "api.db", execution_resolver=lambda *_args: None)) as client:
+            with TestClient(create_app(Path(directory) / "api.db", execution_resolver=lambda *_args: None), base_url="http://localhost") as client:
                 response = client.post("/api/v1/runs", headers={"Idempotency-Key": "invalid"}, json=values)
             self.assertEqual(response.status_code, 422)
             with self.assertRaises(SubmissionValidationError) as caught:

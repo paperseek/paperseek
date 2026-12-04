@@ -13,6 +13,7 @@ from paperseek_app.configuration import LLM_PROVIDERS, EMBEDDING_ROUTE_DEFAULTS,
 from paperseek_community.settings import CommunityDeploymentSettings
 from paperseek_community.credential_resolution import resolve_model_credentials
 from paperseek_app.source_catalog import SOURCE_BY_ID
+from paperseek_app.settings import requires_key
 from paperseek_community.legacy_settings import classify_legacy_environment
 
 
@@ -195,7 +196,7 @@ def run_configuration_diagnostics(
             ["Choose OpenAI Chat, OpenAI Responses, or Anthropic Messages."],
         ))
     llm_key = model_keys["llm"]
-    if provider != "ollama" and not llm_key:
+    if requires_key("llm", provider) and not llm_key:
         checks.append(_check(
             "llm.api_key", "fail", "error", "An LLM credential is required unless provider is Ollama.",
             ["Configure the LLM API key or choose Ollama for a local endpoint."],

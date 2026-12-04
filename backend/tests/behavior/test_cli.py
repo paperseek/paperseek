@@ -72,7 +72,7 @@ class M4CliProductEntryContract(unittest.TestCase):
         result = ResearchResult(
             question="complete CLI output", search_intent="", search_plan={},
             source="openalex", final_query="complete CLI output", db="OPENALEX",
-            ranked=[FinalPaperResult(rank=i + 1, uid=f"paper-{i}", title=f"Paper {i}") for i in range(256)],
+            ranked=[FinalPaperResult(rank=i + 1, uid=f"paper-{i}", title=f"Schäfer 文献 {i}") for i in range(256)],
         )
         result = result.model_copy(update={"artifacts": FinalResultAssembler().artifacts_for(result)})
 
@@ -80,16 +80,19 @@ class M4CliProductEntryContract(unittest.TestCase):
             return result
 
         with tempfile.TemporaryDirectory() as temp, patch.object(WorkflowExecution, "run", run):
-            output = io.StringIO()
-            with redirect_stdout(output):
+            # Redirected output on Chinese Windows is a GBK stream, which has no "ä"; a shell may read it in any code page.
+            written = io.BytesIO()
+            with redirect_stdout(io.TextIOWrapper(written, encoding="gbk")) as output:
                 code = cli_main(
                     ["search", result.question, "--database", str(Path(temp) / "paperseek.db"), "--output", "json"],
                     deployment_settings=_settings(), execution_resolver=_fixed_resolver,
                 )
-            payload = json.loads(output.getvalue())
+                output.flush()
+            payload = json.loads(written.getvalue().decode("ascii"))
         self.assertEqual(code, 0)
         self.assertEqual(payload["result_count"], 256)
         self.assertEqual([item["uid"] for item in payload["results"]], [f"paper-{i}" for i in range(256)])
+        self.assertEqual(payload["results"][0]["title"], "Schäfer 文献 0")
 
     def test_parser_exposes_formal_commands_without_fixture_product_option(self) -> None:
         parser = _parser()
@@ -212,6 +215,8 @@ class M4CliProductEntryContract(unittest.TestCase):
     def test_serve_no_worker_accepts_but_does_not_claim_runs(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
             database = Path(temp) / "paperseek.db"
+            with patch.dict("os.environ", {"PAPERSEEK_ALLOWED_HOSTS": "other.example, https://papers.example:8443"}, clear=True):
+                settings = CommunityDeploymentSettings.from_environment()
             with patch("uvicorn.run") as run:
                 exit_code = cli_main(
                     [
@@ -219,21 +224,35 @@ class M4CliProductEntryContract(unittest.TestCase):
                         "--database",
                         str(database),
                         "--no-worker",
+                        "--host",
+                        "0.0.0.0",
                     ],
-                    deployment_settings=_settings(),
+                    deployment_settings=settings,
                     execution_resolver=_fixed_resolver,
                 )
             app = run.call_args.args[0]
-            with TestClient(app) as client:
+            with TestClient(app, base_url="http://127.0.0.1:8765") as client:
+                # Whatever address it listens on, the server answers to addresses, localhost and the listed names:
+                # a domain re-pointed at this machine arrives under its own name.
+                self.assertEqual(client.get("/health", headers={"Host": "rebound.example:8765"}).status_code, 421)
+                for known in ("papers.example", "192.168.1.20:8765", "[2001:db8::5]:8765", "localhost:8765"):
+                    self.assertEqual(client.get("/health", headers={"Host": known}).status_code, 200)
                 response = client.post(
                     "/api/v1/runs",
-                    headers={"Idempotency-Key": "cli-no-worker"},
+                    headers={"Idempotency-Key": "cli-no-worker", "Host": "papers.example:8765",
+                             "Origin": "http://papers.example:8765"},
                     json={"question": "queued only", "source": "arxiv"},
                 )
                 self.assertEqual(response.status_code, 202)
                 run_id = response.json()["id"]
                 asyncio.run(asyncio.sleep(0.1))
                 detail = client.get(f"/api/v1/runs/{run_id}").json()
+            # "*" accepts any host name, for a deployment that is public anyway.
+            with patch("uvicorn.run") as run:
+                cli_main(["serve", "--database", str(database), "--no-worker"], execution_resolver=_fixed_resolver,
+                         deployment_settings=settings.model_copy(update={"allowed_hosts": frozenset({"*"})}))
+            with TestClient(run.call_args.args[0]) as client:
+                self.assertEqual(client.get("/health", headers={"Host": "rebound.example"}).status_code, 200)
 
         self.assertEqual(exit_code, 0)
         self.assertEqual(detail["status"], "queued")

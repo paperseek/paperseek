@@ -5,7 +5,7 @@ Use PaperSeek from an assistant that supports Model Context Protocol. The local 
 ## Install the matched MCP package
 
 ```sh
-python -m pip install "paperseek-mcp==1.0.0b6"
+python -m pip install "paperseek-mcp==1.0.0"
 ```
 
 The independent adapter requires the matching `paperseek` version. It reuses the Community application instead of implementing a separate search engine.
@@ -61,6 +61,8 @@ paperseek-mcp --transport streamable-http --host 127.0.0.1 --port 8766 --path /m
 ```
 
 Legacy SSE is available as `--transport sse-legacy` for older clients. Prefer stdio or Streamable HTTP for new configurations.
+
+A Streamable HTTP session that stays idle for 30 minutes is closed, and its ID is then answered with 404; the client starts a new session. Searches are not affected: keep using the same `run_id`.
 
 Non-loopback HTTP requires `PAPERSEEK_MCP_SERVICE_TOKEN`, an HTTPS `PAPERSEEK_MCP_PUBLIC_URL`, and explicit `PAPERSEEK_MCP_ALLOWED_HOSTS` and `PAPERSEEK_MCP_ALLOWED_ORIGINS`. TLS terminates at a reverse proxy. Do not expose an unauthenticated local server publicly.
 

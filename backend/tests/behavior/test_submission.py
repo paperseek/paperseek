@@ -191,7 +191,7 @@ class SubmissionConfigurationTests(unittest.TestCase):
 
 class PublicBoundaryContract(unittest.TestCase):
     def test_unknown_options_are_rejected_at_public_submission_boundaries(self):
-        with tempfile.TemporaryDirectory() as directory, TestClient(create_app(Path(directory) / "test.db", accept_submissions_without_worker=True)) as client:
+        with tempfile.TemporaryDirectory() as directory, TestClient(create_app(Path(directory) / "test.db", accept_submissions_without_worker=True), base_url="http://localhost") as client:
             for endpoint, values in (("runs", {"question": "Native abstracts"}), ("diagnostics", {})):
                 for unknown in ({"unknown_option": True}, {"retrieval": {"unknown_option": True}}):
                     with self.subTest(endpoint=endpoint, fields=unknown):

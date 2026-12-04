@@ -118,7 +118,7 @@ def migrate_v0_2_database(
             drop_legacy_tables=source == target,
         )
         _validate_current_database(stage_database, schema_version)
-        moved_artifacts = _promote_artifacts(stage_root, target.parent)
+        _promote_artifacts(stage_root, target.parent, moved_artifacts)
         os.replace(stage_database, target)
         return report
     except V02MigrationError:
@@ -673,13 +673,12 @@ def _migrated_artifacts(
     ]
 
 
-def _promote_artifacts(stage_root: Path, target_root: Path) -> list[Path]:
+def _promote_artifacts(stage_root: Path, target_root: Path, moved: list[Path]) -> None:
     staged_runs = stage_root / "artifacts" / "runs"
     if not staged_runs.exists():
-        return []
+        return
     destination_root = target_root / "artifacts" / "runs"
     destination_root.mkdir(parents=True, exist_ok=True)
-    moved: list[Path] = []
     for staged in sorted(staged_runs.iterdir()):
         destination = destination_root / staged.name
         if destination.exists():
@@ -692,7 +691,6 @@ def _promote_artifacts(stage_root: Path, target_root: Path) -> list[Path]:
             continue
         os.replace(staged, destination)
         moved.append(destination)
-    return moved
 
 
 def _tree_hashes(root: Path) -> dict[str, str]:

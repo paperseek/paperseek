@@ -36,17 +36,24 @@ def _payload(result: object) -> dict:
     raise AssertionError("MCP result did not contain a structured object")
 
 
-async def _expect_rejected(url: str, headers: dict[str, str], label: str) -> None:
+async def _expect_rejected(url: str, headers: dict[str, str], label: str, expected_status: int) -> None:
+    statuses: list[int] = []
+
+    async def record_status(response: httpx2.Response) -> None:
+        statuses.append(response.status_code)
+
     try:
-        async with httpx2.AsyncClient(headers=headers, timeout=5.0) as client:
+        async with httpx2.AsyncClient(headers=headers, timeout=5.0, event_hooks={"response": [record_status]}) as client:
             async with streamable_http_client(url, http_client=client) as streams:
                 async with ClientSession(
                     *streams,
-                    client_info=Implementation(name="paperseek-container-gate", version="1.0.0b6"),
+                    client_info=Implementation(name="paperseek-container-gate", version="1.0.0"),
                 ) as session:
                     await session.initialize()
-    except Exception:
-        return
+    except Exception as exc:
+        if statuses and all(status == expected_status for status in statuses):
+            return
+        raise AssertionError(f"{label}: expected HTTP {expected_status}, received {statuses}") from exc
     raise AssertionError(f"{label} was accepted")
 
 
@@ -54,17 +61,17 @@ async def run(url: str, token: str, origin: str, host: str, run_id: str | None) 
     await _expect_rejected(
         url,
         {"Authorization": "Bearer invalid", "Origin": origin, "Host": host},
-        "invalid Bearer token",
+        "invalid Bearer token", 401,
     )
     await _expect_rejected(
         url,
         {"Authorization": f"Bearer {token}", "Origin": origin, "Host": "invalid.example"},
-        "invalid Host",
+        "invalid Host", 421,
     )
     await _expect_rejected(
         url,
         {"Authorization": f"Bearer {token}", "Origin": "https://invalid.example", "Host": host},
-        "invalid Origin",
+        "invalid Origin", 403,
     )
 
     headers = {"Authorization": f"Bearer {token}", "Origin": origin, "Host": host}
@@ -80,12 +87,12 @@ async def run(url: str, token: str, origin: str, host: str, run_id: str | None) 
         async with streamable_http_client(url, http_client=client) as streams:
             async with ClientSession(
                 *streams,
-                client_info=Implementation(name="paperseek-container-gate", version="1.0.0b6"),
+                client_info=Implementation(name="paperseek-container-gate", version="1.0.0"),
             ) as session:
                 initialized = await session.initialize()
                 if initialized.server_info.name != "paperseek":
                     raise AssertionError(initialized.server_info)
-                if initialized.server_info.version != "1.0.0b6":
+                if initialized.server_info.version != "1.0.0":
                     raise AssertionError(initialized.server_info)
                 tools = await session.list_tools()
                 names = [tool.name for tool in tools.tools]

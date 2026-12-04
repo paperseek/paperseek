@@ -6,10 +6,10 @@
 
 ## 安装 Python 包
 
-需要 **Python 3.12 或更新版本**。发行包自带已构建的网页，只有开发前端时才需要 Node.js。
+需要 **Python 3.12 或更新版本**。发行包自带已构建的网页，只有开发前端时才需要 Node.js。Intel 芯片的 Mac 没有预编译的 `cryptography` 包，直接安装需要 Rust 工具链，可改用 Docker。
 
 ```sh
-python -m pip install "paperseek==1.0.0b6"
+python -m pip install "paperseek==1.0.0"
 paperseek serve
 ```
 
@@ -34,12 +34,12 @@ paperseek serve
 git clone https://github.com/paperseek/paperseek.git
 cd paperseek
 cp .env.example .env
-PAPERSEEK_VERSION=1.0.0-beta6 docker compose up -d
+PAPERSEEK_VERSION=1.0.0 docker compose up -d
 ```
 
-PowerShell 中将 `cp` 换成 `Copy-Item`，然后执行 `$env:PAPERSEEK_VERSION="1.0.0-beta6"; docker compose up -d`。启动前编辑 `.env`，填写需要的默认配置。
+PowerShell 中将 `cp` 换成 `Copy-Item`，然后执行 `$env:PAPERSEEK_VERSION="1.0.0"; docker compose up -d`。启动前编辑 `.env`，填写需要的默认配置。
 
-Compose 默认只发布 **127.0.0.1:8765**；`PAPERSEEK_PORT` 修改宿主机端口，容器内部固定为 8765。服务端口为 **8765**，数据存入 `paperseek-data` 命名卷。以上命令显式固定为 `1.0.0-beta6`，随附的 Compose 与 `.env.example` 也使用此默认版本。预发布不会更新 `latest`；升级时请明确调整 `PAPERSEEK_VERSION`。
+Compose 默认只发布 **127.0.0.1:8765**；`PAPERSEEK_PORT` 修改宿主机端口，容器内部固定为 8765。服务端口为 **8765**，数据存入 `paperseek-data` 命名卷。以上命令显式固定为 `1.0.0`，随附的 Compose 与 `.env.example` 也使用此默认版本。预发布不会更新 `latest`；升级时请明确调整 `PAPERSEEK_VERSION`。
 
 ```sh
 docker compose logs -f paperseek
@@ -71,6 +71,21 @@ paperseek worker --database /srv/paperseek/paperseek.db
 ## 网络访问 {#network-access}
 
 默认服务只监听本机。社区版面向可信本地环境；CLI 使用 `--host 0.0.0.0`，或 Compose 设置 `PAPERSEEK_HOST=0.0.0.0`，会向其他设备开放访问。共享前请配置合适的认证与网络访问控制。更换监听地址不会把社区版变成在线版的多用户系统。
+
+社区版没有登录，因此服务会检查浏览器请求的来源：
+
+- 其他网站的页面发起的修改请求会被拒绝，返回 HTTP 403。脚本等不经过浏览器调用 API 的程序不受影响。
+- 服务接受 `localhost` 和 IP 地址，例如 `127.0.0.1` 或 `192.168.1.20`。用其他主机名访问会返回 HTTP 421，因为恶意域名可以被指向这台电脑。
+
+需要用主机名访问时，例如反向代理的域名或这台电脑在网络上的名字，把这个名字写入 `PAPERSEEK_ALLOWED_HOSTS` 后重启。多个名字用逗号分隔。`*` 表示接受任何名字，适合本来就公开的部署。
+
+```sh
+PAPERSEEK_ALLOWED_HOSTS=papers.example.org paperseek serve
+```
+
+PowerShell 中先执行 `$env:PAPERSEEK_ALLOWED_HOSTS = "papers.example.org"`。使用 Docker Compose 时，把这一行写入 `.env`。
+
+工作区与 API 应使用相同的协议、主机名和端口。将公开访问的主机名加入 `PAPERSEEK_ALLOWED_HOSTS`，并让代理转发原始 `Host`，保留非默认端口。如果代理负责 TLS 终止，还需转发原始协议，并通过 `FORWARDED_ALLOW_IPS` 配置 Uvicorn 信任该代理的地址。开发服务器已将 `/api` 代理到工作区的同一来源。
 
 ## 备份
 
