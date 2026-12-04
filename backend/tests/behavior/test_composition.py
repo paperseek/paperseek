@@ -6,12 +6,15 @@ from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from unittest.mock import patch
 
+import httpx
 from fixtures.model_http import ControlledAsyncHttpServer
 
 from paperseek_app.execution import CancellationScope
 from paperseek_community.composition import CommunityExecutionResolver
 from paperseek_community.diagnostics import run_configuration_diagnostics
+from paperseek_community.review_composition import CommunityReviewResolver
 from paperseek_community.settings import CommunityDeploymentSettings
+from paperseek_core.errors import LLMRequestError
 
 
 class ArchitectureCleanupContract(unittest.IsolatedAsyncioTestCase):
@@ -122,6 +125,41 @@ class ArchitectureCleanupContract(unittest.IsolatedAsyncioTestCase):
                 await execution.close()
 
 
+
+    async def test_remote_ollama_uses_the_selected_routes_key_for_search_and_writing(self):
+        cases = (
+            (CommunityExecutionResolver, "composition", "ollama", ""),
+            (CommunityExecutionResolver, "composition", "ollama", "saved-key"),
+            (CommunityReviewResolver, "review_composition", "ollama", ""),
+            (CommunityReviewResolver, "review_composition", "ollama", "saved-key"),
+            (CommunityExecutionResolver, "composition", "custom", ""),
+        )
+        for resolver_class, module, provider, key in cases:
+            with self.subTest(resolver=module, provider=provider, key_present=bool(key)):
+                credentials = SimpleNamespace(resolve=lambda _: {"llm": {"api_key": key}})
+                resolver = resolver_class(self.settings(), credentials)
+                base = "http://ollama.local:11434/v1"
+                route = {"provider": provider, "api_type": "openai_responses", "base_url": base, "model": "gpt-oss:120b"}
+                run = SimpleNamespace(id="ollama", question="test", source="arxiv", config_snapshot={"llm": route},
+                                      deadline_at=datetime.now(timezone.utc) + timedelta(minutes=1))
+                headers = []
+
+                def handle(request):
+                    self.assertEqual(str(request.url), base + "/responses")
+                    headers.append(request.headers.get("authorization"))
+                    return httpx.Response(200, json={"output_text": "OK"})
+
+                async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as client:
+                    with patch(f"paperseek_community.{module}.create_http_client", return_value=client):
+                        execution = resolver(run, CancellationScope())
+                    if provider == "custom":
+                        with self.assertRaises(LLMRequestError) as caught:
+                            await execution.llm.chat_json([])
+                        self.assertEqual(caught.exception.code, "provider_authentication_failed")
+                        self.assertEqual(headers, [])
+                    else:
+                        self.assertEqual(await execution.llm.chat_json([]), "OK")
+                        self.assertEqual(headers, [f"Bearer {key}" if key else None])
 
     async def test_local_models_bypass_system_proxy(self):
         async with ControlledAsyncHttpServer([200]) as server:

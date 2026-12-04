@@ -14,6 +14,7 @@ from paperseek_core.decision_client import SystemOneAdapter
 from paperseek_app.execution import WorkflowExecution
 from paperseek_app.models import RunDetail
 from paperseek_app.services import RunExecutionService, RunSubmissionService
+from paperseek_app.settings import requires_key
 from paperseek_community.artifacts import FileArtifactStore
 from paperseek_community.fixed_source import FixedLLMAdapter, FixedSourceAdapter
 from paperseek_community.credentials import EncryptedRunCredentialStore
@@ -107,6 +108,7 @@ class CommunityExecutionResolver:
             base_url=route["base_url"],
             model=route["model"],
             api_key=model_keys["llm"],
+            require_api_key=requires_key("llm", route["provider"]),
         )
         embedding_route = dict(retrieval.get("embedding") or {})
         reranker_route = dict(retrieval.get("reranker") or {})

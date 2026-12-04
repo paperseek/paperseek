@@ -30,6 +30,7 @@ from paperseek_app.review.services import ReviewService, suggest_review_papers
 from paperseek_app.services.run_queries import RunQueryService
 from paperseek_app.settings import (
     SettingsError,
+    requires_key,
 )
 from paperseek_app.submission import CredentialInput, LLMRouteInput
 from paperseek_community.api_dependencies import (
@@ -136,8 +137,7 @@ def register_review_routes(app: FastAPI, *, database: Path, settings: CommunityD
                 or url.query or url.fragment or not route["model"]):
             raise ReviewError("review_model_configuration_invalid", status=422)
         temporary = {"llm": request.credential.model_dump()}
-        # A local Ollama server takes no key, as in search.
-        if route["provider"] != "ollama" and not resolve_model_credentials(settings, route, {}, temporary)["llm"]:
+        if requires_key("llm", route["provider"]) and not resolve_model_credentials(settings, route, {}, temporary)["llm"]:
             raise ReviewError("review_credential_required", status=422)
         return request, route, temporary
 
@@ -154,7 +154,8 @@ def register_review_routes(app: FastAPI, *, database: Path, settings: CommunityD
         client = create_http_client([route], workspace.proxy_policy(settings))
         try:
             llm = HttpLLMAdapter(client=client, cancellation=CancellationScope(), api_type=route["api_type"],
-                                 base_url=route["base_url"], model=route["model"], api_key=key)
+                                 base_url=route["base_url"], model=route["model"], api_key=key,
+                                 require_api_key=requires_key("llm", route["provider"]))
             return await suggest_review_papers(llm, checked, candidates)
         except ReviewError as exc:
             raise ApiError(exc.status, exc.code, exc.code) from exc

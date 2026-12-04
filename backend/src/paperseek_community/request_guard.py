@@ -54,12 +54,24 @@ def _address_or_localhost(name: str) -> bool:
     return True
 
 
-class RequestGuard:
-    """Answers to localhost, IP addresses and the listed host names; allowed_hosts=None or "*" answers to any name."""
+def _http_origin(value: str) -> tuple[str, str, int] | None:
+    try:
+        url = urlsplit(value)
+        if (url.scheme not in {"http", "https"} or not url.hostname or url.username is not None
+                or url.path or url.query or url.fragment):
+            return None
+        port = url.port if url.port is not None else (443 if url.scheme == "https" else 80)
+        return url.scheme, url.hostname, port
+    except ValueError:
+        return None
 
-    def __init__(self, app: ASGIApp, allowed_hosts: frozenset[str] | None = None) -> None:
+
+class RequestGuard:
+    """Answers to localhost, IP addresses and the listed host names. An explicit * accepts any name."""
+
+    def __init__(self, app: ASGIApp, allowed_hosts: frozenset[str]) -> None:
         self.app = app
-        self.allowed_hosts = None if allowed_hosts is None or "*" in allowed_hosts else frozenset(
+        self.allowed_hosts = None if "*" in allowed_hosts else frozenset(
             filter(None, map(configured_name, allowed_hosts)))
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
@@ -74,16 +86,17 @@ class RequestGuard:
                     "PAPERSEEK_ALLOWED_HOSTS and restart. Behind a proxy, this is the Host header the proxy sends."))
                 await refusal(scope, receive, send)
                 return
-            if scope["method"] not in _READ_ONLY and self._cross_site(headers, host):
+            if scope["method"] not in _READ_ONLY and self._cross_site(headers, host, scope.get("scheme", "http")):
                 refusal = JSONResponse(status_code=403, content=error_payload(
                     "cross_site_request",
-                    "Requests from another website are refused. If this is PaperSeek's own page behind a proxy, "
-                    "add the host name in the address bar to PAPERSEEK_ALLOWED_HOSTS and restart."))
+                    "Open the workspace and API at the same scheme, host and port. Behind a reverse proxy, "
+                    "preserve the public host, port and scheme."))
                 await refusal(scope, receive, send)
                 return
         await self.app(scope, receive, send)
 
-    def _cross_site(self, headers: Headers, host: str) -> bool:
+    @staticmethod
+    def _cross_site(headers: Headers, host: str, scheme: str) -> bool:
         site = headers.get("sec-fetch-site")
         if site is not None:
             # "none" is a request the user made directly, such as from the address bar.
@@ -91,11 +104,6 @@ class RequestGuard:
         origin = headers.get("origin")
         if origin is None:
             return False  # Not a browser: scripts, the command line and other local programs.
-        # Only older browsers, and current ones over plain HTTP to a name that is not local, get here:
-        # they send no Sec-Fetch-Site, and Origin still names the page. A proxy may have replaced Host
-        # or dropped its port, so in this case a page under a listed name counts as this application.
-        try:
-            authority = urlsplit(origin).netloc.lower()
-        except ValueError:
-            return True
-        return not authority or (authority != host.lower() and host_name(authority) not in (self.allowed_hosts or ()))
+        # Without Fetch Metadata, compare the browser's origin with the public request origin.
+        source = _http_origin(origin)
+        return source is None or source != _http_origin(f"{scheme}://{host}")

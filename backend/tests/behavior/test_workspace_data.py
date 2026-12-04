@@ -23,7 +23,7 @@ class WorkspaceDataTest(unittest.TestCase):
         app = create_app(self.database, deployment_settings=review_settings(), execution_resolver=None,
                          accept_submissions_without_worker=True,
                          review_execution_resolver=lambda *_: ReviewExecution(llm=ReviewLLM(), route=ROUTE))
-        self.client = TestClient(app)
+        self.client = TestClient(app, base_url="http://localhost")
         self.client.__enter__()
         self.addCleanup(self.client.__exit__, None, None, None)
 
@@ -48,6 +48,17 @@ class WorkspaceDataTest(unittest.TestCase):
         self.assertEqual({key: summary[key] for key in ("searches", "analyses", "reviews", "active")},
                          {"searches": 1, "analyses": 0, "reviews": 1, "active": 0})
         self.assertTrue(summary["location"].endswith(Path(self.temp.name).name))
+
+    def test_app_factory_applies_host_settings_and_compares_the_full_origin(self):
+        settings = review_settings().model_copy(update={"allowed_hosts": frozenset({"papers.example"})})
+        with TestClient(create_app(self.database, deployment_settings=settings), base_url="https://papers.example") as client:
+            self.assertEqual(client.get("/health").status_code, 200)
+            self.assertEqual(client.get("/health", headers={"Host": "unknown.example"}).status_code, 421)
+            # POST is unsupported on /health (405) once the origin check passes.
+            for origin, status in (("https://papers.example:443", 405), ("http://papers.example", 403),
+                                   ("https://papers.example:8443", 403)):
+                with self.subTest(origin=origin):
+                    self.assertEqual(client.post("/health", headers={"Origin": origin}).status_code, status)
 
     def test_clearing_history_stops_running_tasks_first_then_deletes_everything(self):
         self.create_review()
@@ -74,7 +85,7 @@ class WorkspaceDataTest(unittest.TestCase):
                 self.assertEqual((refused.status_code, refused.json()["error"]["code"]), (403, "cross_site_request"))
         self.assertEqual(self.client.get("/api/v1/reviews").json()["total_count"], 1)
         # The application's own page still can, with or without the newer header.
-        for headers in ({"Sec-Fetch-Site": "same-origin", "Origin": "http://testserver"}, {"Origin": "http://testserver"}):
+        for headers in ({"Sec-Fetch-Site": "same-origin", "Origin": "http://localhost"}, {"Origin": "http://localhost:80"}):
             with self.subTest(headers=headers):
                 self.assertEqual(self.client.post("/api/v1/data/history/clear", headers=headers).json()["status"], "cleared")
 

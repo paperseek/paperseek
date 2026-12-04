@@ -22,6 +22,7 @@ class HttpLLMAdapter:
         base_url: str,
         model: str,
         api_key: str,
+        require_api_key: bool = True,
     ) -> None:
         self.client = client
         self.cancellation = cancellation
@@ -29,6 +30,7 @@ class HttpLLMAdapter:
         self.base_url = base_url.rstrip("/")
         self.model = model
         self.api_keys = ApiKeyPool(api_key)
+        self.require_api_key = require_api_key
 
     async def chat_json(
         self,
@@ -160,8 +162,10 @@ class HttpLLMAdapter:
         allow_status: set[int] | None = None,
         attempt_keys: tuple[str, ...] | None = None,
     ) -> tuple[httpx.Response, str]:
-        if not self.api_keys.available and not url.startswith(("http://127.0.0.1", "http://localhost")):
-            raise LLMRequestError("The configured LLM credential is unavailable.", code="provider_authentication_failed")
+        if self.require_api_key and not self.api_keys.available:
+            endpoint = httpx.URL(url)
+            if endpoint.scheme != "http" or endpoint.host not in {"127.0.0.1", "localhost"}:
+                raise LLMRequestError("The configured LLM credential is unavailable.", code="provider_authentication_failed")
         try:
             response, used_key = await post_model_json(
                 self.client, self.cancellation, url, body,
@@ -178,11 +182,10 @@ class HttpLLMAdapter:
 
     @staticmethod
     def _anthropic_headers(api_key: str) -> dict[str, str]:
-        return {
-            "x-api-key": api_key,
-            "anthropic-version": "2023-06-01",
-            "Content-Type": "application/json",
-        }
+        headers = {"anthropic-version": "2023-06-01", "Content-Type": "application/json"}
+        if api_key:
+            headers["x-api-key"] = api_key
+        return headers
 
     @staticmethod
     def _response_error_code(response: httpx.Response) -> str:

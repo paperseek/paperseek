@@ -91,7 +91,7 @@ def create_app(
     deployment_settings: CommunityDeploymentSettings | None = None,
     credential_store: EncryptedRunCredentialStore | None = None,
     review_execution_resolver: Callable[[RunDetail, CancellationToken], ReviewExecution] | None = None,
-    # Host names the server answers to besides localhost and IP addresses; None answers to any name.
+    # An embedding can override the deployment's host names, including an explicit wildcard.
     allowed_hosts: frozenset[str] | None = None,
 ) -> FastAPI:
     database = Path(database_path).expanduser().resolve()
@@ -148,7 +148,7 @@ def create_app(
     app.state.worker_required = execution_resolver is not None
     app.state.worker_task = None
 
-    app.add_middleware(RequestGuard, allowed_hosts=allowed_hosts)
+    app.add_middleware(RequestGuard, allowed_hosts=settings.allowed_hosts if allowed_hosts is None else allowed_hosts)
     api_dependencies.register_error_handlers(app)
     system_routes.register_system_routes(app, database=database, settings=settings, workspace=workspace)
     register_settings_routes(app, settings=settings, store=workspace)

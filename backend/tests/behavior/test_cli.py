@@ -239,8 +239,8 @@ class M4CliProductEntryContract(unittest.TestCase):
                     self.assertEqual(client.get("/health", headers={"Host": known}).status_code, 200)
                 response = client.post(
                     "/api/v1/runs",
-                    # A proxy that replaces Host still forwards the page's Origin, here the listed name.
-                    headers={"Idempotency-Key": "cli-no-worker", "Origin": "https://papers.example"},
+                    headers={"Idempotency-Key": "cli-no-worker", "Host": "papers.example:8765",
+                             "Origin": "http://papers.example:8765"},
                     json={"question": "queued only", "source": "arxiv"},
                 )
                 self.assertEqual(response.status_code, 202)

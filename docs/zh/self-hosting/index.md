@@ -9,7 +9,7 @@
 需要 **Python 3.12 或更新版本**。发行包自带已构建的网页，只有开发前端时才需要 Node.js。Intel 芯片的 Mac 没有预编译的 `cryptography` 包，直接安装需要 Rust 工具链，可改用 Docker。
 
 ```sh
-python -m pip install "paperseek==1.0.0b6"
+python -m pip install "paperseek==1.0.0"
 paperseek serve
 ```
 
@@ -34,12 +34,12 @@ paperseek serve
 git clone https://github.com/paperseek/paperseek.git
 cd paperseek
 cp .env.example .env
-PAPERSEEK_VERSION=1.0.0-beta6 docker compose up -d
+PAPERSEEK_VERSION=1.0.0 docker compose up -d
 ```
 
-PowerShell 中将 `cp` 换成 `Copy-Item`，然后执行 `$env:PAPERSEEK_VERSION="1.0.0-beta6"; docker compose up -d`。启动前编辑 `.env`，填写需要的默认配置。
+PowerShell 中将 `cp` 换成 `Copy-Item`，然后执行 `$env:PAPERSEEK_VERSION="1.0.0"; docker compose up -d`。启动前编辑 `.env`，填写需要的默认配置。
 
-Compose 默认只发布 **127.0.0.1:8765**；`PAPERSEEK_PORT` 修改宿主机端口，容器内部固定为 8765。服务端口为 **8765**，数据存入 `paperseek-data` 命名卷。以上命令显式固定为 `1.0.0-beta6`，随附的 Compose 与 `.env.example` 也使用此默认版本。预发布不会更新 `latest`；升级时请明确调整 `PAPERSEEK_VERSION`。
+Compose 默认只发布 **127.0.0.1:8765**；`PAPERSEEK_PORT` 修改宿主机端口，容器内部固定为 8765。服务端口为 **8765**，数据存入 `paperseek-data` 命名卷。以上命令显式固定为 `1.0.0`，随附的 Compose 与 `.env.example` 也使用此默认版本。预发布不会更新 `latest`；升级时请明确调整 `PAPERSEEK_VERSION`。
 
 ```sh
 docker compose logs -f paperseek
@@ -85,7 +85,7 @@ PAPERSEEK_ALLOWED_HOSTS=papers.example.org paperseek serve
 
 PowerShell 中先执行 `$env:PAPERSEEK_ALLOWED_HOSTS = "papers.example.org"`。使用 Docker Compose 时，把这一行写入 `.env`。
 
-经过反向代理时，PaperSeek 看到的是代理发来的 `Host` 头。请让代理转发原始的 `Host`（nginx 用 `proxy_set_header Host $http_host;`，Caddy 和 Traefik 默认如此），并把这个名字列入。如果代理发来的是上游的名字，例如 Compose 的服务名，把它也列入。使用普通 HTTP 时，列出的名字下的页面不论端口，都被当作 PaperSeek 自己的页面。
+工作区与 API 应使用相同的协议、主机名和端口。将公开访问的主机名加入 `PAPERSEEK_ALLOWED_HOSTS`，并让代理转发原始 `Host`，保留非默认端口。如果代理负责 TLS 终止，还需转发原始协议，并通过 `FORWARDED_ALLOW_IPS` 配置 Uvicorn 信任该代理的地址。开发服务器已将 `/api` 代理到工作区的同一来源。
 
 ## 备份
 

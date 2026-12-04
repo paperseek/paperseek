@@ -9,7 +9,7 @@
   <p>Open-source literature search, preliminary bibliometrics, and abstract-based reviews.</p>
   <p>
     <a href="https://github.com/paperseek/paperseek/blob/main/LICENSE"><img alt="License: Apache 2.0" src="https://img.shields.io/badge/license-Apache%202.0-171717?style=flat-square"></a>
-    <img alt="Version 1.0.0-beta6" src="https://img.shields.io/badge/version-1.0.0--beta6-171717?style=flat-square">
+    <img alt="Version 1.0.0" src="https://img.shields.io/badge/version-1.0.0-171717?style=flat-square">
     <img alt="Python 3.12+" src="https://img.shields.io/badge/python-3.12%2B-171717?style=flat-square">
     <img alt="Vue 3" src="https://img.shields.io/badge/frontend-Vue%203-171717?style=flat-square">
     <a href="https://modelscope.cn/studios/HongMingfeng/PaperSeek"><img alt="Try it on ModelScope" src="https://img.shields.io/endpoint?url=https%3A%2F%2Fapi.paperseek.app%2Fbadges%2Fmodelscope.json&style=flat-square"></a>
@@ -33,7 +33,7 @@ Run the Community edition on your own machine or server, or use [PaperSeek onlin
 ## Contents
 
 - [Why PaperSeek](#why-paperseek)
-- [What’s new in 1.0.0-beta](#whats-new-in-100-beta)
+- [What’s new in 1.0.0](#whats-new-in-100)
 - [How it works](#how-it-works)
 - [Data sources](#data-sources)
 - [Quick start](#quick-start)
@@ -60,7 +60,7 @@ Run the Community edition on your own machine or server, or use [PaperSeek onlin
 
 **Keep the next step close.** Filter and select papers, export complete results to CSV, JSON, BibTeX, or RIS for Zotero and EndNote, reopen history, or turn a selected evidence set into an experimental review project.
 
-## What’s new in 1.0.0-beta
+## What’s new in 1.0.0
 
 The 1.0 line is a complete architectural refactor around durable tasks and a shared core. Releases before 1.0 are in the [full changelog](https://docs.paperseek.app/changelog).
 
@@ -76,7 +76,7 @@ The 1.0 line is a complete architectural refactor around durable tasks and a sha
 - **Reviews you can check:** set the scope first, select up to 256 papers or auto-select them by topic, and see which papers the outline or draft leaves out and why. Citations link to their abstract evidence, and exports cover Markdown, Word, and BibTeX.
 - **One core everywhere:** Community, PaperSeek online, CLI, versioned `/api/v1`, and a version-matched `paperseek-mcp` share the same implementation.
 
-Earlier 1.0 betas upgrade in place without a migration. Upgrading from 0.2 requires Python 3.12+ and the [migration guide](https://docs.paperseek.app/self-hosting/upgrade): user data has a migration path, while old internal imports, frontend endpoints, and retired commands/configuration are not retained. See the [changelog](https://docs.paperseek.app/changelog) for each beta.
+Earlier 1.0 betas upgrade in place without a migration. Upgrading from 0.2 requires Python 3.12+ and the [migration guide](https://docs.paperseek.app/self-hosting/upgrade): user data has a migration path, while old internal imports, frontend endpoints, and retired commands/configuration are not retained. See the [changelog](https://docs.paperseek.app/changelog) for release details.
 
 ## How it works
 
@@ -120,7 +120,7 @@ Searches on the three Chinese databases are planned and queried in Chinese. Open
 Requires **Python 3.12+**. The release package includes the built Web UI.
 
 ```sh
-python -m pip install "paperseek==1.0.0b6"
+python -m pip install "paperseek==1.0.0"
 paperseek serve
 ```
 
@@ -132,10 +132,10 @@ Open [localhost:8765](http://127.0.0.1:8765), configure a model connection and s
 git clone https://github.com/paperseek/paperseek.git
 cd paperseek
 cp .env.example .env
-PAPERSEEK_VERSION=1.0.0-beta6 docker compose up -d
+PAPERSEEK_VERSION=1.0.0 docker compose up -d
 ```
 
-Edit `.env` before starting. On PowerShell, use `Copy-Item` instead of `cp`, then `$env:PAPERSEEK_VERSION="1.0.0-beta6"; docker compose up -d`. The included Compose service publishes 127.0.0.1:8765 and uses a persistent `paperseek-data` volume. These commands pin the beta image; prereleases do not update `latest`. The supplied Compose file and `.env.example` also default to `1.0.0-beta6`.
+Edit `.env` before starting. On PowerShell, use `Copy-Item` instead of `cp`, then `$env:PAPERSEEK_VERSION="1.0.0"; docker compose up -d`. The included Compose service publishes 127.0.0.1:8765 and uses a persistent `paperseek-data` volume. The supplied Compose file and `.env.example` also default to `1.0.0`.
 
 ### ModelScope Studio
 
@@ -221,7 +221,7 @@ Configure credentials in the process environment first. The six commands are `se
 ### Model Context Protocol
 
 ```sh
-python -m pip install "paperseek-mcp==1.0.0b6"
+python -m pip install "paperseek-mcp==1.0.0"
 paperseek-mcp --transport stdio
 ```
 

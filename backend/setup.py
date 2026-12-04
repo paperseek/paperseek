@@ -28,24 +28,21 @@ def _git(*arguments: str) -> str:
 def _build_identity(source: Path) -> tuple[str, bool]:
     commit = os.environ.get("PAPERSEEK_BUILD_COMMIT", "").strip()
     dirty_text = os.environ.get("PAPERSEEK_BUILD_DIRTY")
+    # An sdist already records the original checkout, even when unpacked inside another repository.
+    if not (BACKEND_ROOT / "PKG-INFO").is_file():
+        try:
+            commit = commit or _git("rev-parse", "HEAD")
+            if dirty_text is None:
+                dirty_text = "true" if _git("status", "--porcelain", "--untracked-files=no") else "false"
+        except (OSError, subprocess.CalledProcessError):
+            pass
+    content = source.read_text(encoding="utf-8")
     if not commit:
-        try:
-            commit = _git("rev-parse", "HEAD")
-        except (OSError, subprocess.CalledProcessError):
-            match = re.search(
-                r'^COMMUNITY_COMMIT = "([^"]+)"$',
-                source.read_text(encoding="utf-8"),
-                re.MULTILINE,
-            )
-            commit = match.group(1) if match else "unknown"
+        match = re.search(r'^COMMUNITY_COMMIT = "([^"]+)"$', content, re.MULTILINE)
+        commit = match.group(1) if match else "unknown"
     if dirty_text is None:
-        try:
-            dirty = bool(_git("status", "--porcelain", "--untracked-files=no"))
-        except (OSError, subprocess.CalledProcessError):
-            dirty = True
-    else:
-        dirty = dirty_text.strip().lower() in {"1", "true", "yes"}
-    return commit, dirty
+        dirty_text = "false" if "SOURCE_TREE_DIRTY = False" in content.splitlines() else "true"
+    return commit, dirty_text.strip().lower() in {"1", "true", "yes"}
 
 
 def _stamp_build_info(source: Path, target: Path) -> None:
@@ -93,6 +90,14 @@ def _bundle_web_sources(target: Path) -> None:
 class BuildPy(_build_py):
     def run(self) -> None:
         super().run()
+        # setuptools reuses build/lib across builds. Vite chunk names change when their contents change.
+        static = Path("paperseek_community/static")
+        built = Path(self.build_lib) / static
+        source = BACKEND_ROOT / "src" / static
+        if not self.dry_run:
+            for item in built.rglob("*"):
+                if item.is_file() and not (source / item.relative_to(built)).is_file():
+                    item.unlink()
         _stamp_build_info(
             BACKEND_ROOT / BUILD_INFO,
             Path(self.build_lib) / "paperseek_app/build_info.py",

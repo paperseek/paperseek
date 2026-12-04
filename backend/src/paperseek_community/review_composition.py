@@ -8,6 +8,7 @@ from paperseek_app.configuration import resolve_llm_route
 from paperseek_app.models import RunDetail
 from paperseek_app.review.execution import ReviewExecution
 from paperseek_app.review.models import ReviewError
+from paperseek_app.settings import requires_key
 from paperseek_community.credential_resolution import resolve_model_credentials
 from paperseek_community.credentials import EncryptedRunCredentialStore
 from paperseek_community.model_transport import create_http_client
@@ -26,12 +27,14 @@ class CommunityReviewResolver:
     def __call__(self, run: RunDetail, cancellation: CancellationToken) -> ReviewExecution:
         route = resolve_llm_route(self.settings, dict(run.config_snapshot.get("llm") or {}))
         key = resolve_model_credentials(self.settings, route, {}, self.credentials.resolve(run.id))["llm"]
-        if not key and route["provider"] != "ollama":
+        require_api_key = requires_key("llm", route["provider"])
+        if not key and require_api_key:
             raise ReviewError("review_credential_required", status=422)
         client = create_http_client([route], self.proxy())
         return ReviewExecution(
             llm=HttpLLMAdapter(client=client, cancellation=cancellation, api_type=route["api_type"],
-                              base_url=route["base_url"], model=route["model"], api_key=key),
+                              base_url=route["base_url"], model=route["model"], api_key=key,
+                              require_api_key=require_api_key),
             route=route, close=client.aclose,
             deadline_at=time.monotonic() + max(0, (run.deadline_at - datetime.now(timezone.utc)).total_seconds()),
         )

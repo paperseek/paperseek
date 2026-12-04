@@ -17,7 +17,7 @@ Find your symptom in the index, check the likely cause, then follow the link to 
 | A review outline or section fails | Model availability or a provider error | [A review outline or section fails](#a-review-outline-or-section-fails) |
 | Auto-select by topic returns nothing usable | The writing model returned an invalid list or could not be reached | [Auto-select by topic returns nothing usable](#auto-select-by-topic-returns-nothing-usable) |
 | The local service cannot start | Python version, database path, or port conflict | [Local service cannot start](#local-service-cannot-start) |
-| `host_not_allowed` or `cross_site_request` | PaperSeek is opened under a host name it does not know | [Opened under another host name](#paperseek-is-opened-under-another-host-name) |
+| `host_not_allowed` or `cross_site_request` | Unknown host name or a workspace and API served at different origins | [Host and origin settings](#paperseek-is-opened-under-another-host-name) |
 | Sign-in or email-code problems | Spam folder, expired or replaced code | [Your account](../online/account.md#email-or-password-problems) |
 
 ## Search problems
@@ -81,9 +81,9 @@ For separate processes, confirm both API and worker use the same database.
 
 ### PaperSeek is opened under another host name
 
-`host_not_allowed` (HTTP 421) means PaperSeek was opened under a host name it does not know; the message names the host it received. It answers to `localhost`, to IP addresses, and to the names in `PAPERSEEK_ALLOWED_HOSTS`. `cross_site_request` (HTTP 403) means a change was requested by a page that is not PaperSeek's own; behind a reverse proxy on a plain HTTP address it also appears when the proxy replaces the `Host` header or drops its port.
+`host_not_allowed` (HTTP 421) names the host the server received. If you use that name to reach PaperSeek, add it to `PAPERSEEK_ALLOWED_HOSTS` and restart.
 
-In both cases add the host name to `PAPERSEEK_ALLOWED_HOSTS` and restart. See [network access](../self-hosting/index.md#network-access).
+`cross_site_request` (HTTP 403) means the server could not verify the browser page as its own origin. Use the same scheme, host and port for the workspace and API. Behind a reverse proxy, check that PaperSeek receives the public host, port and scheme. See [network access](../self-hosting/index.md#network-access).
 
 ## Report a reproducible issue
 

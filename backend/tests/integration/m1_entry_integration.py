@@ -98,7 +98,7 @@ class M1EntryIntegrationTest(unittest.TestCase):
                     execution_resolver=_fixed_resolver,
                 )
             cli_payload = json.loads(output.getvalue())
-            with TestClient(create_app(database)) as client:
+            with TestClient(create_app(database), base_url="http://localhost") as client:
                 detail = client.get(f"/api/v1/runs/{cli_payload['run_id']}")
                 events = client.get(f"/api/v1/runs/{cli_payload['run_id']}/events")
                 results = client.get(f"/api/v1/runs/{cli_payload['run_id']}/results")

@@ -187,7 +187,6 @@ def main(
                 static_dir=community_static_dir(),
                 deployment_settings=settings,
                 credential_store=credentials,
-                allowed_hosts=settings.allowed_hosts,
             ),
             host=args.host,
             port=args.port,

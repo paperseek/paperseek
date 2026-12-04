@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "paperseek-mcp"
-version = "1.0.0b6"
+version = "1.0.0"
 description = "Model Context Protocol integration for PaperSeek"
 readme = "README.md"
 requires-python = ">=3.12"
@@ -18,7 +18,7 @@ maintainers = [
 ]
 keywords = ["literature-search", "mcp", "openalex", "crossref", "llm"]
 classifiers = [
-    "Development Status :: 4 - Beta",
+    "Development Status :: 5 - Production/Stable",
     "Environment :: Console",
     "Intended Audience :: Science/Research",
     "Programming Language :: Python :: 3",
@@ -28,7 +28,7 @@ classifiers = [
 ]
 dependencies = [
     "mcp==2.2.0",
-    "paperseek==1.0.0b6",
+    "paperseek==1.0.0",
 ]
 
 [project.urls]

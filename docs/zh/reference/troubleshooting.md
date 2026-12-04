@@ -17,7 +17,7 @@
 | 综述大纲或正文失败 | 模型可用性或服务商错误 | [综述大纲或正文生成失败](#综述大纲或正文生成失败) |
 | 按主题自动挑选没有可用结果 | 写作模型返回的列表无效或无法连接 | [按主题自动挑选没有得到可用结果](#按主题自动挑选没有得到可用结果) |
 | 本地服务无法启动 | Python 版本、数据库路径或端口冲突 | [本地服务无法启动](#本地服务无法启动) |
-| `host_not_allowed` 或 `cross_site_request` | 访问 PaperSeek 时用了它不认识的主机名 | [用其他主机名访问](#用其他主机名访问-paperseek) |
+| `host_not_allowed` 或 `cross_site_request` | 主机名未配置，或工作区与 API 的来源不同 | [主机名与来源设置](#用其他主机名访问-paperseek) |
 | 登录或邮件验证码问题 | 垃圾邮件、验证码过期或已被替换 | [账户与登录](../online/account.md#收不到邮件或密码操作失败) |
 
 ## 检索问题
@@ -81,9 +81,9 @@ PaperSeek 服务的积分与上游服务商的余额是两套限制，增加其�
 
 ### 用其他主机名访问 PaperSeek
 
-`host_not_allowed`（HTTP 421）表示访问 PaperSeek 时用了它不认识的主机名，错误信息里会写出服务收到的主机名。服务接受 `localhost`、IP 地址，以及 `PAPERSEEK_ALLOWED_HOSTS` 中列出的名字。`cross_site_request`（HTTP 403）表示修改请求来自 PaperSeek 之外的页面；经过反向代理、且用的是普通 HTTP 地址时，如果代理替换了 `Host` 头或去掉了其中的端口，也会出现这个错误。
+`host_not_allowed`（HTTP 421）的错误信息会给出服务收到的主机名。如需用这个名字访问，请将其加入 `PAPERSEEK_ALLOWED_HOSTS` 后重启。
 
-两种情况都把这个主机名加入 `PAPERSEEK_ALLOWED_HOSTS` 后重启。见[网络访问](../self-hosting/index.md#network-access)。
+`cross_site_request`（HTTP 403）表示服务无法确认浏览器页面与 API 同源。两者应使用相同的协议、主机名和端口。使用反向代理时，请检查 PaperSeek 收到的主机名、端口和协议是否与公开访问地址一致。见[网络访问](../self-hosting/index.md#network-access)。
 
 ## 反馈可复现的问题
 
