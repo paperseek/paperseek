@@ -195,7 +195,7 @@ class V02SQLiteMigrationContract(unittest.TestCase):
 
     def test_partial_artifact_promotion_rolls_back_and_can_retry(self):
         with tempfile.TemporaryDirectory() as raw:
-            root = Path(raw)
+            root = Path(raw).resolve()
             source = _materialize_fixture(root)
             with closing(sqlite3.connect(source)) as connection:
                 connection.execute("UPDATE search_runs SET status='success' WHERE status='error'")
