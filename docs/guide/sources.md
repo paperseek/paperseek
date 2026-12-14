@@ -1,72 +1,74 @@
 # Data sources
 
-PaperSeek searches **11 scholarly databases** across English and Chinese literature. Pick the database that best matches your discipline and literature type before starting a search.
+PaperSeek integrates **11 scholarly databases** covering international and Chinese academic literature. Select the database that matches your research domain and document type before submitting a search.
 
-## Source comparison
+## Database directory
 
-| Source | Best for | Community key | Online BYOK key | Highlights |
+| Source | Primary coverage | Community key | Online BYOK key | Notes |
 | --- | --- | --- | --- | --- |
-| [OpenAlex](https://openalex.org/) | Default cross-disciplinary search & citation networks | Recommended *(free)* | Required | Broad coverage, discipline filters, and forward/backward citation expansion |
+| [OpenAlex](https://openalex.org/) | Multidisciplinary search & citation networks | Recommended *(free)* | Required | Broad coverage, discipline filters, and forward/backward citation expansion |
 | [arXiv](https://arxiv.org/) | Preprints in CS, physics, math, stats, q-bio, econ | None | None | Category filters (`cs.CL`, `stat.ML`, …), full abstracts, and direct PDF links |
-| [Crossref](https://www.crossref.org/) | Publisher bibliographic metadata & DOI checks | None | None | Authoritative DOI/journal metadata (abstracts are often omitted by publishers) |
-| [Semantic Scholar](https://www.semanticscholar.org/) | Cross-disciplinary scholarly graph | Optional | Required | Strong abstract and identifier coverage (DOI, PMID, arXiv) |
-| [PubMed](https://pubmed.ncbi.nlm.nih.gov/) | Biomedicine, clinical trials, and life sciences | Optional NCBI key | Required | Indexed biomedical literature with PMIDs and structured abstracts |
-| Google Scholar via [Serper](https://serper.dev/) | Broad Google Scholar web results | Serper key required | Required | Useful for grey literature and wide keyword discovery (returns snippets) |
-| PaperHub (+ OpenReview) | Top CS conferences (ICLR, ICML, NeurIPS, AAAI, NDSS…) | None | None | Curated PaperHub index widened with accepted OpenReview papers; includes Oral / Spotlight / Poster tags |
+| [Crossref](https://www.crossref.org/) | Publisher bibliographic metadata & DOI lookup | None | None | Authoritative DOI/journal registry (abstracts are frequently omitted by publishers) |
+| [Semantic Scholar](https://www.semanticscholar.org/) | Multidisciplinary scholarly graph | Optional | Required | Abstracts, citation counts, and cross-database identifiers (DOI, PMID, arXiv) |
+| [PubMed](https://pubmed.ncbi.nlm.nih.gov/) | Biomedicine, clinical studies, and life sciences | Optional NCBI key | Required | Indexed biomedical journals with PMIDs and structured abstracts |
+| Google Scholar via [Serper](https://serper.dev/) | Google Scholar search results | Serper key required | Required | Broad web scholarly coverage via Serper API (returns result snippets) |
+| PaperHub (+ OpenReview) | Top CS conferences (ICLR, ICML, NeurIPS, AAAI, NDSS…) | None | None | PaperHub conference index widened with accepted OpenReview papers; includes Oral / Spotlight / Poster tags |
 | [Web of Science Starter](https://developer.clarivate.com/apis/wos-starter) | Institution-licensed WoS collections | Clarivate key required | Required | Official WoS category filters and database selector (`WOS`, etc.) |
-| [Wanfang Data](https://www.wanfangdata.com.cn/) (万方数据) | Chinese journals, theses, and conference papers | Wanfang AppKey required | Required | Broadest Chinese multidisciplinary coverage, queried natively in Chinese |
+| [Wanfang Data](https://www.wanfangdata.com.cn/) (万方数据) | Chinese journals, theses, and conference proceedings | Wanfang AppKey required | Required | Multidisciplinary Chinese coverage, queried natively in Chinese |
 | [NSSD](https://www.ncpssd.cn/) (国家哲社科期刊库) | Chinese humanities & social sciences journals | None | Not available online | Queried natively in Chinese; titles, subject terms, and abstracts |
-| [Chinese Medical Journals](https://www.yiigle.com/) (中华医学期刊库) | Chinese Medical Association journals | None | Not available online | Queried natively in Chinese; clinical & medical titles and abstracts |
+| [Chinese Medical Journals](https://www.yiigle.com/) (中华医学期刊库) | Chinese Medical Association journals | None | Not available online | Queried natively in Chinese; clinical and medical titles and abstracts |
 
-### Which edition supplies the keys?
+### Access requirements by edition
 
-- **Community edition:** Six databases (**arXiv**, **Crossref**, **PaperHub**, **NSSD**, **Chinese Medical Journals**, plus anonymous **OpenAlex**, **PubMed**, and **Semantic Scholar**) work out of the box without any key. Adding a free OpenAlex or NCBI key is recommended for frequent searches so you aren't affected by shared public rate limits.
-- **PaperSeek online (`PaperSeek Service`):** Built-in access is provided for supported sources; to search **Web of Science** or **Wanfang Data**, save your own key under **Settings → Model service**.
-- **PaperSeek online (`Your own key`):** Configure your own key in **Settings → Data sources** for every key-capable database you use (arXiv, Crossref, and PaperHub need no key).
+- **Community edition:** **arXiv**, **Crossref**, **PaperHub**, **NSSD**, and **Chinese Medical Journals** require no API key; **OpenAlex**, **PubMed**, and **Semantic Scholar** also operate without a key, though configuring a free OpenAlex or NCBI key is recommended for frequent searches to avoid shared public rate limits.
+- **PaperSeek online (`PaperSeek Service`):** Standard sources are managed automatically; to query **Web of Science** or **Wanfang Data**, save your own API key under **Settings → Model service**.
+- **PaperSeek online (`Your own key`):** Save your own key under **Settings → Data sources** for every key-capable database you use (arXiv, Crossref, and PaperHub require no key).
 
-## Quick guide: picking the right database
+## Source selection guide
 
-- **General or interdisciplinary topic:** Start with **OpenAlex** — broad coverage plus citation expansion.
-- **AI / ML / Computer Science:** Choose **PaperHub** when you want peer-reviewed top-conference papers with Oral / Spotlight / Poster filters, or **arXiv** when recent preprints and technical reports matter.
-- **Medicine and life sciences:** Use **PubMed** for international literature, or **Chinese Medical Journals** for Chinese clinical journals.
-- **Chinese academic literature:** Use **NSSD** for humanities and social sciences (no key needed) or **Wanfang Data** for comprehensive Chinese journals and dissertations.
-- **Metadata / DOI verification:** Use **Crossref**.
+- **General or interdisciplinary topics:** Choose **OpenAlex** for broad journal/preprint coverage and citation expansion.
+- **Computer science and AI:** Choose **PaperHub** for accepted top-conference papers with Oral / Spotlight / Poster filters, or **arXiv** for recent preprints and technical reports.
+- **Medicine and life sciences:** Choose **PubMed** for international biomedical literature, or **Chinese Medical Journals** for Chinese clinical journals.
+- **Chinese academic literature:** Choose **NSSD** for humanities and social sciences (no key required) or **Wanfang Data** for multidisciplinary Chinese journals and dissertations.
+- **DOI and publication verification:** Choose **Crossref**.
 
-## How Chinese databases are searched
+## Chinese database query planning
 
-Whenever you choose **Wanfang Data**, **NSSD**, or **Chinese Medical Journals**, PaperSeek builds the entire search plan, concept groups, and queries in **Chinese academic terminology** — even if you type your research question in English (standard acronyms like `SGLT2` or `COVID-19` stay intact).
+When **Wanfang Data**, **NSSD**, or **Chinese Medical Journals** is selected, PaperSeek formulates the search plan, concept groups, and queries in **Chinese academic terminology** regardless of whether the input question is written in Chinese or English (standard abbreviations such as `SGLT2` or `COVID-19` are preserved).
 
-Each database uses its native query grammar:
+Each database receives queries formatted to its native syntax:
 
-| Database | Query format sent by PaperSeek |
+| Database | Query syntax generated by PaperSeek |
 | --- | --- |
-| **Wanfang Data** | Wanfang PQ expressions, e.g. `(数字治理 OR 数字化治理) AND 乡村振兴`, adding `标题:`, `关键词:`, or `摘要:` qualifiers only when needed |
-| **NSSD** | Chinese terms joined with `AND`, `OR`, and `NOT`, matched across titles, subject terms, and abstracts |
+| **Wanfang Data** | Wanfang PQ Boolean expressions, e.g. `(数字治理 OR 数字化治理) AND 乡村振兴`, with `标题:`, `关键词:`, or `摘要:` field qualifiers applied when required |
+| **NSSD** | Chinese terms joined by `AND`, `OR`, and `NOT`, matched across titles, subject terms, and abstracts |
 | **Chinese Medical Journals** | 2–4 space-separated Chinese keywords (all terms must match; one core term per concept) |
 
-NSSD and Chinese Medical Journals return bibliographic metadata and abstracts only (no full-text downloading).
+NSSD and Chinese Medical Journals return bibliographic metadata and abstracts only; full-text files are not downloaded.
 
 ## Configuring, testing, and rotating keys
 
-Open **Settings → Data sources** and click **Configure** (or **Add key**) on a source row to enter its API key or contact email, then click **Save**.
+Open **Settings → Data sources**, click **Configure** (or **Add key**) on a source row, enter the API key or contact email, and click **Save**.
 
-> **Note on testing sources:** Clicking **Test connection** inside a source's configuration dialog saves the entered key and options first, then probes the database (if the test fails or you close the dialog afterwards, reopen **Configure** if you want to edit or clear that saved key). Using **Test** or **Test all** in the main table probes your already-saved settings directly.
+::: info Connection test behavior
+Clicking **Test connection** inside a data-source configuration dialog saves the entered key and options first, then probes the database. If the test fails or you close the dialog afterwards, reopen **Configure** to modify or clear the saved key. Clicking **Test** or **Test all** in the source table probes already-saved credentials without saving form drafts.
+:::
 
-- **Where to get API keys:**
-  - [OpenAlex API key (free)](https://openalex.org/settings/api)
-  - [Semantic Scholar API key](https://www.semanticscholar.org/product/api#api-key-form)
-  - [NCBI / PubMed API key (free)](https://www.ncbi.nlm.nih.gov/books/NBK25497/)
-  - [Serper API key (for Google Scholar)](https://serper.dev/)
+- **API key registration links:**
+  - [OpenAlex API settings (free)](https://openalex.org/settings/api)
+  - [NCBI / PubMed API guidance (free)](https://www.ncbi.nlm.nih.gov/books/NBK25497/)
+  - [Semantic Scholar API key form](https://www.semanticscholar.org/product/api#api-key-form)
+  - [Serper account (for Google Scholar)](https://serper.dev/)
   - [Clarivate Web of Science Starter](https://developer.clarivate.com/apis/wos-starter)
   - [Wanfang Data AppKey](https://ai.wfdata.com/skills/api)
-- **Multi-key rotation:** **OpenAlex** and **Google Scholar (Serper)** accept multiple keys separated by commas, semicolons, or whitespace — PaperSeek rotates keys automatically across requests.
+- **Multi-key rotation:** **OpenAlex** and **Google Scholar (Serper)** accept multiple keys separated by commas, semicolons, or whitespace; requests rotate across the configured pool automatically.
 
-## Zero-hit retries, rate limits, and network proxies
+## Zero-hit retries, rate-limit pacing, and network proxies
 
-- **Smart zero-hit retries:** If a search returns zero papers, PaperSeek automatically tries up to two adjusted queries using database feedback (such as PubMed's unrecognized-phrase hints). Each retry is checked by the model to make sure your core concepts and constraints aren't silently dropped; if nothing matches, the run finishes cleanly with an explanation.
-- **Shared rate-limit pacing:** All concurrent tasks in a PaperSeek process share per-source pacing and `Retry-After` cooldowns (for example, arXiv is paced to one request every 3 seconds regardless of how many searches are running). If an auxiliary retrieval lane fails mid-run, already-fetched candidates are kept and reported with a warning.
-- **Network proxy:** If a database or GitHub ranking-table download is unreachable or IP-throttled on your network, configure an HTTP(S) proxy pool in **Settings → General → Network proxy** (or via `PAPERSEEK_PROXY_URLS`). You can route LLM requests, IP-limited sources, and key-authenticated sources selectively — see [Network proxy configuration](../reference/configuration.md#network-proxy).
+- **Zero-hit query retries:** When a search returns zero papers, PaperSeek attempts up to two refined queries using database feedback (such as PubMed unrecognized-phrase diagnostics). Each retry is verified by the model to retain core concepts and required constraints; if no records match, execution finishes with an explanatory notice.
+- **Process-wide rate-limit pacing:** Concurrent tasks in one PaperSeek process share per-source request intervals and `Retry-After` cooldowns (for example, arXiv is paced to one request every 3 seconds across all active searches). If an auxiliary retrieval lane fails mid-run, previously retrieved candidates are retained with a warning.
+- **Network proxy:** When a database or GitHub ranking-table download is unreachable or IP-throttled on your network, configure an HTTP(S) proxy pool under **Settings → General → Network proxy** (or via `PAPERSEEK_PROXY_URLS`). Traffic routing can be scoped across model endpoints, IP-limited sources, and key-authenticated sources — see [Network proxy configuration](../reference/configuration.md#network-proxy).
 
-## Metadata differences across sources
+## Metadata coverage differences
 
-Coverage varies naturally by database — for example, Crossref and Web of Science Starter records frequently omit abstracts, and Chinese databases rarely assign DOIs (so Unpaywall DOI lookups won't apply to them). When planning to draft a [literature review](reviews.md), favor sources with rich abstract coverage such as **OpenAlex**, **arXiv**, **PubMed**, **Semantic Scholar**, **PaperHub**, **Wanfang**, **NSSD**, or **Chinese Medical Journals**.
+Field availability varies across providers: Crossref and Web of Science Starter records frequently omit abstracts, and Chinese database records rarely carry English DOIs (so Unpaywall DOI lookups do not apply to them). When gathering papers for a [literature review](reviews.md), select databases with consistent abstract coverage such as **OpenAlex**, **arXiv**, **PubMed**, **Semantic Scholar**, **PaperHub**, **Wanfang Data**, **NSSD**, or **Chinese Medical Journals**.

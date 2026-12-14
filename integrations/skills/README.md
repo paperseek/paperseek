@@ -1,27 +1,27 @@
 # PaperSeek Agent Skill
 
-`integrations/skills/paperseek/` is an Agent Skill for coding and research agents that can run local commands (such as Claude Code, Codex, Cursor, and Antigravity). It teaches the agent how to check or install PaperSeek Community (`1.0.0`), verify configuration, choose the best scholarly database for a question, run searches, and export saved results.
+`integrations/skills/paperseek/` provides an Agent Skill for coding and research agents with local shell execution (such as Claude Code, Codex, Cursor, and Antigravity). It documents how to verify or install PaperSeek Community (`1.0.0`), validate configuration, select a scholarly database, execute searches, and export saved results.
 
-## What the Skill covers
+## Capabilities covered
 
-- **CLI workflow:** Running `paperseek version`, `doctor`, `search`, `serve`, `worker`, and `migrate` safely from an isolated Python 3.12+ environment.
-- **Source selection:** Picking among PaperSeek's 11 scholarly databases (OpenAlex, arXiv, PubMed, PaperHub, Crossref, Semantic Scholar, Google Scholar, Web of Science, Wanfang Data, NSSD, and Chinese Medical Journals) and applying field filters or OpenAlex citation expansion.
-- **Local Web & MCP handoff:** Opening the local Web UI (`/api/v1`) for interactive filtering, bibliometrics, and reviews, or connecting the version-matched `paperseek-mcp` server when needed.
+- **CLI execution:** Running `paperseek version`, `doctor`, `search`, `serve`, `worker`, and `migrate` from an isolated Python 3.12+ virtual environment.
+- **Source routing:** Selecting among PaperSeek's 11 scholarly databases (OpenAlex, arXiv, PubMed, PaperHub, Crossref, Semantic Scholar, Google Scholar, Web of Science, Wanfang Data, NSSD, and Chinese Medical Journals) and applying discipline filters or OpenAlex citation expansion.
+- **Web UI & MCP integration:** Starting the local Web server (`/api/v1`) for interactive filtering, bibliometrics, and review drafting, or configuring the version-matched `paperseek-mcp` package when an MCP client is used.
 
-## Install PaperSeek locally
+## Local installation
 
-If you haven't installed PaperSeek yet, install it from PyPI or from a repository checkout:
+Install PaperSeek Community from PyPI:
 
 ```sh
 python -m pip install "paperseek==1.0.0"
 paperseek doctor --json
 ```
 
-Or from this checkout during development:
+Or install in editable mode from a repository checkout:
 
 ```sh
 python -m pip install -e ./backend
 paperseek doctor --json
 ```
 
-To add the Skill to your agent, copy the complete `integrations/skills/paperseek/` directory (keeping `SKILL.md` and `references/` together) into your client's Skills folder. See the [Agent Skill guide](https://docs.paperseek.app/developers/skill) for step-by-step usage.
+To enable the Skill, copy the complete `integrations/skills/paperseek/` directory (keeping `SKILL.md` and `references/` together) into your client's Skills directory. See the [Agent Skill guide](https://docs.paperseek.app/developers/skill) for full setup and usage instructions.

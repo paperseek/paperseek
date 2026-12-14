@@ -1,20 +1,20 @@
 # Developers
 
-Automate literature searches from scripts, AI coding/research agents, or custom applications — or contribute directly to PaperSeek.
+Integrate PaperSeek into terminal scripts, AI coding and research agents, or external applications, or contribute directly to the project.
 
-## Choose an integration surface
+## Integration interfaces
 
-All four entry points call the exact same `paperseek_app` services and share your local SQLite database (`~/.paperseek/paperseek.db` by default):
+All four integration entry points invoke the same `paperseek_app` service layer and share your local SQLite database (`~/.paperseek/paperseek.db` by default):
 
-| Integration | Best when you want to… |
+| Interface | Recommended scenario |
 | --- | --- |
-| [Command line (CLI)](cli.md) | Run searches, health checks, servers, or migrations from terminal scripts and cron jobs |
-| [MCP server](mcp.md) | Give Claude Desktop, Cursor, VS Code, Windsurf, or another MCP client structured literature-search tools |
-| [Agent Skill](skill.md) | Teach a command-capable agent (Claude Code, Codex, Cursor, Antigravity) how to install, diagnose, and run PaperSeek locally |
-| [HTTP API](api.md) | Build your own dashboard or service against a running `paperseek serve` instance (`/api/v1`) |
+| [Command line (CLI)](cli.md) | Execute searches, diagnostics, servers, or migrations from terminal scripts and scheduled tasks |
+| [MCP server](mcp.md) | Provide structured literature-search tools to Claude Desktop, Cursor, VS Code, Windsurf, or other MCP clients |
+| [Agent Skill](skill.md) | Guide a shell-capable agent (Claude Code, Codex, Cursor, Antigravity) to install, validate, and run PaperSeek locally |
+| [HTTP API](api.md) | Integrate custom applications or services against a running `paperseek serve` instance (`/api/v1`) |
 
-## Contribute to PaperSeek
+## Project contribution
 
-- [Contributing](contributing.md) — repository layout, local dev environment, test commands, and documentation conventions.
-- [Architecture](architecture.md) — module map, bibliometrics storage layout, and workspace internals.
-- [Interface guidelines](design-system.md) — CSS tokens, UI primitives, and responsive layout rules.
+- [Contributing](contributing.md) — repository layout, local development environment, test commands, and documentation conventions.
+- [Architecture](architecture.md) — module map, bibliometric storage design, and workspace internals.
+- [Interface guidelines](design-system.md) — CSS design tokens, UI primitives, and responsive layout rules.

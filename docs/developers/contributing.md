@@ -1,6 +1,6 @@
 # Contributing
 
-We welcome documentation improvements, source-adapter fixes, reproducible bug reports, and focused product changes. For large behavior or UX changes, open an issue first to align on scope before writing code.
+PaperSeek welcomes documentation improvements, source-adapter fixes, reproducible bug reports, and focused product changes. For substantial behavior or interface changes, open an issue to align on scope prior to implementation.
 
 ## Repository layout
 
@@ -14,30 +14,30 @@ We welcome documentation improvements, source-adapter fixes, reproducible bug re
 | `integrations/skills` | PaperSeek Agent Skill (`SKILL.md` + `references/`) |
 | `docs` | Bilingual VitePress documentation site (`docs/` for English, `docs/zh/` for Chinese) |
 
-PaperSeek online builds directly on top of the Community Python packages and `web/` sources, so shared bug fixes and UI improvements belong in this repository.
+PaperSeek online builds on the Community Python packages and `web/` sources, so shared bug fixes and interface changes belong in this repository.
 
 ## Architecture {#architecture}
 
-PaperSeek `1.0` is organized as a **modular monolith with a durable task executor**, separating research algorithms from task orchestration and deployment adapters while shipping as a single easy-to-install local package.
+PaperSeek `1.0` uses a **modular monolith with a durable task executor**, separating research algorithms from task orchestration and deployment adapters while distributing as a single installable local package.
 
 ### Layer boundaries
 
-- **`paperseek_core`** implements query planning, multi-lane retrieval, candidate fusion, citation expansion, pre-ranking, LLM scoring, review drafting, and HTTP clients (`httpx` + `Pydantic`). It has zero dependency on FastAPI, user authentication, or SQLite.
+- **`paperseek_core`** implements query planning, multi-lane retrieval, candidate fusion, citation expansion, pre-ranking, LLM scoring, review drafting, and HTTP clients (`httpx` + `Pydantic`). It does not depend on FastAPI, user authentication, or SQLite.
 - **`paperseek_app`** coordinates run submission, worker leases, cancellation, checkpoints, and queries through explicit storage ports.
-- **`paperseek_community`** provides SQLite repositories (with Alembic migrations), local file artifacts, credential encryption, FastAPI routes, and the six-command CLI. The published `paperseek` wheel bundles `paperseek_core`, `paperseek_app`, `paperseek_community`, and the prebuilt `web/` assets.
-- **`paperseek-mcp`** is a separate, version-matched package (`"paperseek==1.0.0"`) that exposes MCP tools on top of `paperseek_app`.
+- **`paperseek_community`** supplies SQLite repositories (with Alembic migrations), local file artifacts, credential encryption, FastAPI routes, and the six-command CLI. The published `paperseek` wheel bundles `paperseek_core`, `paperseek_app`, `paperseek_community`, and the prebuilt `web/` assets.
+- **`paperseek-mcp`** is a separate, version-matched package (`"paperseek==1.0.0"`) exposing MCP tools over `paperseek_app`.
 
 ### Durable run lifecycle
 
-1. Submitting a search records a snapshot of the effective settings and creates a database run.
-2. A worker claims the run under a lease, executes the async workflow, and commits sequenced events, checkpoints, and artifacts transactionally. Final results become visible once all required artifacts are committed.
-3. The browser loads the run snapshot and subscribes to sequenced SSE updates (`/api/v1/runs/{run_id}/events`). If interrupted, Community resumes compatible work from committed checkpoints while lease and cancellation guards block stale workers from writing late results.
+1. Submitting a search records a snapshot of effective settings and creates a database run record.
+2. A worker claims the run under a lease, executes the asynchronous workflow, and commits sequenced events, checkpoints, and artifacts transactionally. Final results become visible once all required artifacts are committed to storage.
+3. The browser loads the run snapshot and subscribes to sequenced SSE updates (`/api/v1/runs/{run_id}/events`). After an interruption, Community resumes compatible work from committed checkpoints while lease and cancellation checks prevent stale workers from writing outdated results.
 
-Community stores state in local SQLite and disk artifacts; PaperSeek online plugs in PostgreSQL, object storage, account isolation, and credit accounting at the adapter layer without forking search or UI logic. See [Architecture internals](architecture.md) for file-by-file module ownership.
+Community stores state in local SQLite and disk artifacts; PaperSeek online provides PostgreSQL, object storage, account isolation, and credit accounting in its deployment adapters without forking search or UI logic. See [Architecture internals](architecture.md) for file-level module ownership.
 
 ### Frontend & OpenAPI contract
 
-The Vue 3 + TypeScript client talks to `/api/v1`. API types and provider presets are generated from the backend (`backend/scripts/generate_openapi_types.py`) — regenerate them whenever you modify API schemas or model presets.
+The Vue 3 + TypeScript client targets `/api/v1`. TypeScript API definitions and provider presets are generated from backend schemas via `backend/scripts/generate_openapi_types.py` — regenerate them whenever backend schemas or model presets change.
 
 ## Local development setup
 
@@ -51,9 +51,9 @@ npm --prefix web run build -- --outDir ../backend/src/paperseek_community/static
 uv run --locked --project backend paperseek serve
 ```
 
-For hot-reloading frontend work, keep `paperseek serve` running on port `8765` and run `npm --prefix web run dev` in a second terminal (Vite proxies `/api` to `http://127.0.0.1:8765`).
+For frontend development with hot module replacement, keep `paperseek serve` running on port `8765` and execute `npm --prefix web run dev` in a second terminal (Vite proxies `/api` to `http://127.0.0.1:8765`).
 
-## Running checks
+## Verification checks
 
 ```sh
 uv run --directory backend --locked ruff check --config pyproject.toml src ../integrations/mcp/src
@@ -65,12 +65,12 @@ npm --prefix web run typecheck
 npm --prefix web run build
 ```
 
-- **Lint & types:** `ruff` checks `backend/src` and `integrations/mcp/src`; `mypy` checks the shared transport, key-rotation, credential, and settings modules configured in `backend/pyproject.toml`; `web` runs strict `vue-tsc`.
-- **Test safety:** Keep live third-party API experiments separate from deterministic automated suites, and never run integration or migration tests against a real user database.
+- **Linting & type checking:** `ruff` checks `backend/src` and `integrations/mcp/src`; `mypy` checks the shared transport, key-rotation, credential, and settings modules listed in `backend/pyproject.toml`; `web` runs strict `vue-tsc`.
+- **Test isolation:** Keep live provider experiments separate from deterministic automated suites, and never run integration or migration tests against a production database.
 
 ### Test scope and maintenance {#test-scope-and-maintenance}
 
-Place regression tests at the lowest layer that owns the behavior, and extend the existing owner module rather than replaying the same scenario through Web, CLI, and MCP:
+Add regression tests at the lowest layer owning the behavior, and extend the existing test module rather than duplicating full workflows across Web, CLI, and MCP:
 
 | Boundary | Primary test suite |
 | --- | --- |
@@ -83,13 +83,13 @@ Feature ownership in `backend/tests/behavior/`:
 
 | Area | Owning modules |
 | --- | --- |
-| Submission, defaults & query syntax | `test_submission.py`, `test_query_syntax.py` (CLI/API/MCP tests verify forwarding and error mapping only) |
+| Submission, defaults & query syntax | `test_submission.py`, `test_query_syntax.py` (CLI/API/MCP tests verify forwarding and error translation only) |
 | Retrieval, sources & ranking | `test_query_*`, `test_search_*`, `test_candidate_selection.py`, `test_ranking.py`, `test_source_http.py`, `test_model_http.py`, `test_http_retry.py` |
 | Review evidence & generation | `test_review_evidence.py`, `test_review_planning.py`, `test_review_generation.py`, `test_review_selection.py`, `test_review_output.py` |
 | Review persistence & HTTP | `test_review_storage.py`, `test_review_api.py` |
 | Run lifecycle & results | `test_run_*`, `test_worker.py`, `test_results.py`, `test_bibliometrics.py` |
 
-Assert outcomes that matter to users (request payloads, ranking order, auth/host enforcement, data retention) rather than exact prose wording or private helper names. Run targeted suites while iterating:
+Assert user-meaningful outcomes (request payloads, ranking order, access enforcement, data retention) rather than exact display copy or private function names. Run targeted modules during iteration:
 
 ```sh
 uv run --directory backend --locked python -m unittest discover -s tests/behavior -p "test_review*.py" -v -b
@@ -97,7 +97,7 @@ uv run --directory backend --locked python -m unittest discover -s tests/behavio
 npm --prefix web run test:browser -- reviews.spec.ts
 ```
 
-## Working on the documentation site
+## Documentation workflow
 
 ```sh
 npm ci
@@ -107,7 +107,7 @@ npm run docs:lint
 npm run docs:build
 ```
 
-To run the Playwright homepage/outline scroll check as well:
+Run the Playwright homepage and outline navigation check from `web/`:
 
 ```sh
 cd web
@@ -116,11 +116,11 @@ npx playwright test --config playwright.docs.config.ts scrolling.spec.ts
 
 - **Bilingual parity:** English pages live under `docs/` and Chinese pages mirror them file-for-file under `docs/zh/`. `npm run docs:check` verifies parity, redirect stubs, and version pins (`1.0.0`).
 - **Writing conventions:**
-  - Use task-oriented headings and direct, concise prose with concrete commands and configuration examples (including `macOS / Linux` and `Windows PowerShell` tabs where shell syntax differs).
-  - Match product UI labels from `web/src/locales/ui.ts` (for example, **Settings → Model APIs** in Community, **Settings → Model service** online, and search budgets **Auto / Fast / Balanced / Deep / Exhaustive**).
-  - Document feature scope where relevant (for example, bibliometrics analyzes the retrieved candidate pool, and reviews synthesize available abstracts rather than full-text PDFs).
-- **Preserve published URLs:** When moving or retiring a page, leave a `noindex` redirect stub at the old path (see `docs/user-manual.md`). VitePress fails the build on any broken link or missing anchor.
+  - Use task-oriented headings and concise technical prose with concrete commands and configuration examples (including `macOS / Linux` and `Windows PowerShell` tabs where shell syntax differs).
+  - Match UI labels defined in `web/src/locales/ui.ts` (for example, **Settings → Model APIs** in Community, **Settings → Model service** online, and search budgets **Auto / Fast / Balanced / Deep / Exhaustive**).
+  - State feature scope where relevant (for example, bibliometrics analyzes the retrieved candidate pool, and reviews synthesize available abstracts rather than full-text PDFs).
+- **Published URL stability:** When moving or retiring a page, leave a `noindex` redirect stub at the old path (see `docs/user-manual.md`). VitePress fails the build on broken links or missing anchors.
 
 ## Submitting a pull request
 
-Describe what problem you solved, which surfaces changed, and which checks you ran (include before/after screenshots for UI changes). All contributions follow the [Code of Conduct](https://github.com/paperseek/paperseek/blob/main/CODE_OF_CONDUCT.md) and are licensed under [Apache-2.0](https://github.com/paperseek/paperseek/blob/main/LICENSE).
+Explain the problem addressed, affected product surfaces, and verification commands executed (include before/after screenshots for UI changes). Contributions follow the [Code of Conduct](https://github.com/paperseek/paperseek/blob/main/CODE_OF_CONDUCT.md) and are licensed under [Apache-2.0](https://github.com/paperseek/paperseek/blob/main/LICENSE).

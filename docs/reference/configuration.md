@@ -1,45 +1,45 @@
 # Configuration reference
 
-PaperSeek resolves configuration in three layers:
+PaperSeek resolves configuration across three precedence layers:
 
-1. **Environment / deployment defaults** (`PAPERSEEK_*` environment variables, or `.env` under Docker Compose),
+1. **Deployment defaults** (`PAPERSEEK_*` environment variables, or `.env` under Docker Compose),
 2. **Workspace settings** saved in the Web UI (**Settings → Model APIs / Data sources / General**), and
-3. **Per-run overrides** chosen in the search composer or CLI flags (recorded as an immutable snapshot on each saved run).
+3. **Per-run parameters** selected in the search form or CLI flags (stored as an immutable snapshot on each saved run).
 
 ## Community environment variables
 
-Use the repository's [.env.example](https://github.com/paperseek/paperseek/blob/main/.env.example) as a starting template for Docker Compose or server deployments.
+The repository's [.env.example](https://github.com/paperseek/paperseek/blob/main/.env.example) provides the deployment template for Docker Compose and server installations.
 
 | Variable | Default / Accepted values | Description |
 | --- | --- | --- |
-| `PAPERSEEK_DATABASE` | `~/.paperseek/paperseek.db` | Path to the local SQLite database (artifacts, journal-ranking tables, and `credentials.master.key` live beside it) |
+| `PAPERSEEK_DATABASE` | `~/.paperseek/paperseek.db` | Path to the local SQLite database (`artifacts/`, `journal-metrics/`, and `credentials.master.key` reside beside it) |
 | `PAPERSEEK_HOST` | `127.0.0.1` *(in Compose)* | Host bind address used by `compose.yaml` (`0.0.0.0` exposes beyond localhost) |
-| `PAPERSEEK_PORT` | `8765` *(in Compose)* | Host port published by `compose.yaml` (container port stays `8765`) |
+| `PAPERSEEK_PORT` | `8765` *(in Compose)* | Host port published by `compose.yaml` (container port remains `8765`) |
 | `PAPERSEEK_LLM_API_TYPE` | `openai_chat`, `openai_responses`, `anthropic_messages` | API protocol for the default LLM connection |
-| `PAPERSEEK_LLM_BASE_URL` | e.g. `https://api.deepseek.com` | Clean HTTP(S) base URL (without `/chat/completions`, query params, or embedded credentials) |
-| `PAPERSEEK_LLM_MODEL` | e.g. `deepseek-chat` | Model ID offered by the configured provider |
+| `PAPERSEEK_LLM_BASE_URL` | e.g. `https://api.deepseek.com` | HTTP(S) API root URL (without `/chat/completions`, query parameters, or embedded credentials) |
+| `PAPERSEEK_LLM_MODEL` | e.g. `deepseek-chat` | Model ID supported by the configured provider |
 | `PAPERSEEK_LLM_API_KEY` | *(empty for local Ollama)* | API key for the default LLM connection |
-| `PAPERSEEK_OPENALEX_API_KEY` | *(optional)* | OpenAlex API key or comma/space-separated key pool |
+| `PAPERSEEK_OPENALEX_API_KEY` | *(optional)* | OpenAlex API key or comma/whitespace-separated key pool |
 | `PAPERSEEK_SEMANTIC_SCHOLAR_API_KEY` | *(optional)* | Semantic Scholar API key |
 | `PAPERSEEK_PUBMED_API_KEY` | *(optional)* | NCBI E-utilities API key |
-| `PAPERSEEK_GOOGLE_SCHOLAR_API_KEY` | *(required for Scholar)* | Serper API key or comma/space-separated key pool |
+| `PAPERSEEK_GOOGLE_SCHOLAR_API_KEY` | *(required for Scholar)* | Serper API key or comma/whitespace-separated key pool |
 | `PAPERSEEK_WOS_API_KEY` | *(required for WoS)* | Clarivate Web of Science Starter API key |
-| `PAPERSEEK_WOS_DB` | `WOS` | Web of Science collection code |
+| `PAPERSEEK_WOS_DB` | `WOS` | Web of Science database code |
 | `PAPERSEEK_WANFANG_API_KEY` | *(required for Wanfang)* | Wanfang Data AppKey |
-| `PAPERSEEK_CONTACT_EMAIL` | *(optional)* | Contact email sent to scholarly APIs with polite pools (such as OpenAlex / Crossref / PubMed) |
-| `PAPERSEEK_UNPAYWALL_EMAIL` | *(optional)* | Contact email enabling post-search Unpaywall open-access PDF lookups by DOI (an email saved in Web Settings overrides this; empty disables lookups) |
-| `PAPERSEEK_PROXY_URLS` | *(optional)* | HTTP(S) proxy pool (comma- or newline-separated); overrides any proxy saved in Web Settings |
-| `PAPERSEEK_PROXY_SCOPE` | `models,ip_limited_sources,other_sources` | Which outbound traffic uses `PAPERSEEK_PROXY_URLS` |
-| `PAPERSEEK_MAX_CONCURRENT_RUNS` | `4` | Maximum searches and reviews executing at once (`0` removes the limit) |
-| `PAPERSEEK_ALLOWED_HOSTS` | *(localhost & IPs)* | Comma-separated domain or LAN hostnames allowed in HTTP `Host` headers (`*` allows any; see [Network access](../self-hosting/index.md#network-access)) |
+| `PAPERSEEK_CONTACT_EMAIL` | *(optional)* | Contact email sent to scholarly APIs with polite pools (such as OpenAlex, Crossref, and PubMed) |
+| `PAPERSEEK_UNPAYWALL_EMAIL` | *(optional)* | Contact email enabling Unpaywall open-access PDF lookups by DOI (an email saved in Web Settings takes precedence; empty disables lookups) |
+| `PAPERSEEK_PROXY_URLS` | *(optional)* | HTTP(S) proxy pool (comma- or newline-separated); overrides proxies saved in Web Settings |
+| `PAPERSEEK_PROXY_SCOPE` | `models,ip_limited_sources,other_sources` | Outbound request categories routed through `PAPERSEEK_PROXY_URLS` |
+| `PAPERSEEK_MAX_CONCURRENT_RUNS` | `4` | Maximum concurrent searches and reviews (`0` removes the limit) |
+| `PAPERSEEK_ALLOWED_HOSTS` | *(localhost & IPs)* | Comma-separated domain or LAN hostnames accepted in HTTP `Host` headers (`*` accepts any; see [Network access](../self-hosting/index.md#network-access)) |
 
-*(For `paperseek-mcp` HTTP server variables such as `PAPERSEEK_MCP_SERVICE_TOKEN`, see the [MCP guide](../developers/mcp.md#4-running-over-streamable-http-optional).)*
+*(For `paperseek-mcp` HTTP transport variables such as `PAPERSEEK_MCP_SERVICE_TOKEN`, see the [MCP guide](../developers/mcp.md#streamable-http).)*
 
-### Web UI Settings vs. shell environment
+### Web UI Settings vs. process environment
 
-- **Using the Web UI (`paperseek serve`):** You don't have to set `PAPERSEEK_LLM_*` in your terminal — you can start `paperseek serve` directly and save connections in **Settings → Model APIs** and **Settings → Data sources**.
-- **Using Docker Compose:** Compose reads `.env` automatically and injects those values into the container.
-- **Using the CLI (`paperseek search`) or `paperseek-mcp`:** Export `PAPERSEEK_*` variables in your shell or MCP client `env` block (Python CLI commands read the active process environment rather than auto-loading a `.env` file in the current folder):
+- **Web UI (`paperseek serve`):** Starting `paperseek serve` does not require pre-setting `PAPERSEEK_LLM_*` in the terminal — connections can be added and saved directly under **Settings → Model APIs** and **Settings → Data sources**.
+- **Docker Compose:** Compose loads `.env` automatically and passes those variables to the container.
+- **CLI (`paperseek search`) and `paperseek-mcp`:** Export `PAPERSEEK_*` variables in your shell or MCP client `env` dictionary (direct Python CLI invocations read the active process environment and do not load `.env` automatically):
 
 ::: code-group
 ```sh [macOS / Linux]
@@ -60,14 +60,14 @@ paperseek serve
 
 ### Key pools for OpenAlex and Google Scholar (Serper)
 
-Both `PAPERSEEK_OPENALEX_API_KEY` and `PAPERSEEK_GOOGLE_SCHOLAR_API_KEY` (as well as their Web UI key inputs) accept multiple distinct keys separated by commas, semicolons, or whitespace. PaperSeek rotates the starting key across requests and separates auth failures (HTTP 401/403) from temporary rate limits (HTTP 429).
+`PAPERSEEK_OPENALEX_API_KEY` and `PAPERSEEK_GOOGLE_SCHOLAR_API_KEY` (as well as their Web UI key inputs) accept multiple distinct keys separated by commas, semicolons, or whitespace. PaperSeek rotates the starting key across requests and handles authentication errors (HTTP 401/403) separately from transient rate limits (HTTP 429).
 
 ### Network proxy {#network-proxy}
 
-Configure an HTTP(S) proxy whenever your machine cannot reach an LLM provider, scholarly database, or GitHub ranking-table download directly — or when an IP-throttled database limits your shared network address:
+Configure an HTTP(S) proxy when your network cannot reach an LLM provider, scholarly database, or GitHub ranking-table download directly, or when an IP-throttled database limits a shared network address:
 
-- **In the Web UI:** Open **Settings → General → Network proxy** (encrypted locally, displaying only host and port afterwards; wiped when you run **Clear saved keys**).
-- **Via environment variables:** Set `PAPERSEEK_PROXY_URLS` and `PAPERSEEK_PROXY_SCOPE` (environment variables take precedence and make the Web UI proxy card read-only; restart `serve` / `worker` after editing):
+- **Web UI configuration:** Open **Settings → General → Network proxy** (encrypted locally on disk, displaying only host and port afterwards; removed when executing **Clear saved keys**).
+- **Environment variable configuration:** Set `PAPERSEEK_PROXY_URLS` and `PAPERSEEK_PROXY_SCOPE` (environment variables take precedence over Web UI settings and make the UI proxy section read-only; restart `serve` and `worker` after changes):
 
 ::: code-group
 ```sh [macOS / Linux]
@@ -80,20 +80,20 @@ $env:PAPERSEEK_PROXY_SCOPE = "models,ip_limited_sources"
 ```
 :::
 
-| Scope value | Traffic routed through the proxy | When to enable it |
+| Scope value | Traffic routed through the proxy | Applicable scenario |
 | --- | --- | --- |
-| `models` | LLM, Embedding, Reranker, and System One requests *(localhost and private LAN addresses always connect directly)* | Your network cannot reach your cloud model provider directly |
-| `ip_limited_sources` | arXiv, Crossref, PaperHub, OpenReview, NSSD, Chinese Medical Journals, ShowJCR / PKU Core / CSSCI table downloads from GitHub, plus anonymous OpenAlex and PubMed | GitHub or international databases are blocked, or a shared campus/office IP has been throttled |
-| `other_sources` | Semantic Scholar, Web of Science, Google Scholar (Serper), Wanfang Data, and OpenAlex / PubMed when a key is configured | Only needed if your network cannot reach those APIs directly (quotas are tracked per API key) |
+| `models` | LLM, Embedding, Reranker, and System One requests *(localhost and private LAN addresses always connect directly)* | Cloud model provider cannot be reached directly from the host network |
+| `ip_limited_sources` | arXiv, Crossref, PaperHub, OpenReview, NSSD, Chinese Medical Journals, ShowJCR / PKU Core / CSSCI table downloads from GitHub, plus anonymous OpenAlex and PubMed | GitHub or external databases are blocked, or a shared campus/office IP has been throttled |
+| `other_sources` | Semantic Scholar, Web of Science, Google Scholar (Serper), Wanfang Data, and OpenAlex / PubMed when a key is configured | Required only when direct network connectivity to those APIs is unavailable (quotas are tracked per API key) |
 
-- **Behavior details:** Unselected scopes fall back to standard system proxy variables (`HTTPS_PROXY`, `NO_PROXY`). Multiple proxy URLs rotate per request while preserving global source request intervals and `Retry-After` cooldowns. If a configured proxy is unreachable, requests fail closed rather than silently bypassing it (HTTP `407` indicates proxy authentication failed — URL-encode special characters in `user:password@`).
+- **Routing behavior:** Unselected scopes follow system proxy environment variables (`HTTPS_PROXY`, `NO_PROXY`). Multiple proxy URLs rotate per request while preserving global source request intervals and `Retry-After` cooldowns. If a configured proxy fails, requests return an error rather than falling back to a direct connection (HTTP `407` indicates proxy authentication failure; percent-encode reserved characters in `user:password@`).
 
 ### Concurrent tasks {#concurrent-tasks}
 
-`PAPERSEEK_MAX_CONCURRENT_RUNS` (default `4`) caps how many searches and reviews execute simultaneously; additional submissions queue automatically (`0` removes the cap). Because all running tasks share per-source rate limits and model quotas, keeping concurrency around `2–4` usually finishes individual runs faster than raising it high.
+`PAPERSEEK_MAX_CONCURRENT_RUNS` (default `4`) controls how many searches and reviews execute simultaneously; additional submissions wait in queue (`0` removes the limit). Because concurrent tasks share per-source rate limits and upstream model quotas, keeping concurrency between `2` and `4` generally completes individual tasks faster than higher values.
 
 ## Protocol, Base URL, and optional ranking notes
 
-- **Match protocol to Base URL:** Most OpenAI-compatible services expect `PAPERSEEK_LLM_API_TYPE=openai_chat` and a Base URL ending in `/v1` (without appending `/chat/completions`). Use `openai_responses` for OpenAI's `/v1/responses` endpoint and `anthropic_messages` for Anthropic's `/v1/messages` API. See [Models & ranking](../guide/models.md).
-- **Pre-ranking connections:** **Local fusion** works with zero extra configuration. To use **Embedding + Rerank** or **System One** (such as TypeSafe Jev), add the corresponding connection types in **Settings → Model APIs**.
-- **PaperSeek online:** On `paperseek.app`, **PaperSeek Service** manages model endpoints automatically, while **Your own key** validates and saves public provider endpoints under your account — see [PaperSeek online](../online/index.md).
+- **Protocol & Base URL matching:** OpenAI-compatible endpoints typically use `PAPERSEEK_LLM_API_TYPE=openai_chat` with a Base URL ending in `/v1` (without appending `/chat/completions`). Use `openai_responses` for OpenAI `/v1/responses` and `anthropic_messages` for Anthropic `/v1/messages`. See [Models & ranking](../guide/models.md).
+- **Pre-ranking connections:** **Local fusion** requires no external ranking endpoint. **Embedding + Rerank** and **System One** (such as TypeSafe Jev) use dedicated connections configured under **Settings → Model APIs**.
+- **PaperSeek online:** On `paperseek.app`, **PaperSeek Service** uses platform-managed model endpoints, while **Your own key** validates and stores public provider endpoints under your account — see [PaperSeek online](../online/index.md).

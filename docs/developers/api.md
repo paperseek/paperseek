@@ -1,10 +1,10 @@
 # HTTP API
 
-When `paperseek serve` is running, PaperSeek exposes a versioned REST + Server-Sent Events (SSE) API under `/api/v1`. Open `http://127.0.0.1:8765/openapi.json` on your running server to inspect every endpoint, request schema, and response model.
+When `paperseek serve` is running, PaperSeek serves a versioned REST and Server-Sent Events (SSE) API under `/api/v1`. Access `http://127.0.0.1:8765/openapi.json` on the running server for complete request and response schemas.
 
 ## 1. Submit a search run
 
-With a model connection configured in **Settings** (or via `PAPERSEEK_LLM_*` environment variables on the server):
+After configuring a model connection in **Settings** (or via `PAPERSEEK_LLM_*` environment variables on the server):
 
 ```sh
 curl -X POST http://127.0.0.1:8765/api/v1/runs \
@@ -17,37 +17,37 @@ curl -X POST http://127.0.0.1:8765/api/v1/runs \
   }'
 ```
 
-The server responds with **HTTP 202 Accepted** and a JSON run snapshot containing `id` (`run_id`) and initial `status` (`queued` or `running`).
+The endpoint returns **HTTP 202 Accepted** with a JSON run snapshot containing `id` (`run_id`) and initial `status` (`queued` or `running`).
 
-- **Idempotency:** Generate a fresh `Idempotency-Key` for each new search you want to create; reuse the exact same key and payload only when retrying a network timeout on submission so duplicate runs aren't created.
+- **Idempotency keys:** Use a distinct `Idempotency-Key` for each new search submission; reuse the same key and request payload only when retrying an interrupted submission request so duplicate runs are not created.
 
-## 2. Track progress, fetch results, and export
+## 2. Monitor status, read results, and export
 
-| Method | Endpoint | Purpose |
+| Method | Path | Purpose |
 | --- | --- | --- |
 | `GET` | `/api/v1/runs/{run_id}` | Current run snapshot (`queued`, `running`, `cancelling`, `completed`, `completed_with_warnings`, `failed`, `cancelled`) |
-| `GET` | `/api/v1/runs/{run_id}/events` | Live SSE stream of sequenced stage and batch events |
-| `POST` | `/api/v1/runs/{run_id}/cancel` | Request cancellation of a queued or running search |
+| `GET` | `/api/v1/runs/{run_id}/events` | SSE stream of sequenced stage and batch events |
+| `POST` | `/api/v1/runs/{run_id}/cancel` | Request cancellation of a queued or running task |
 | `GET` | `/api/v1/runs/{run_id}/results` | Paginated, filterable paper results (`query`, `min_score`, `metadata`, `journal`, `acceptance`, `sort`, `cursor`) |
 | `GET` | `/api/v1/runs/{run_id}/citation-map` | Nodes and edges of the OpenAlex citation graph |
-| `GET` | `/api/v1/runs/{run_id}/export?format=bibtex` | Full download in `csv`, `json`, `bibtex`, or `ris` |
+| `GET` | `/api/v1/runs/{run_id}/export?format=bibtex` | Full export in `csv`, `json`, `bibtex`, or `ris` |
 | `GET` | `/api/v1/history` | Paginated list of saved search runs |
 
-`/openapi.json` also documents selected-paper exports, run audit details, bibliometric analysis creation/network endpoints, review projects and writing jobs, and workspace settings probes.
+`/openapi.json` also specifies selected-paper exports, run audit endpoints, bibliometric analysis and network endpoints, review project and generation endpoints, and workspace settings probes.
 
-### Example: poll and download BibTeX
+### Example: check status and export BibTeX
 
 ```sh
-# Check status until completed or completed_with_warnings
+# Poll run status until completed or completed_with_warnings
 curl http://127.0.0.1:8765/api/v1/runs/<run_id>
 
-# Export complete references for Zotero
+# Download complete BibTeX references
 curl -OJ "http://127.0.0.1:8765/api/v1/runs/<run_id>/export?format=bibtex"
 ```
 
-## Tips for building API clients
+## Client implementation guidelines
 
-- **Reconnect cleanly on SSE drops:** `/events` is a live progress stream over a durable database run. If the connection drops, fetch `GET /api/v1/runs/{run_id}` and reconnect to `/events` using the last seen event sequence rather than posting a new search.
-- **Follow cursors on `/results`:** Result pages are paginated — keep fetching `next_cursor` until it returns `null` (or call `/export?format=json` when you want the entire run in one file).
-- **Same-origin & `Host` checks:** Non-browser HTTP clients (`curl`, Python `httpx`, Node `fetch`) can call `http://127.0.0.1:8765/api/v1/...` directly without Origin headers. Browser frontends and reverse-proxy domains should follow the [Network access](../self-hosting/index.md#network-access) rules (`PAPERSEEK_ALLOWED_HOSTS`).
-- **Sanitize rendered text:** Always render paper metadata and LLM-generated explanations as plain text rather than raw HTML.
+- **SSE reconnection:** `/events` streams live progress for a persistent database run. If the stream disconnects, query `GET /api/v1/runs/{run_id}` and reconnect to `/events` from the last received event sequence rather than submitting a new search.
+- **Cursor pagination:** `/results` returns paginated responses — iterate using `next_cursor` until it is `null` (or call `/export?format=json` to download the complete result set).
+- **Origin & `Host` validation:** Non-browser HTTP clients (`curl`, Python `httpx`, Node `fetch`) can call `http://127.0.0.1:8765/api/v1/...` directly. Browser frontends and reverse-proxy deployments must follow the [Network access](../self-hosting/index.md#network-access) configuration (`PAPERSEEK_ALLOWED_HOSTS`).
+- **Output encoding:** Render returned bibliographic fields and model-generated text as escaped plain text rather than executable HTML.

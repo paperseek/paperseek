@@ -1,41 +1,43 @@
 # Explore citation connections
 
-Keyword queries can miss foundational papers that use older terminology or recent follow-up studies framed under a different name. OpenAlex citation expansion maps how papers around your search cite one another so you can follow both directions of a research lineage.
+Keyword queries alone can miss foundational studies that use earlier terminology or recent follow-up papers framed around different terms. OpenAlex citation expansion retrieves reference and citation links around high-scoring papers and renders them as an interactive citation map.
 
 ## 1. Enable citation expansion before searching
 
-1. In **Search**, select **OpenAlex** as the data source (citation graph traversal is currently supported on OpenAlex).
-2. Open **More options** and confirm **Citation expansion** is turned on (it is enabled by default whenever OpenAlex is selected).
-3. Run your search. During stage 3 (**Recall and ranking**), PaperSeek picks top-scoring **seed** papers from initial retrieval and pulls their references and citing works within your chosen search budget.
+1. In **Search**, select **OpenAlex** as the data source (citation graph expansion is currently supported on OpenAlex).
+2. Expand **More options** and confirm **Citation expansion** is enabled (active by default when OpenAlex is selected).
+3. Submit the search. During stage 3 (**Recall and ranking**), PaperSeek selects top-scoring **seed** papers from initial retrieval and fetches their references and citing works within the configured search budget.
 
-*(Because citation links are gathered during retrieval, searches run on other databases or with Citation expansion turned off will show an empty citation map.)*
+::: info Note
+Citation links are collected during search execution. Searches executed on other databases or with Citation expansion disabled do not contain citation-graph data.
+:::
 
 ## 2. Open the citation map
 
-You can inspect a search's citation graph in two ways:
+You can access a search's citation graph through two paths:
 
-- **Inside a review workspace:** Create or open a review from that search, switch to the **Evidence** tab, and set **Evidence view** to **Paper citations**.
-- **Direct search URL or integrations:** Navigate to `/runs/<run_id>/citation-map` in the Web UI (where `<run_id>` is the ID in `/runs/<run_id>/results`), or fetch the graph JSON via `GET /api/v1/runs/<run_id>/citation-map` or the MCP `get_citation_graph` tool.
+- **Review workspace:** Open or create a review from the search, select the **Evidence** tab, and set **Evidence view** to **Paper citations**.
+- **Direct URL or API / MCP:** Open `/runs/<run_id>/citation-map` in the Web UI (replacing `results` in `/runs/<run_id>/results`), or retrieve the graph data via `GET /api/v1/runs/<run_id>/citation-map` or the MCP `get_citation_graph` tool.
 
-## 3. Reading nodes, shapes, and arrows
+## 3. Node roles, shapes, and edge direction
 
-Each node is a paper (sized by its reported citation count), and **arrows point from the citing paper to the cited paper** (`A → B` means paper `A` cites paper `B`).
+Each node represents a paper (scaled by reported citation count), and **directed arrows point from the citing paper to the cited paper** (`A → B` indicates that paper `A` cites paper `B`).
 
-Both color and node shape indicate how each paper entered the map:
+Both color and node geometry indicate how a paper entered the graph:
 
-| Role | Shape | What it represents | How to use it |
+| Role | Shape | Definition | Research use |
 | --- | --- | --- | --- |
-| **Seed** | Highlighted circle | High-relevance initial papers selected as starting points for expansion | Anchor points closest to your original question |
-| **Reference** *(backward)* | Diamond | Earlier works cited *by* a seed paper | Spot foundational classics, datasets, and baseline methods |
-| **Citing** *(forward)* | Triangle | Newer works that *cite* a seed paper | Track recent follow-ups, replications, and competing approaches |
-| **Result** | Circle | Other papers in the search results connected within the graph | See how your ranked results cluster around shared literature |
+| **Seed** | Highlighted circle | High-relevance initial papers selected for citation traversal | Core anchor papers directly matching the question |
+| **Reference** *(backward)* | Diamond | Earlier works cited by a seed paper | Identify foundational literature, datasets, and baseline methods |
+| **Citing** *(forward)* | Triangle | Subsequent works that cite a seed paper | Track follow-up studies, replications, and recent extensions |
+| **Result** | Circle | Other ranked search results connected within the graph | Observe how retrieved papers cluster around shared citations |
 
-## Tips for dense maps
+## Graph navigation controls
 
-- **Focus on one seed at a time:** Use the **Seed focus** dropdown to isolate a single seed paper and its immediate references and citing works.
-- **Inspect and open records:** Click any node to read its title, authors, year, role, citation count, and direct link to the source record. Drag nodes to untangle overlapping labels — your positions stay put while you zoom or switch seed focus.
-- **Switch to Text list:** Toggle **Text list** to browse nodes in a structured list view whenever a graph is dense or you prefer keyboard navigation.
+- **Seed focus:** Select an individual seed paper in the **Seed focus** selector to isolate its direct references and citing papers.
+- **Node details and positioning:** Click any node to view its title, authors, year, role, citation count, and source record URL. Dragged node positions are preserved across zoom adjustments and seed-focus switches.
+- **Text list view:** Toggle **Text list** to inspect graph nodes in a structured list layout when working with dense networks or keyboard navigation.
 
-## Scope to keep in mind
+## Coverage considerations
 
-The map visualizes the bounded neighborhood collected during your search budget rather than every citation in OpenAlex, and missing DOIs or unindexed reference lists in publisher metadata can leave some links absent. Head back to [Results](results.md) anytime to filter, select, or export your reading list.
+The citation map represents the bounded citation neighborhood retrieved within the run's search budget rather than the entire OpenAlex citation graph, and unindexed publisher reference lists or missing identifiers can omit some citation edges. Return to [Results](results.md) to filter, select, or export the full reading list.

@@ -1,64 +1,66 @@
 # Search the literature
 
-Describe what you want to investigate in plain language. PaperSeek translates your question into database-specific queries, refines them over multiple rounds, and ranks candidate papers by relevance.
+Describe your research topic in natural language. PaperSeek translates the question into database-specific queries, refines them across multiple iterations, and ranks candidate papers by relevance.
 
-## Navigating a search
+## Search views and controls
 
-- **New search (`/search`):** Choose your data source, search budget, and optional field or model overrides under **More options**. Default model and source preferences live in **Settings** at the bottom of the left sidebar.
-- **Progress and Results tabs:** Once submitted, a search opens on the **Progress** tab and unlocks the **Results** tab as soon as the run completes. You can inspect **Search settings** (a read-only snapshot of what was used), click **Stop** while a task is active, or click **Edit and run again** on a finished run to prefill a new draft.
+- **New search (`/search`):** Select a data source, choose a search budget, and configure optional field filters or model overrides under **More options**. Global defaults are managed under **Settings** in the sidebar footer.
+- **Progress and Results tabs:** Submitting a search opens the **Progress** tab and enables the **Results** tab once execution finishes. Use **Search settings** in the toolbar to view the read-only parameter snapshot for the run, click **Stop** while a run is active, or click **Edit and run again** on a finished run to prefill a new search form.
 
-## Framing an effective research question
+## Formulating a research question
 
-State the core subject and the relationship, mechanism, or comparison you care about. Add a method, population, or time frame when it matters to your question.
+State the primary subject alongside the relationship, mechanism, or comparison you want to examine. Include a method, target population, or time frame when relevant.
 
-- **Too vague:** *"Open-source software"*
-- **Focused and actionable:** *"How do different funding mechanisms affect the long-term maintenance of open-source software?"*
+- **Broad:** *"Open-source software"*
+- **Specific:** *"How do different funding mechanisms affect the long-term maintenance of open-source software?"*
 
-You can write in either English or Chinese (up to 10,000 characters) without Boolean operators — PaperSeek generates the appropriate query syntax for the chosen database automatically.
+Questions may be written in English or Chinese (up to 10,000 characters) without manual Boolean operators. PaperSeek automatically builds queries in the target database's language and query syntax.
 
-## Choosing a data source and field scope
+## Selecting a data source and field scope
 
-Each search run targets **one selected data source**:
+Each search run executes against **one selected data source**:
 
-- **Source-native field filters:** **OpenAlex**, **arXiv**, and **Web of Science** let you pick official discipline or category filters under **More options → Research field** (for example, `cs.CL` on arXiv).
-- **Topic hints:** Other sources offer a free-text **Research field** hint that guides query planning without applying a strict database filter.
-- **Citation expansion (OpenAlex only):** Under **More options**, **Citation expansion** (enabled by default on OpenAlex) fetches references and citing papers around high-scoring seed papers to surface foundational or follow-up work that keyword queries alone might miss.
+- **Native discipline filters:** **OpenAlex**, **arXiv**, and **Web of Science** provide official discipline or category selectors under **More options → Research field** (for example, `cs.CL` on arXiv).
+- **Field text hints:** Other data sources accept a free-text **Research field** hint that guides query formulation without applying a database-level category filter.
+- **Citation expansion (OpenAlex only):** Under **More options**, **Citation expansion** (enabled by default on OpenAlex) retrieves references and citing works from high-scoring seed papers to include foundational or follow-up studies.
 
-If your topic spans multiple disciplines, try running your first search with **Research field** set to **Any** so relevant cross-disciplinary papers aren't filtered out early. See [Data sources](sources.md) for a side-by-side comparison of all 11 databases.
+For interdisciplinary questions, leave **Research field** set to **Any** on the initial run so relevant cross-domain records are not excluded early. See [Data sources](sources.md) for a comparison of all 11 databases.
 
-## Choosing a search budget
+## Search budgets
 
-The **Search budget** controls how many query rounds, candidate pages, citation neighbors, and LLM scoring batches PaperSeek runs:
+The **Search budget** sets upper bounds on query iterations, retrieved candidate pages, citation expansion depth, and LLM scoring batches:
 
-| UI option | API / CLI value | When to use it |
+| UI option | API / CLI value | Description |
 | --- | --- | --- |
-| **Auto** *(Recommended)* | *(omit)* | Lets PaperSeek pick a budget based on the breadth and complexity of your question |
-| **Fast** | `fast` | Quick exploratory check with minimal rounds, usually done in a couple of minutes |
-| **Balanced** | `medium` | Good everyday balance between recall depth, latency, and token cost |
-| **Deep** | `high` | More query variants, deeper candidate retrieval, and wider citation expansion |
-| **Exhaustive** | `max` | Largest retrieval and scoring ceiling for thorough literature mapping; slowest and uses the most model tokens |
+| **Auto** *(Recommended)* | *(omit)* | Selects a budget level automatically based on question scope and complexity |
+| **Fast** | `fast` | Minimal iteration count for quick exploratory checks |
+| **Balanced** | `medium` | Standard balance of recall depth, execution time, and token usage |
+| **Deep** | `high` | Additional query variants, larger candidate pools, and wider citation traversal |
+| **Exhaustive** | `max` | Highest retrieval and scoring ceiling; longest runtime and highest token consumption |
 
-> **Tip:** If a `Balanced` search returns noisy papers, sharpening your question usually improves results much more than switching to `Exhaustive`.
+::: tip Tip
+If a `Balanced` search returns broad or noisy results, narrowing the research question typically improves precision more effectively than increasing the budget to `Exhaustive`.
+:::
 
-## What happens during the four stages
+## Execution stages
 
-On the **Progress** tab, you can expand any of the four stages to inspect live details:
+On the **Progress** tab, expand any of the four stages to inspect execution details:
 
-1. **Intent and queries:** Breaks your question into core concepts and drafts initial queries tailored to the database's syntax.
-2. **Query iterations:** Runs candidate queries, checks hit counts and database feedback, narrows overly broad queries or broadens zero-hit ones, and selects the strongest query round (returning to an earlier round if a later rewrite performs worse).
-3. **Recall and ranking:** Collects and deduplicates candidate pages, runs optional OpenAlex citation expansion, applies [candidate pre-ranking](models.md#preliminary-ranking), and sends top candidates to your LLM. Relevance scores run in batches of 64 papers and **Why it ranks** explanations run in groups of 32 (up to 8 batches in parallel), each with its own progress bar.
-4. **Results:** Matches local journal-ranking tables and open-access links, commits the final reading list, and enables **View results**.
+1. **Intent and queries:** Decomposes the question into core concept groups and generates initial queries for the chosen database.
+2. **Query iterations:** Executes candidate queries, evaluates hit counts and database feedback, narrows overly broad queries or broadens zero-hit queries, and retains the highest-performing query round.
+3. **Recall and ranking:** Collects and deduplicates candidate pages, performs optional OpenAlex citation expansion, runs [candidate pre-ranking](models.md#preliminary-ranking), and scores top candidates with the configured LLM. Relevance scoring runs in batches of 64 papers and **Why it ranks** explanations run in groups of 32 (up to 8 batches concurrently), with separate progress indicators.
+4. **Results:** Applies local journal-ranking labels and open-access links, saves the reading list, and unlocks **View results**.
 
-### How to read the three paper counts
+### Candidate count definitions
 
-During a run you will see three different numbers — each describes a distinct step in the funnel:
+Three distinct counts appear across the stages:
 
-- **Source hit count:** Total matching records reported by the external database (often thousands or tens of thousands).
-- **Fetched / fused candidates:** The deduplicated pool of papers actually downloaded across query lanes and citation expansion within your search budget (this full pool is also what [Bibliometrics](bibliometrics.md) analyzes).
-- **Scored / final results:** The prioritized reading list after pre-ranking and LLM relevance evaluation.
+- **Source hit count:** Total matching records reported by the external database index.
+- **Fetched / fused candidates:** Deduplicated records retrieved across query lanes and citation expansion within the active budget (this candidate pool is also the input to [Bibliometrics](bibliometrics.md)).
+- **Scored / final results:** Ranked papers evaluated during pre-ranking and LLM relevance scoring.
 
-## Stopping, refreshing, and re-running
+## Cancellation, reconnection, and concurrency
 
-- **Stop a run:** Click **Stop** in the toolbar to cancel a queued or running search. In-flight HTTP requests take a moment to wrap up while the status shows **Stopping**.
-- **Refresh or switch tabs freely:** Tasks run on the server and persist to the database. Reloading the page or closing and reopening the run from **Search history** reconnects to the live task without starting a duplicate search.
-- **Concurrency & queuing:** Community runs up to 4 searches and reviews concurrently by default (`PAPERSEEK_MAX_CONCURRENT_RUNS`); extra submissions wait in queue and start automatically. For online queuing and anonymous sessions, see [PaperSeek online](../online/index.md#when-your-task-is-queued) and [Search without signing in](../online/privacy.md#search-without-signing-in).
+- **Cancel a task:** Click **Stop** in the toolbar to cancel a queued or running search. The status briefly shows **Stopping** while active HTTP requests conclude.
+- **Page reload and reconnection:** Tasks execute asynchronously on the server and persist to the database. Reloading the browser or reopening a record from **Search history** reconnects to the existing task state without creating a new search.
+- **Concurrency and queuing:** Community runs up to 4 concurrent searches and reviews by default (`PAPERSEEK_MAX_CONCURRENT_RUNS`); additional tasks enter a queue and start automatically when capacity becomes available. For online queuing and temporary anonymous sessions, see [PaperSeek online](../online/index.md#when-your-task-is-queued) and [Search without signing in](../online/privacy.md#search-without-signing-in).

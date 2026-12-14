@@ -6,7 +6,7 @@
     </picture>
   </h1>
   <p><strong>Follow the question. Find the evidence.</strong></p>
-  <p>Open-source literature search, bibliometric exploration, and abstract-based reviews.</p>
+  <p>Open-source literature search, bibliometric analysis, and abstract-based reviews.</p>
   <p>
     <a href="https://github.com/paperseek/paperseek/blob/main/LICENSE"><img alt="License: Apache 2.0" src="https://img.shields.io/badge/license-Apache%202.0-171717?style=flat-square"></a>
     <img alt="Version 1.0.0" src="https://img.shields.io/badge/version-1.0.0-171717?style=flat-square">
@@ -26,13 +26,13 @@
 
 [![PaperSeek: follow the question, find the evidence](docs/public/images/readme-banner-en.png)](https://paperseek.app/)
 
-PaperSeek turns a natural-language research question into a prioritized reading list. Enter what you want to investigate, pick a scholarly database, and PaperSeek plans and refines search queries, retrieves candidate papers (with optional citation expansion on OpenAlex), and scores each paper against your question with a written explanation. From the same workspace you can filter by journal rankings or conference acceptance, export to Zotero or EndNote, run bibliometric summaries over the retrieved corpus, and draft an abstract-based literature review with traceable citations.
+PaperSeek is an open-source workspace for academic literature discovery. Enter a natural-language research question, select a scholarly database, and PaperSeek plans and refines search queries, retrieves candidate papers (with optional citation expansion on OpenAlex), and scores each paper against your question with a written explanation. From the same workspace you can filter by journal rankings or conference acceptance, export references to Zotero or EndNote, run bibliometric analysis over the retrieved candidate set, and draft an abstract-based literature review with traceable citations.
 
-Run the Community edition locally or on your own server with your preferred LLM API (or local Ollama), or use [PaperSeek online](https://paperseek.app/) directly in the browser. Beyond the Web UI, PaperSeek also ships a CLI, an HTTP API, an MCP server, and an Agent Skill.
+Deploy the Community edition locally or on your own server with your preferred LLM API or local Ollama instance, or use [PaperSeek online](https://paperseek.app/) in the browser. In addition to the Web UI, PaperSeek provides a CLI, an HTTP API, an MCP server, and an Agent Skill.
 
 ## Contents
 
-- [Highlights](#highlights)
+- [Key features](#key-features)
 - [Quick start](#quick-start)
 - [How it works](#how-it-works)
 - [Data sources](#data-sources)
@@ -45,31 +45,31 @@ Run the Community edition locally or on your own server with your preferred LLM 
 - [Architecture and contributing](#architecture-and-contributing)
 - [Acknowledgements and license](#acknowledgements-and-license)
 
-## Highlights
+## Key features
 
-- **Start with a question, skip hand-crafted Boolean syntax.** Describe the topic, method, population, or research gap in English or Chinese. PaperSeek builds source-specific queries and refines them over multiple rounds based on what comes back.
-- **Transparent search process.** Every query iteration, hit count, citation expansion step, and scoring batch is visible while the search runs and saved in local history for later inspection.
-- **Eleven scholarly databases.** Search OpenAlex, arXiv, Crossref, Semantic Scholar, PubMed, Google Scholar (via Serper), top CS conferences (PaperHub + OpenReview), Web of Science Starter, Wanfang Data, NSSD, and Chinese Medical Journals.
-- **Flexible model stack.** Built-in presets cover OpenAI, Anthropic, Google Gemini, DeepSeek, OpenRouter, DashScope, SiliconFlow, Moonshot, Zhipu, NVIDIA NIM, local Ollama, and any OpenAI-compatible endpoint.
-- **Venue rankings, conference acceptance, and open-access links.** Results automatically label CAS tiers, JCR quartiles and Impact Factor, CCF classes, PKU Core / CSSCI Chinese core journals, and Oral / Spotlight / Poster conference status, with optional Unpaywall open-access PDF lookup.
-- **Ready for your reference manager.** Filter and export full or selected results as BibTeX, RIS, CSV, or JSON for Zotero, EndNote, JabRef, or downstream scripts.
+- **Natural-language query planning:** Describe the subject, method, population, or research gap in English or Chinese. PaperSeek generates source-specific queries and refines them across multiple rounds using retrieval feedback.
+- **Observable execution:** Inspect every query iteration, hit count, citation-expansion step, and scoring batch in real time or later from saved local history.
+- **Eleven scholarly databases:** Search OpenAlex, arXiv, Crossref, Semantic Scholar, PubMed, Google Scholar (via Serper), top computer-science conferences (PaperHub + OpenReview), Web of Science Starter, Wanfang Data, NSSD, and Chinese Medical Journals.
+- **Broad model compatibility:** Built-in presets support OpenAI, Anthropic, Google Gemini, DeepSeek, OpenRouter, DashScope, SiliconFlow, Moonshot, Zhipu, NVIDIA NIM, local Ollama, and any OpenAI-compatible endpoint.
+- **Venue rankings, conference acceptance, and open-access links:** Results annotate CAS tiers, JCR quartiles and Impact Factor, CCF classes, PKU Core / CSSCI Chinese core journals, and Oral / Spotlight / Poster conference status, with optional Unpaywall open-access PDF lookup.
+- **Reference-manager exports:** Filter and export full or selected results as BibTeX, RIS, CSV, or JSON for Zotero, EndNote, JabRef, or downstream analysis pipelines.
 
 ## Quick start
 
-### Option 1: Python package (fastest for local use)
+### Option 1: Install via pip (recommended for local use)
 
-Requires **Python 3.12+**. The published wheel bundles the built Web UI (no Node.js required).
+Requires **Python 3.12 or newer**. The published wheel includes the prebuilt Web UI and does not require Node.js.
 
 ```sh
 python -m pip install "paperseek==1.0.0"
 paperseek serve
 ```
 
-1. Open [http://127.0.0.1:8765](http://127.0.0.1:8765) in your browser (no PaperSeek account needed).
-2. Go to **Settings → Model APIs → Add connection** in the bottom-left sidebar, pick your LLM provider (or local **Ollama**), enter your API key, and click **Save**.
-3. Return to **Search**, pick a source (for example **OpenAlex** or **arXiv**, both usable right away without a source key), and ask your first research question.
+1. Open [http://127.0.0.1:8765](http://127.0.0.1:8765) in your browser (no PaperSeek account is required).
+2. Open **Settings → Model APIs → Add connection** in the bottom-left sidebar, select an LLM provider (or local **Ollama**), enter your API key, and click **Save**.
+3. Return to **Search**, choose a data source (such as **OpenAlex** or **arXiv**, which work without a data-source key), and submit a research question.
 
-### Option 2: Docker Compose
+### Option 2: Deploy with Docker Compose
 
 ```sh
 git clone https://github.com/paperseek/paperseek.git
@@ -86,15 +86,15 @@ $env:PAPERSEEK_VERSION = "1.0.0"
 docker compose up -d
 ```
 
-Edit `.env` if you want to preconfigure default model or source keys, change the host port (`PAPERSEEK_PORT`), or expose the service on a LAN / reverse proxy (`PAPERSEEK_HOST` and `PAPERSEEK_ALLOWED_HOSTS`; see [Network access](https://docs.paperseek.app/self-hosting/#network-access)). By default Compose listens on `127.0.0.1:8765` and persists data in the `paperseek-data` volume.
+By default, Compose binds to `127.0.0.1:8765` and stores persistent data in the `paperseek-data` volume. Edit `.env` before starting if you want to supply default model or source keys, change the host port (`PAPERSEEK_PORT`), or expose the service over a LAN or reverse proxy (`PAPERSEEK_HOST` and `PAPERSEEK_ALLOWED_HOSTS`; see [Network access](https://docs.paperseek.app/self-hosting/#network-access)).
 
 ### Option 3: ModelScope Studio
 
-Try the hosted [PaperSeek Studio on ModelScope](https://modelscope.cn/studios/HongMingfeng/PaperSeek), or fork it into your own Docker Studio:
+Try the hosted [PaperSeek Studio on ModelScope](https://modelscope.cn/studios/HongMingfeng/PaperSeek), or fork it as a Docker Studio:
 
 <a href="https://modelscope.cn/studios/fork?target=HongMingfeng/PaperSeek"><img src="docs/public/deploy-modelscope.svg" alt="Deploy to ModelScope" height="32"></a>
 
-> **Privacy tip:** Community is a single-user workspace without sign-in. When forking a Studio, set your copy to **Private** so visitors don't share your saved API keys and search history.
+> **Note:** Community is designed for single-user environments without login authentication. Set forked Studios to **Private** so visitors cannot access your saved API keys or search history.
 
 ### Option 4: Install from source
 
@@ -105,149 +105,148 @@ python -m pip install ./backend
 paperseek serve
 ```
 
-The Python package lives under `backend/`. If you are modifying the Vue frontend in `web/`, see [CONTRIBUTING.md](CONTRIBUTING.md) for frontend build commands.
+The Python package resides in `backend/`. For frontend development under `web/`, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
-### Data directory and configuration notes
+### Data storage and configuration
 
-- **Local storage:** By default, history, artifacts, and the local credential encryption key (`credentials.master.key`) live under `~/.paperseek/` (SQLite file `~/.paperseek/paperseek.db`). Back up the entire `~/.paperseek/` directory together.
-- **Web UI vs. CLI/MCP settings:** Connections saved in the Web UI are stored encrypted in `~/.paperseek/`. When running `paperseek search` from the terminal or using `paperseek-mcp`, export `PAPERSEEK_*` environment variables in your shell or MCP client configuration (Docker Compose loads `.env` automatically; direct CLI commands read your shell environment). See [.env.example](.env.example) and the [Configuration reference](https://docs.paperseek.app/reference/configuration).
+- **Local data directory:** By default, the SQLite database (`~/.paperseek/paperseek.db`), artifacts (`artifacts/`), journal-ranking caches, and local credential encryption key (`credentials.master.key`) are stored under `~/.paperseek/`. Back up the complete `~/.paperseek/` directory together.
+- **Web UI vs. environment variables:** Connections saved in the Web UI are encrypted on disk inside `~/.paperseek/`. When invoking `paperseek search` from the CLI or running `paperseek-mcp`, configure `PAPERSEEK_*` environment variables in your shell or MCP client settings (Docker Compose loads `.env` automatically; direct CLI invocations read the active process environment). See [.env.example](.env.example) and the [Configuration reference](https://docs.paperseek.app/reference/configuration).
 
 ## How it works
 
 [![Watch the PaperSeek tour: from a research question to a cited review](docs/public/images/promo-video-poster.jpg)](https://docs.paperseek.app/videos/paperseek-promo.mp4)
 
-*A 70-second walkthrough from question to review — click the image to play.*
+*A 70-second product walkthrough from question to review. Click the image to play.*
 
-Each search runs against **one chosen data source** in four visible stages:
+Each search executes against **one selected data source** across four stages:
 
-| Stage | What PaperSeek does | What you see in the UI |
+| Stage | Operation | Exposed details |
 | --- | --- | --- |
-| 1. Intent & queries | Analyzes your question and plans source-appropriate queries | Parsed research scope and initial query plan |
-| 2. Query iterations | Tests queries against the source and refines broad or empty queries | Every query round and the hit count reported by the source |
-| 3. Recall & ranking | Deduplicates retrieved pages, optionally expands citations, runs pre-ranking, and scores relevance with your LLM | Candidate counts, scoring batches, and per-paper explanations |
-| 4. Results | Labels journal tiers and open-access links, and saves the run | Filterable paper cards, exports, bibliometrics, and review picker |
+| 1. Intent & queries | Parses the research question and generates source-specific queries | Parsed research scope and initial query plan |
+| 2. Query iterations | Executes trial queries and refines broad or zero-hit queries | Query history and hit counts reported by the source |
+| 3. Recall & ranking | Deduplicates retrieved pages, optionally expands citations, runs pre-ranking, and scores relevance with the LLM | Candidate counts, scoring batches, and per-paper explanations |
+| 4. Results | Matches journal rankings and open-access links, and saves the run | Filterable paper cards, exports, bibliometrics, and review selection |
 
-> **Reading the numbers:** A database might report tens of thousands of total matches for a query while PaperSeek fetches a bounded pool of candidate pages within your chosen budget (`Auto`, `Fast`, `Balanced`, `Deep`, or `Exhaustive`), then sends the top pre-ranked candidates to the LLM for relevance scoring.
+> **Note:** A database may report thousands of total matches for a query while PaperSeek retrieves a bounded pool of deduplicated candidates within your selected budget (`Auto`, `Fast`, `Balanced`, `Deep`, or `Exhaustive`), then forwards the top pre-ranked subset to the LLM for relevance scoring.
 
 ## Data sources
 
-| Source | Best for | Key requirement (Community) |
+| Source | Primary coverage | Key requirement (Community) |
 | --- | --- | --- |
-| OpenAlex | Broad cross-disciplinary search and citation expansion | Recommended (free key avoids shared rate limits) |
-| arXiv | Preprints in CS, physics, math, statistics, q-bio, economics | None |
-| Crossref | Publisher metadata and DOI verification | None |
-| Semantic Scholar | Cross-disciplinary papers and citation metadata | Optional (recommended for heavy use) |
+| OpenAlex | Cross-disciplinary discovery and forward/backward citation expansion | Recommended (free key avoids shared anonymous rate limits) |
+| arXiv | Preprints in computer science, physics, mathematics, statistics, q-bio, and economics | None |
+| Crossref | Publisher bibliographic metadata and DOI verification | None |
+| Semantic Scholar | Cross-disciplinary papers and citation graph metadata | Optional (recommended for sustained use) |
 | PubMed | Biomedicine and life sciences | Optional NCBI API key |
-| Google Scholar (via Serper) | Broad web scholarly discovery through Serper | Serper API key required |
+| Google Scholar (via Serper) | Google Scholar results via the Serper API | Serper API key required |
 | PaperHub (+ OpenReview) | Top CS conferences (ICLR, ICML, NeurIPS, AAAI, etc.) with Oral / Spotlight / Poster tags | None |
 | Web of Science Starter | Clarivate WoS collection search | Clarivate API key required |
 | Wanfang Data (万方数据) | Chinese journal articles, theses, and conference papers | Wanfang AppKey required |
 | NSSD (国家哲社科期刊库) | Chinese humanities and social sciences journals | None |
 | Chinese Medical Journals (中华医学期刊库) | Chinese Medical Association journals (titles and abstracts) | None |
 
-- **Chinese database support:** Searches on Wanfang, NSSD, and Chinese Medical Journals automatically plan and query in Chinese terminology regardless of the language of your question.
-- **Key rotation & network proxy:** OpenAlex and Serper accept comma- or space-separated key pools. If your network cannot reach a model provider or database directly, configure an HTTP(S) proxy in **Settings → General → Network proxy**.
-- Details and API key application links: [Data sources guide](https://docs.paperseek.app/guide/sources).
+- **Chinese database query planning:** Searches on Wanfang Data, NSSD, and Chinese Medical Journals automatically plan and query using Chinese academic terminology regardless of input language.
+- **Key rotation & network proxy:** OpenAlex and Serper support comma- or whitespace-separated key pools. If your network requires a proxy to reach external providers or databases, configure an HTTP(S) proxy under **Settings → General → Network proxy**.
+- Configuration details and credential links: [Data sources guide](https://docs.paperseek.app/guide/sources).
 
 ## Models and ranking
 
-Your **LLM connection** handles query planning, relevance scoring, and review writing. Choose the protocol that matches your provider endpoint:
+The main **LLM connection** handles query planning, relevance scoring, and review drafting. Select the API protocol matching your provider endpoint:
 
-| Protocol | Config value | Typical providers |
+| Protocol | Configuration value | Compatible providers |
 | --- | --- | --- |
 | OpenAI-compatible Chat Completions | `openai_chat` | DeepSeek, OpenRouter, Google Gemini (OpenAI endpoint), DashScope, SiliconFlow, Moonshot, Zhipu, NVIDIA NIM, local Ollama / vLLM |
-| OpenAI Responses | `openai_responses` | OpenAI official API (`/v1/responses`) |
-| Anthropic Messages | `anthropic_messages` | Anthropic Claude official API and Anthropic-compatible endpoints |
+| OpenAI Responses | `openai_responses` | OpenAI official `/v1/responses` endpoint |
+| Anthropic Messages | `anthropic_messages` | Anthropic Claude official API and compatible endpoints |
 
-Before the main LLM scores papers, **candidate pre-ranking** narrows large candidate pools down to the scoring budget:
+Before main LLM scoring, **candidate pre-ranking** filters large retrieved pools down to the scoring budget:
 
-- **Local fusion (default):** Combines lexical matching, local semantic hashing, and multi-lane retrieval ranks out of the box — no extra API needed.
-- **Embedding + Rerank:** Uses an external Embedding API (plus an optional Reranker API) for dense vector retrieval before LLM scoring.
-- **System One decision (e.g., Jev):** Uses a fast decision model such as TypeSafe Jev (`jev-latest`) or SiliconFlow decision models to screen up to 2× the final candidate budget before main LLM scoring.
+- **Local fusion (default):** Combines lexical matching, local semantic hashing, and multi-lane retrieval ranks without requiring external services.
+- **Embedding + Rerank:** Calls an external Embedding API (and optional Reranker API) for dense vector similarity ranking.
+- **System One decision (e.g., Jev):** Uses a decision model such as TypeSafe Jev (`jev-latest`) or SiliconFlow `SemIf` to evaluate up to twice the final candidate budget prior to LLM scoring.
 
-Details and setup tips: [Models & ranking guide](https://docs.paperseek.app/guide/models).
+Full setup instructions: [Models & ranking guide](https://docs.paperseek.app/guide/models).
 
 ## Bibliometrics and reviews
 
-- **Bibliometrics:** Pick any completed search to analyze its full retrieved and deduplicated candidate set — publication year trends, venue rankings (CAS / JCR / CCF), top authors, institutions, countries, keyword co-occurrence networks, and bibliographic coupling networks. No extra LLM calls are needed. See [Bibliometrics](https://docs.paperseek.app/guide/bibliometrics).
-- **Reviews (Experimental):** Select 2–256 papers with abstracts (or let the writing model auto-select papers by topic), review and edit a structured outline, and generate a cited draft section by section. Every citation traces back to quoted sentences in the source abstract, omitted papers include explicit reasons, and finished drafts export to **Markdown, Word (`.docx`), and BibTeX**. Because drafts are synthesized from abstracts and metadata, always read the original full-text papers before citing claims in your own work. See [Literature reviews](https://docs.paperseek.app/guide/reviews).
+- **Bibliometrics:** Analyze the complete retrieved and deduplicated candidate set from any completed search — publication trends by year, venue rankings (CAS / JCR / CCF), top authors, institutions, countries, keyword co-occurrence networks, and bibliographic coupling networks — without additional LLM calls. See [Bibliometrics](https://docs.paperseek.app/guide/bibliometrics).
+- **Reviews (Experimental):** Select 2–256 papers with abstracts (or auto-select papers by topic), review and edit a structured outline, and generate a cited draft section by section. Citations trace back to verbatim abstract quotes, omitted papers record explicit reasons, and drafts export to **Markdown, Word (`.docx`), and BibTeX**. Because drafts are synthesized from abstracts and metadata, verify claims against original full-text papers before formal citation. See [Literature reviews](https://docs.paperseek.app/guide/reviews).
 
 ## CLI, MCP, HTTP API, and Agent Skill
 
 ### Command line
 
-Export your `PAPERSEEK_LLM_*` (and optional source) environment variables, then run searches or manage your local workspace from the terminal:
+Configure `PAPERSEEK_LLM_*` (and optional source) environment variables in your shell, then run diagnostics or searches:
 
 ```sh
 paperseek doctor --json
 paperseek search "How does open-source funding affect maintenance?" --source openalex --search-budget medium --output json
 ```
 
-The CLI provides six subcommands: `serve`, `worker`, `search`, `doctor`, `migrate`, and `version`.
+Available subcommands: `serve`, `worker`, `search`, `doctor`, `migrate`, and `version`.
 
 ### Model Context Protocol (MCP)
 
-Install the version-matched MCP server in the same Python environment to expose PaperSeek tools to Claude Desktop, Cursor, VS Code, Windsurf, or any MCP client:
+Install the version-matched MCP package in the same Python environment to integrate with Claude Desktop, Cursor, VS Code, Windsurf, or other MCP clients:
 
 ```sh
 python -m pip install "paperseek-mcp==1.0.0"
 paperseek-mcp --transport stdio
 ```
 
-MCP tools let an assistant list sources, start searches, poll status, inspect paginated results and citation graphs, cancel runs, and export JSON, CSV, BibTeX, or RIS. Streamable HTTP is also supported for local or private server setups.
+MCP tools expose source discovery, search submission, status polling, paginated result and citation-graph queries, cancellation, and JSON, CSV, BibTeX, or RIS exports over `stdio` or Streamable HTTP.
 
 ### HTTP API
 
-When `paperseek serve` is running, the versioned REST + SSE API is available under `/api/v1`, with interactive OpenAPI schema metadata at `/openapi.json`.
+When `paperseek serve` is active, the versioned REST and SSE API is served under `/api/v1`, with the OpenAPI schema at `/openapi.json`.
 
 ### Agent Skill
 
-Copy [integrations/skills/paperseek](integrations/skills/paperseek) into an agent client that supports Skills and local shell commands (such as Claude Code, Codex, Cursor, or Antigravity). It guides the agent to check or install PaperSeek in an isolated environment, verify configuration via `paperseek doctor`, run searches, and summarize saved results.
+Add [integrations/skills/paperseek](integrations/skills/paperseek) to a skill-capable coding or research agent (such as Claude Code, Codex, Cursor, or Antigravity) to guide isolated installation, `paperseek doctor` checks, source selection, and local CLI searches.
 
 [CLI guide](https://docs.paperseek.app/developers/cli) · [MCP setup](https://docs.paperseek.app/developers/mcp) · [HTTP API](https://docs.paperseek.app/developers/api) · [Agent Skill](https://docs.paperseek.app/developers/skill)
 
 ## Community vs. online
 
-Both editions share the exact same search engine and Vue workspace; they differ in where data is stored and how models are supplied:
+Both editions run the same search core and Vue workspace, differing in storage location and model provisioning:
 
-| | Community edition | PaperSeek online |
+| Dimension | Community edition | PaperSeek online |
 | --- | --- | --- |
-| Runs on | Your computer or server | [paperseek.app](https://paperseek.app/) |
-| Account | None required | Required for saved history, bibliometrics, and reviews (anonymous one-off BYOK search also available) |
-| Models | Your own API keys or local models (Ollama, vLLM, LAN endpoints) | Built-in **PaperSeek Service** (20 free daily credits during public beta) or **Your own key** (public endpoints) |
-| Data storage | Local SQLite database and files (`~/.paperseek/`) | Account-isolated cloud storage |
+| Deployment | Local computer or self-managed server | Managed service at [paperseek.app](https://paperseek.app/) |
+| Account | Not required | Required for saved history, bibliometrics, and reviews (signed-out temporary BYOK search supported) |
+| Models | User-configured API keys or local models (Ollama, vLLM, LAN endpoints) | **PaperSeek Service** (20 free daily credits in public beta) or **Your own key** (public endpoints) |
+| Storage | Local SQLite database and files (`~/.paperseek/`) | Account-scoped cloud storage |
 
 [Online edition guide →](https://docs.paperseek.app/online/)
 
 ## What's new in 1.0.0
 
-PaperSeek 1.0 is a ground-up refactor built around durable database-backed tasks and a unified workspace:
+PaperSeek 1.0 introduces a modular architecture built around durable database-backed tasks and a unified workspace:
 
-- **Three-module workspace:** Search, Bibliometrics, and Reviews live side by side in a collapsible sidebar with independent histories, plus unified Settings for models, data sources, network proxy, and local data management.
-- **Durable concurrent tasks:** Up to 4 searches and reviews run concurrently by default (`PAPERSEEK_MAX_CONCURRENT_RUNS`), with checkpoint recovery, clean cancellation, and parallel scoring / explanation batches.
-- **Smarter zero-hit recovery & shared pacing:** Empty searches retry up to twice with concept-checked queries; rate-limit cooldowns and request pacing are shared across all active tasks.
-- **Venue rankings, Chinese core journals, and open-access lookup:** CAS, JCR, CCF (via [ShowJCR](https://github.com/hitfyd/ShowJCR)), PKU Core / CSSCI, PaperHub + OpenReview Oral/Spotlight/Poster tags, and optional Unpaywall OA PDF discovery.
-- **Three Chinese scholarly databases:** Wanfang Data, NSSD, and Chinese Medical Journals with native Chinese query planning.
-- **Zotero & EndNote exports:** Full or selected exports in BibTeX and RIS alongside CSV and JSON.
-- **Traceable review workflow:** Scope-first setup, topic-based auto-selection up to 256 papers, explicit reasons for excluded papers, and abstract-verified citations.
+- **Three-module workspace:** Search, Bibliometrics, and Reviews in a collapsible sidebar with independent histories, plus centralized Settings for models, sources, network proxy, and local data management.
+- **Durable concurrent tasks:** Up to 4 concurrent searches and reviews by default (`PAPERSEEK_MAX_CONCURRENT_RUNS`), with checkpoint recovery, cancellation, and parallel scoring / explanation batches.
+- **Zero-hit retry & shared pacing:** Zero-hit searches retry up to twice with intent-verified queries; rate-limit cooldowns and request intervals are coordinated across all active tasks.
+- **Venue rankings, Chinese core journals, and open-access lookup:** CAS, JCR, CCF (via [ShowJCR](https://github.com/hitfyd/ShowJCR)), PKU Core / CSSCI, PaperHub + OpenReview Oral / Spotlight / Poster badges, and optional Unpaywall open-access PDF discovery.
+- **Chinese scholarly databases:** Wanfang Data, NSSD, and Chinese Medical Journals with native Chinese query planning.
+- **Reference exports & auditable reviews:** BibTeX and RIS exports; topic-based review paper selection (up to 256 papers), editable outlines, omission audits, and abstract-linked citations.
 
-Earlier `1.0.0-beta*` installations upgrade in place (`pip install -U "paperseek==1.0.0"`). Upgrading from `0.2.x` requires Python 3.12+ and a one-time data migration — see the [Upgrade guide](https://docs.paperseek.app/self-hosting/upgrade) and full [Changelog](https://docs.paperseek.app/changelog).
+Earlier `1.0.0-beta*` installations upgrade in place (`pip install -U "paperseek==1.0.0"`). Upgrading from `0.2.x` requires Python 3.12+ and a one-time migration — see the [Upgrade guide](https://docs.paperseek.app/self-hosting/upgrade) and full [Changelog](https://docs.paperseek.app/changelog).
 
 ## Documentation
 
-| Getting started & daily use | Deployment & integrations |
+| Getting started & user guides | Deployment & integrations |
 | --- | --- |
 | [Local quick start](https://docs.paperseek.app/get-started/local) | [Models & ranking](https://docs.paperseek.app/guide/models) |
 | [Search workflow](https://docs.paperseek.app/guide/search) | [Data sources](https://docs.paperseek.app/guide/sources) |
-| [Results, rankings & exports](https://docs.paperseek.app/guide/results) | [Self-hosting & Docker](https://docs.paperseek.app/self-hosting/) |
-| [Bibliometrics](https://docs.paperseek.app/guide/bibliometrics) & [Citation maps](https://docs.paperseek.app/guide/citation-map) | [Configuration reference](https://docs.paperseek.app/reference/configuration) |
+| [Results & history](https://docs.paperseek.app/guide/results) | [Self-hosting & Docker](https://docs.paperseek.app/self-hosting/) |
+| [Bibliometrics](https://docs.paperseek.app/guide/bibliometrics) · [Citation maps](https://docs.paperseek.app/guide/citation-map) | [Configuration reference](https://docs.paperseek.app/reference/configuration) |
 | [Literature reviews](https://docs.paperseek.app/guide/reviews) | [Troubleshooting](https://docs.paperseek.app/reference/troubleshooting) |
 
 [English documentation](https://docs.paperseek.app/) · [中文文档](https://docs.paperseek.app/zh/)
 
 ## Architecture and contributing
 
-PaperSeek is structured as a modular monolith with a persistent task executor:
+PaperSeek uses a modular monolith with a persistent task executor:
 
 ```text
 Web UI / CLI / HTTP API / MCP
@@ -255,28 +254,28 @@ Web UI / CLI / HTTP API / MCP
         paperseek_app ────→ paperseek_core
               │             Query planning, retrieval, ranking, source & model clients
               ▼
-    paperseek_community     SQLite, local artifacts, FastAPI server, and CLI
+    paperseek_community     SQLite persistence, local artifacts, FastAPI server, and CLI
 ```
 
-- **`paperseek_core`:** Pure research workflows and source/model clients (independent of web frameworks, auth, or databases).
+- **`paperseek_core`:** Research workflows and source/model clients, independent of web frameworks, authentication, or databases.
 - **`paperseek_app`:** Task submission, worker leases, cancellation, checkpoints, and storage ports.
-- **`paperseek_community`:** Local SQLite persistence, artifact storage, FastAPI routes, CLI, and bundled Vue assets — all packaged into a single `paperseek` wheel.
+- **`paperseek_community`:** Local SQLite repositories, artifact storage, FastAPI routes, CLI, and prebuilt Vue assets packaged in a single `paperseek` wheel.
 
-Bug reports, documentation improvements, source adapter fixes, and focused feature PRs are welcome! See [CONTRIBUTING.md](CONTRIBUTING.md) for local dev setup and test commands, [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) for community guidelines, and [SECURITY.md](SECURITY.md) for private vulnerability disclosures.
+Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) for development setup and test suites, [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) for community standards, and [SECURITY.md](SECURITY.md) for private vulnerability reporting.
 
 ## Acknowledgements and license
 
 PaperSeek is built with Python, FastAPI, httpx, Vue 3, and Vite, with documentation powered by VitePress and UI styling inspired by [shadcn/ui](https://ui.shadcn.com/).
 
-Special thanks to the open-source projects and data maintainers that PaperSeek builds upon:
+PaperSeek also builds upon the following open-source projects and data resources:
 
 - [paper-search-pro](https://github.com/O0000-code/paper-search-pro) (Apache-2.0) — journal-ranking matching and OpenReview acceptance rules are adapted and rewritten from its design.
-- [PaperHub](https://github.com/Yupu-Wang/paper-hub) — curated index of top computer-science conference papers with Oral / Spotlight / Poster presentation labels, integrated with the author's permission.
+- [PaperHub](https://github.com/Yupu-Wang/paper-hub) — index of top computer-science conference papers with Oral / Spotlight / Poster presentation labels, integrated with the author's permission.
 - [ShowJCR](https://github.com/hitfyd/ShowJCR) — CAS, JCR, and CCF venue ranking tables, downloaded on demand at runtime.
-- [paper-search-cli](https://github.com/dr-dumpling/paper-search-cli) — inspiration for CLI ergonomics and literature-search workflow design.
-- [openclaw-paper-search](https://github.com/Lloyd-Jahn/openclaw-paper-search) — inspiration for paper-search tool organization.
+- [paper-search-cli](https://github.com/dr-dumpling/paper-search-cli) — reference for CLI design and literature-search workflows.
+- [openclaw-paper-search](https://github.com/Lloyd-Jahn/openclaw-paper-search) — reference for paper-search tool organization.
 - [wosstarter_python_client](https://github.com/clarivate/wosstarter_python_client) — reference for calling the Web of Science Starter API.
 
 See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for bundled dependencies and attributions.
 
-Code is licensed under [Apache-2.0](LICENSE). Scholarly metadata and external APIs remain subject to each provider's terms of use.
+Licensed under [Apache-2.0](LICENSE). External scholarly metadata and APIs remain subject to each provider's terms of use.
