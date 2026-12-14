@@ -64,9 +64,9 @@ Open history, inspect a saved run, export its results, and make a small new sear
 
 ## From an earlier 1.0 beta {#from-an-earlier-1-0-beta}
 
-1.0.0 keeps the configuration and command line of the earlier 1.0 beta and upgrades in place. The database updates itself the first time the new version starts.
+You can upgrade a 1.0 beta in place. The database updates automatically on first start. Check `PAPERSEEK_LLM_BASE_URL` before restarting. It must be an HTTP(S) URL without credentials, query parameters or a fragment. Set the key separately in `PAPERSEEK_LLM_API_KEY`.
 
-1. Finish or cancel active work, stop the service and any worker, and back up the database.
+1. Finish or cancel active work, stop the service and any worker, and back up the entire data directory, including the database, `artifacts/` and `credentials.master.key` if present. Keep the backup private.
 2. Install the new version:
 
    ```sh

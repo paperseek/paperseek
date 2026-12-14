@@ -59,10 +59,15 @@ class SharedSubmissionTests(unittest.TestCase):
     def test_shared_validation_retains_public_error_codes_and_source_capabilities(self):
         for values, code in (({"question": " "}, "invalid_question"),
                              ({"source": "missing"}, "unsupported_source"),
+                             ({"llm": {"base_url": "http://ollama:bad/v1"}}, "connection_base_url_invalid"),
+                             ({"llm": {"base_url": "https://model.example/v1?key=private"}}, "connection_base_url_invalid"),
+                             ({"retrieval": {"embedding": {"provider": "custom", "base_url": "https://user:pass@model.example"}}},
+                              "connection_base_url_invalid"),
                              ({"source": "arxiv", "citation_enabled": True}, "unsupported_source_capability")):
-            with self.subTest(code=code), self.assertRaises(SubmissionValidationError) as caught:
-                prepare_run_submission(RunSubmission.model_validate({"question": "evidence"} | values), self.defaults)
-            self.assertEqual(caught.exception.code, code)
+            with self.subTest(values=values):
+                with self.assertRaises(SubmissionValidationError) as caught:
+                    prepare_run_submission(RunSubmission.model_validate({"question": "evidence"} | values), self.defaults)
+                self.assertEqual(caught.exception.code, code)
 
     def test_service_choice_is_explicit_and_part_of_the_same_request_digest(self):
         connection_id = str(uuid4())
@@ -101,7 +106,8 @@ class SharedSubmissionTests(unittest.TestCase):
 class SubmissionConfigurationTests(unittest.TestCase):
     def test_deployment_settings_reject_invalid_routes_without_exposing_keys(self) -> None:
         values = {**settings().model_dump(), "llm_api_key": "private-fixture-key"}
-        for field, value in (("llm_api_type", "unsupported"), ("llm_base_url", "missing-host"), ("llm_model", "")):
+        for field, value in (("llm_api_type", "unsupported"), ("llm_base_url", "missing-host"), ("llm_model", ""),
+                             ("llm_base_url", "http://localhost:bad"), ("llm_base_url", "https://model.example/?key=test")):
             with self.subTest(field=field), self.assertRaises(ValidationError) as caught:
                 CommunityDeploymentSettings(**{**values, field: value})
             self.assertNotIn("private-fixture-key", str(caught.exception))

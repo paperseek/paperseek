@@ -2,11 +2,11 @@ from __future__ import annotations
 
 import os
 from typing import Literal
-from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from paperseek_app.configuration import normalize_wos_db
+from paperseek_app.settings import parse_model_base_url
 from paperseek_core.sources.proxy import ProxyPolicy, parse_proxy_scope, parse_proxy_urls
 
 
@@ -37,9 +37,8 @@ class CommunityDeploymentSettings(BaseModel):
     @field_validator("llm_base_url")
     @classmethod
     def valid_http_url(cls, value: str) -> str:
-        parts = urlsplit(value)
-        if parts.scheme not in {"http", "https"} or not parts.hostname:
-            raise ValueError("The model base URL must be an absolute HTTP(S) URL.")
+        if parse_model_base_url(value) is None:
+            raise ValueError("Use an absolute HTTP(S) model URL without credentials, query or fragment.")
         return value
 
     @classmethod

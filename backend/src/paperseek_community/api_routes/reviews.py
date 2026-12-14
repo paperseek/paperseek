@@ -3,7 +3,6 @@ from __future__ import annotations
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Literal
-from urllib.parse import urlsplit
 
 from fastapi import BackgroundTasks, FastAPI, Header, Query, Response
 
@@ -30,6 +29,7 @@ from paperseek_app.review.services import ReviewService, suggest_review_papers
 from paperseek_app.services.run_queries import RunQueryService
 from paperseek_app.settings import (
     SettingsError,
+    parse_model_base_url,
     requires_key,
 )
 from paperseek_app.submission import CredentialInput, LLMRouteInput
@@ -130,11 +130,9 @@ def register_review_routes(app: FastAPI, *, database: Path, settings: CommunityD
             })
         overrides = {key: value for key, value in request.llm.model_dump().items() if value}
         route = resolve_llm_route(settings, overrides or fallback)
-        url = urlsplit(route["base_url"])
         if (route["provider"] not in LLM_PROVIDERS or route["api_type"] not in {
             "openai_chat", "openai_responses", "anthropic_messages",
-        } or url.scheme not in {"http", "https"} or not url.hostname or url.username or url.password
-                or url.query or url.fragment or not route["model"]):
+        } or parse_model_base_url(route["base_url"]) is None or not route["model"]):
             raise ReviewError("review_model_configuration_invalid", status=422)
         temporary = {"llm": request.credential.model_dump()}
         if requires_key("llm", route["provider"]) and not resolve_model_credentials(settings, route, {}, temporary)["llm"]:

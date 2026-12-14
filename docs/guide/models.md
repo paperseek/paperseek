@@ -10,6 +10,8 @@ In Community, or online with your own key, open **Settings → Model APIs → Ad
 
 In Community, select **Ollama** for a self-hosted Ollama server. The base URL can use a service name such as `http://ollama:11434/v1`. Leave the key blank unless your endpoint requires one. The Ollama language-model connection test uses the same timeouts as a search: 10 seconds to connect and 180 seconds to wait for response data, including during a cold start.
 
+When you edit a connection, a blank key keeps the saved key only if the provider and base URL stay the same. After changing either, enter the key for the new endpoint if it requires one. Keep credentials, query parameters and fragments out of the base URL.
+
 | Protocol | Operation |
 | --- | --- |
 | OpenAI Chat Completions | `/chat/completions` |

@@ -43,7 +43,8 @@ async def _expect_rejected(url: str, headers: dict[str, str], label: str, expect
         statuses.append(response.status_code)
 
     try:
-        async with httpx2.AsyncClient(headers=headers, timeout=5.0, event_hooks={"response": [record_status]}) as client:
+        async with httpx2.AsyncClient(headers=headers, timeout=5.0, trust_env=False,
+                                      event_hooks={"response": [record_status]}) as client:
             async with streamable_http_client(url, http_client=client) as streams:
                 async with ClientSession(
                     *streams,
@@ -75,7 +76,7 @@ async def run(url: str, token: str, origin: str, host: str, run_id: str | None) 
     )
 
     headers = {"Authorization": f"Bearer {token}", "Origin": origin, "Host": host}
-    async with httpx2.AsyncClient(headers=headers, timeout=10.0) as client:
+    async with httpx2.AsyncClient(headers=headers, timeout=10.0, trust_env=False) as client:
         oversized = await client.post(
             url,
             content=b"x" * (1024 * 1024 + 1),

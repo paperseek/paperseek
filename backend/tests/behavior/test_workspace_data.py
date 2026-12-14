@@ -89,6 +89,27 @@ class WorkspaceDataTest(unittest.TestCase):
             with self.subTest(headers=headers):
                 self.assertEqual(self.client.post("/api/v1/data/history/clear", headers=headers).json()["status"], "cleared")
 
+    def test_saved_key_stays_with_its_provider_and_endpoint(self):
+        url = "/api/v1/settings/connections"
+        original = {"kind": "llm", "provider": "deepseek", "api_key": "original-test-key"}
+        connection = self.client.post(url, json=original).json()
+        url += "/" + connection["id"]
+        self.assertEqual(self.client.put(url, json={"kind": "llm", "provider": "openai"}).status_code, 422)
+        ollama = {"kind": "llm", "provider": "ollama", "base_url": "http://ollama:11434/v1"}
+        self.assertFalse(self.client.put(url, json=ollama).json()["has_key"])
+        self.assertTrue(self.client.put(url, json={**ollama, "api_key": "ollama-test-key"}).json()["has_key"])
+        self.assertTrue(self.client.put(url, json={**ollama, "model": "another-model"}).json()["has_key"])
+        moved = {**ollama, "base_url": "http://other-ollama:11434/v1", "api_key": None}
+        self.assertFalse(self.client.put(url, json=moved).json()["has_key"])
+
+    def test_invalid_connection_addresses_are_validation_errors(self):
+        for base in ("http://[invalid", "http://ollama:bad/v1", "https://example.org:65536"):
+            with self.subTest(base=base):
+                response = self.client.post("/api/v1/settings/connections", json={
+                    "kind": "llm", "provider": "ollama", "base_url": base})
+                self.assertEqual(response.status_code, 422)
+                self.assertEqual(response.json()["error"]["code"], "connection_base_url_invalid")
+
     def test_clearing_secrets_removes_connections_and_source_keys_only(self):
         created = self.client.post("/api/v1/settings/connections", json={
             "kind": "llm", "provider": "deepseek", "api_type": "openai_chat", "base_url": "https://api.deepseek.com",

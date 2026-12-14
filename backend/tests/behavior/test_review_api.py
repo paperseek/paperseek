@@ -298,6 +298,11 @@ class ReviewApiTest(unittest.TestCase):
         client = self.client(worker=False)
         review = self.create(client).json()
         route = {"provider": "ollama", "api_type": "openai_chat", "base_url": "http://127.0.0.1:11434/v1", "model": "local"}
+        invalid = client.post(f"/api/v1/reviews/{review['id']}/jobs", headers={"Idempotency-Key": str(uuid4())},
+                              json={"action": "prepare_outline", "expected_version": review["version"],
+                                    "llm": {**route, "base_url": "http://ollama:bad/v1"}})
+        self.assertEqual(invalid.status_code, 422)
+        self.assertEqual(invalid.json()["error"]["code"], "review_model_configuration_invalid")
         response = client.post(f"/api/v1/reviews/{review['id']}/jobs", headers={"Idempotency-Key": str(uuid4())},
                                json={"action": "prepare_outline", "expected_version": review["version"], "llm": route})
         self.assertEqual(response.status_code, 202, response.text)

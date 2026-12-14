@@ -64,9 +64,9 @@ paperseek serve --database /data/paperseek/paperseek.db
 
 ## 从更早的 1.0 测试版升级 {#from-an-earlier-1-0-beta}
 
-1.0.0 沿用更早 1.0 测试版的配置和命令行，可以原地升级。数据库会在新版本首次启动时自动更新。
+更早的 1.0 测试版可以原地升级，数据库会在首次启动时自动更新。重启前请检查 `PAPERSEEK_LLM_BASE_URL`，使用不含账号密码、查询参数和片段标识符的 HTTP(S) 地址。请在 `PAPERSEEK_LLM_API_KEY` 中单独填写密钥。
 
-1. 完成或取消活动任务，停止服务及 worker，并备份数据库。
+1. 完成或取消活动任务，停止服务及 worker，备份整个数据目录，包括数据库、`artifacts/` 和已生成的 `credentials.master.key`。请妥善保管备份，限制访问权限。
 2. 安装新版本：
 
    ```sh

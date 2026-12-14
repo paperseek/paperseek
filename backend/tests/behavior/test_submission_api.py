@@ -534,14 +534,20 @@ class M4SubmissionProductEntryContractTest(unittest.TestCase):
                         "provider": "ollama",
                         "api_type": "openai_chat",
                         "model": "qwen3:8b",
-                        "base_url": "http://localhost:11434/v1?token=must-not-echo",
+                        "base_url": "http://localhost:11434/v1",
                     },
                 },
             )
             self.assertEqual(passed.status_code, 200)
             self.assertEqual(passed.json()["status"], "pass")
             self.assertTrue(passed.json()["ok"])
-            self.assertNotIn("must-not-echo", passed.text)
+
+            for base_url in ("http://localhost:bad/v1", "http://localhost:11434/v1?token=must-not-echo"):
+                malformed = client.post("/api/v1/diagnostics", json={
+                    "source": "arxiv", "llm": {"provider": "ollama", "base_url": base_url}})
+                self.assertEqual(malformed.status_code, 200)
+                self.assertEqual(malformed.json()["status"], "fail")
+                self.assertNotIn("must-not-echo", malformed.text)
 
             failed = client.post(
                 "/api/v1/diagnostics",

@@ -169,7 +169,6 @@ def main(
                 print(f"{str(check['status']).upper():7} {check['id']}: {check['summary']}")
         return 0 if report["ok"] else 1
 
-    migrate_database(database)
     credentials = EncryptedRunCredentialStore(database)
     workspace = WorkspaceSettingsStore(database, credentials)
     resolver = execution_resolver or CommunityExecutionResolver(
@@ -192,6 +191,8 @@ def main(
             port=args.port,
         )
         return 0
+    # serve migrates the database in create_app.
+    migrate_database(database)
     if args.command == "worker":
         if args.poll_seconds <= 0:
             raise SystemExit("paperseek worker --poll-seconds must be positive")
