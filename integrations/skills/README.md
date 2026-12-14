@@ -1,18 +1,27 @@
 # PaperSeek Agent Skill
 
-`integrations/skills/paperseek/` is a thin usage guide for an installed PaperSeek v1.0.0 Community product. It does not contain a second search runtime and never stores API keys, cookies, or account credentials.
+`integrations/skills/paperseek/` is an Agent Skill for coding and research agents that can run local commands (such as Claude Code, Codex, Cursor, and Antigravity). It teaches the agent how to check or install PaperSeek Community (`1.0.0`), verify configuration, choose the best scholarly database for a question, run searches, and export saved results.
 
-The Skill routes agents to the formal product surfaces:
+## What the Skill covers
 
-- `paperseek search`, `serve`, `worker`, `doctor`, `migrate`, and `version`;
-- the local `/api/v1` service exposed by `paperseek serve`;
-- the separately installed, exactly matched `paperseek-mcp` distribution.
+- **CLI workflow:** Running `paperseek version`, `doctor`, `search`, `serve`, `worker`, and `migrate` safely from an isolated Python 3.12+ environment.
+- **Source selection:** Picking among PaperSeek's 11 scholarly databases (OpenAlex, arXiv, PubMed, PaperHub, Crossref, Semantic Scholar, Google Scholar, Web of Science, Wanfang Data, NSSD, and Chinese Medical Journals) and applying field filters or OpenAlex citation expansion.
+- **Local Web & MCP handoff:** Opening the local Web UI (`/api/v1`) for interactive filtering, bibliometrics, and reviews, or connecting the version-matched `paperseek-mcp` server when needed.
 
-Install the Community package from this repository with:
+## Install PaperSeek locally
 
-```powershell
+If you haven't installed PaperSeek yet, install it from PyPI or from a repository checkout:
+
+```sh
+python -m pip install "paperseek==1.0.0"
+paperseek doctor --json
+```
+
+Or from this checkout during development:
+
+```sh
 python -m pip install -e ./backend
 paperseek doctor --json
 ```
 
-Copying the Skill without installing PaperSeek does not provide a fallback search implementation. See `paperseek/SKILL.md` and its references for source choice, command contracts, and safe configuration guidance.
+To add the Skill to your agent, copy the complete `integrations/skills/paperseek/` directory (keeping `SKILL.md` and `references/` together) into your client's Skills folder. See the [Agent Skill guide](https://docs.paperseek.app/developers/skill) for step-by-step usage.

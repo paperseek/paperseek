@@ -1,58 +1,48 @@
 # Agent Skill
 
-在支持 Skill、能够运行本地命令的 Agent 中使用 PaperSeek。Skill 指导 Agent 检查安装、配置环境、执行文献检索，并读取已保存的结果。
+如果你日常使用支持 **Skill** 且能执行本地终端命令的 AI Agent（如 Claude Code、Codex、Cursor、Antigravity 等），添加 PaperSeek Skill 后，Agent 就能自动按规范检查或安装独立 Python 环境、用 `doctor` 排查配置、根据课题挑选最合适的学术数据库、执行检索并帮你整理和导出文献。
 
-检索在本地社区版中执行，历史与产物保存在其本地存储中；模型和数据源请求使用你配置的服务。不需要 PaperSeek 账户。
+所有检索均在你本机的社区版环境中运行，历史数据保存在本地，无需注册 PaperSeek 账号，也不必额外常驻 MCP 服务。
 
-## 添加 Skill
+## 1. 添加 Skill
 
-Skill 位于仓库的 [integrations/skills/paperseek](https://github.com/paperseek/paperseek/tree/main/integrations/skills/paperseek)。
+Skill 目录位于仓库的 [integrations/skills/paperseek](https://github.com/paperseek/paperseek/tree/main/integrations/skills/paperseek)：
 
-1. 通过 Agent 的 Skill 安装功能添加该目录，或将完整的 `paperseek` 文件夹复制到客户端规定的项目级或用户级 Skill 目录。
-2. 保持 `SKILL.md` 与 `references/` 目录在一起。参考文件包含安装步骤、受支持的命令和数据源选项。
-3. 如客户端要求，重新加载 Skill，并确认它识别到名称 **paperseek**。
+1. 使用你所用 Agent 客户端的 Skill 导入功能添加该目录，或直接将完整的 `paperseek/` 文件夹复制到客户端规定的用户级或项目级 Skills 目录下。
+2. 请保持 `SKILL.md` 与 `references/` 子目录完整放在一起（`references/` 内包含跨平台独立虚拟环境安装脚本、命令行参数说明以及 11 个数据库的选库策略）。
+3. 按客户端要求刷新 Skill 列表，确认已识别到 **`paperseek`**。
 
-可以先添加 Skill，再安装社区版。复制 Skill 本身不会安装 Python、PaperSeek 或模型凭据。
+*（尚未安装 PaperSeek 也没关系——可以先装好 Skill，首次对话时它会引导 Agent 在独立 Python 3.12+ 虚拟环境中完成安装。）*
 
-## 首次使用
+## 2. 配置模型与数据源环境变量
 
-直接让 Agent 使用 PaperSeek 处理一个具体研究问题：
+Agent 通过子进程调用 `paperseek` 命令行工具，因此请在你的终端配置文件或 Agent 客户端的私有环境变量中设置好 `PAPERSEEK_LLM_*`（及按需使用的数据源 Key）——具体写法见[命令行环境变量配置](cli.md#1-在终端设置模型与数据源环境变量)与[配置参考](../reference/configuration.md)。
 
-> 请使用 PaperSeek Skill 检索“开源软件融资如何影响软件维护”的相关文献。先检查本地安装；如果未安装，请在独立环境中安装并检查配置。使用 OpenAlex，保存检索记录，整理相关论文并附来源链接。
+> **切勿在对话里直接发密钥：** 不要把真实 API Key 粘贴进聊天框或写进 `SKILL.md`。如果缺少某项必填配置，`paperseek doctor --json` 会指出缺失的变量名，你在本机环境补上即可。
 
-Skill 会指导 Agent：
+## 3. 第一次让 Agent 帮你查文献
 
-1. **检查安装。** 定位 `paperseek` 并查看版本，优先复用已有环境或可执行文件路径。
-2. **按需安装。** 使用 Python 3.12+ 与独立环境；有执行权限的 Agent 可以完成安装，否则提供步骤供你操作。
-3. **检查配置。** 执行 `paperseek doctor --json`，不发起真实检索；先解决缺少的必要模型或数据源配置。
-4. **本地检索。** 选择数据源，通过社区版 CLI 提交问题，并保留任务 ID、状态、警告与结果。
+直接用自然语言向 Agent 布置文献调研任务，例如：
 
-已有安装不会自动升级，数据也不会自动迁移。更换版本时请遵循[升级指南](../self-hosting/upgrade.md)。
+> 请用 PaperSeek Skill 帮我检索“不同资金支持机制如何影响开源软件的长期维护”的相关文献。先检查本机是否已安装（未安装则装到独立虚拟环境中）并用 `doctor` 检查配置；选 OpenAlex 检索并保存记录，把高分论文按研究结论、期刊分区/会议标签和原文链接整理给我。
 
-## 配置模型与数据源
+Skill 会引导 Agent 依次执行：
 
-通过本地进程环境，或 Agent 客户端的私有环境配置，提供模型连接与数据源凭据。Skill 使用与社区版相同的 `PAPERSEEK_*` 设置，详见[配置参考](../reference/configuration.md)、[模型设置](../guide/models.md)和[数据源](../guide/sources.md)。
+1. 检查 `paperseek version`（优先复用已有的独立虚拟环境；若未安装，则在 Python 3.12+ 虚拟环境中安装 `"paperseek==1.0.0"`）。
+2. 运行 `paperseek doctor --json` 做离线配置自检，确保不因缺配置而空跑报错。
+3. 根据学科特点选定数据源（如 `openalex`、`arxiv`、`paperhub`、`pubmed`、`wanfang`、`nssd` 或 `yiigle`），调用 `paperseek search ... --output json` 执行检索。
+4. 汇总 `run_id`、警告提示、结果总数，以及高相关论文的标题、作者、年份、分区标签、排序理由和链接。
 
-不要将真实 Key 放入对话、`SKILL.md` 或提交到仓库的客户端配置。缺少必要值时，Agent 应说明配置项名称，并指导你在本地填写。
+## 4. 衔接本地网页工作区继续深入
 
-CLI 读取自身的进程环境。仅在网页表单中填写的值，不会自动配置另一个 Agent 进程；CLI 也不会自动加载 `.env` 文件。
+由于 CLI 检索结果同样保存在 `~/.paperseek/paperseek.db` 中，你可以随时让 Agent 启动本地网页服务，到浏览器里做交互式分区筛选、文献计量、看引用图谱或起草综述：
 
-## 继续研究
+> 帮我用同一个数据库启动 `paperseek serve`，我想在网页里看刚才那次检索的计量分析和引用图谱，另外把结果导出成可导入 Zotero 的 BibTeX 文件。
 
-可以让 Agent 检查已保存的任务、归纳警告、读取规范化文献元数据，或协助导出结果。需要交互式筛选、历史记录和引用图谱时，可打开使用同一数据库的本地网页。
+## Skill、MCP 与 HTTP API 怎么选？
 
-例如：
-
-> 打开刚才保存的 PaperSeek 检索任务，告诉我任务状态和使用的数据源，整理最相关的文献，并协助将结果导出为 CSV。
-
-相关性评分用于辅助筛选。使用生成的综合结论前，请核对原始研究；该 Skill 不会自动阅读论文 PDF，也不代表完成了系统综述。
-
-## Skill、MCP 与 HTTP API 如何选择
-
-| 入口 | 适合的场景 |
+| 方式 | 适用场景 |
 | --- | --- |
-| **Agent Skill** | Agent 可以运行本地命令，需要安装与使用 PaperSeek 的指导 |
-| [MCP](mcp.md) | 助手通过结构化工具开始、查询、取消和导出检索任务 |
-| [HTTP API](api.md) | 开发自己的应用，对接运行中的 PaperSeek 服务 |
-
-通过 Skill 使用 CLI 不需要安装 MCP，也不需要先启动网页服务。适合时，它也可以指导 Agent 使用已有本地 API 或同版本 MCP 集成。底层命令见[CLI 指南](cli.md)。
+| **Agent Skill** | Agent 具备本地终端执行权限，希望它能自主处理环境检查、选库策略并直接调用 `paperseek` CLI |
+| [MCP 服务](mcp.md) | 面向 Claude Desktop 等不直接跑 Shell 命令、通过标准 MCP 工具协议调用外部能力的助手 |
+| [HTTP API](api.md) | 自己编写前端面板、后端服务或业务系统对接 `/api/v1` 接口 |

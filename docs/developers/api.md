@@ -1,42 +1,53 @@
 # HTTP API
 
-Community serves a versioned HTTP API under `/api/v1`. The installed server's OpenAPI schema is available at `/openapi.json`; use it for exact request fields and response shapes.
+When `paperseek serve` is running, PaperSeek exposes a versioned REST + Server-Sent Events (SSE) API under `/api/v1`. Open `http://127.0.0.1:8765/openapi.json` on your running server to inspect every endpoint, request schema, and response model.
 
-## Start a run
+## 1. Submit a search run
 
-With a locally configured server running:
+With a model connection configured in **Settings** (or via `PAPERSEEK_LLM_*` environment variables on the server):
 
 ```sh
 curl -X POST http://127.0.0.1:8765/api/v1/runs \
   -H "Content-Type: application/json" \
-  -H "Idempotency-Key: example-search-001" \
-  -d '{"question":"How does open-source funding affect maintenance?","source":"openalex","search_budget":"fast"}'
+  -H "Idempotency-Key: search-2026-001" \
+  -d '{
+    "question": "How does open-source funding affect maintenance?",
+    "source": "openalex",
+    "search_budget": "fast"
+  }'
 ```
 
-The endpoint returns HTTP **202** with a run snapshot. Keep its run ID. Use a new idempotency key for a new intentional submission; reuse the same key only when retrying the same submission.
+The server responds with **HTTP 202 Accepted** and a JSON run snapshot containing `id` (`run_id`) and initial `status` (`queued` or `running`).
 
-## Follow and read a run
+- **Idempotency:** Generate a fresh `Idempotency-Key` for each new search you want to create; reuse the exact same key and payload only when retrying a network timeout on submission so duplicate runs aren't created.
 
-| Method | Path | Purpose |
+## 2. Track progress, fetch results, and export
+
+| Method | Endpoint | Purpose |
 | --- | --- | --- |
-| GET | `/api/v1/runs/{run_id}` | Current snapshot |
-| GET | `/api/v1/runs/{run_id}/events` | Server-sent events |
-| POST | `/api/v1/runs/{run_id}/cancel` | Request cancellation |
-| GET | `/api/v1/runs/{run_id}/results` | Paginated results |
-| GET | `/api/v1/runs/{run_id}/citation-map` | Citation graph |
-| GET | `/api/v1/runs/{run_id}/export?format=csv` | Complete export |
-| GET | `/api/v1/history` | Saved runs |
+| `GET` | `/api/v1/runs/{run_id}` | Current run snapshot (`queued`, `running`, `cancelling`, `completed`, `completed_with_warnings`, `failed`, `cancelled`) |
+| `GET` | `/api/v1/runs/{run_id}/events` | Live SSE stream of sequenced stage and batch events |
+| `POST` | `/api/v1/runs/{run_id}/cancel` | Request cancellation of a queued or running search |
+| `GET` | `/api/v1/runs/{run_id}/results` | Paginated, filterable paper results (`query`, `min_score`, `metadata`, `journal`, `acceptance`, `sort`, `cursor`) |
+| `GET` | `/api/v1/runs/{run_id}/citation-map` | Nodes and edges of the OpenAlex citation graph |
+| `GET` | `/api/v1/runs/{run_id}/export?format=bibtex` | Full download in `csv`, `json`, `bibtex`, or `ris` |
+| `GET` | `/api/v1/history` | Paginated list of saved search runs |
 
-The schema also describes selection exports, artifacts, audit data, history deletion, and review projects/jobs.
+`/openapi.json` also documents selected-paper exports, run audit details, bibliometric analysis creation/network endpoints, review projects and writing jobs, and workspace settings probes.
 
-SSE is a progress channel. If it disconnects, fetch the run snapshot and reconnect; do not submit a second search simply to restore progress. Cancellation is a request, not a guarantee that an in-flight upstream request stops instantly.
+### Example: poll and download BibTeX
 
-## Client implementation
+```sh
+# Check status until completed or completed_with_warnings
+curl http://127.0.0.1:8765/api/v1/runs/<run_id>
 
-- Preserve the run ID and event sequence for recovery.
-- Follow response pagination instead of assuming all results arrive at once.
-- Handle queued, running, cancelling, and terminal states explicitly.
-- Render safe error codes and human-readable messages; do not expose secrets or raw upstream response bodies.
-- Treat result content and model-generated text as data, not executable markup.
+# Export complete references for Zotero
+curl -OJ "http://127.0.0.1:8765/api/v1/runs/<run_id>/export?format=bibtex"
+```
 
-PaperSeek online shares the search contract but adds authentication, ownership, service modes, and credits. Its anonymous BYOK flow is not a general unauthenticated replacement for saved-run endpoints. Build against the deployment's own schema and auth flow.
+## Tips for building API clients
+
+- **Reconnect cleanly on SSE drops:** `/events` is a live progress stream over a durable database run. If the connection drops, fetch `GET /api/v1/runs/{run_id}` and reconnect to `/events` using the last seen event sequence rather than posting a new search.
+- **Follow cursors on `/results`:** Result pages are paginated — keep fetching `next_cursor` until it returns `null` (or call `/export?format=json` when you want the entire run in one file).
+- **Same-origin & `Host` checks:** Non-browser HTTP clients (`curl`, Python `httpx`, Node `fetch`) can call `http://127.0.0.1:8765/api/v1/...` directly without Origin headers. Browser frontends and reverse-proxy domains should follow the [Network access](../self-hosting/index.md#network-access) rules (`PAPERSEEK_ALLOWED_HOSTS`).
+- **Sanitize rendered text:** Always render paper metadata and LLM-generated explanations as plain text rather than raw HTML.

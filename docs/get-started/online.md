@@ -1,40 +1,44 @@
 # Run your first search online
 
-Turn a question into a reading list on [paperseek.app](https://paperseek.app/) — no installation. About five minutes.
+Go from a research question to a ranked reading list on [paperseek.app](https://paperseek.app/) in your browser — no installation required, and about five minutes end to end.
 
-Prefer your own machine? [Install the Community edition](local.md).
+Prefer to keep everything on your own machine? [Run PaperSeek locally](local.md) instead.
 
 ## Before you start
 
-- An email address to create an account. During the public beta every account receives **20 free credits a day**; a search costs **1 credit**. See [Service & credits](../online/credits.md).
-- No account? You can run one temporary search without signing in — see [Search without signing in](../online/privacy.md#search-without-signing-in). Temporary searches are not saved.
+- **Email address:** Creating a free account gives you **20 free credits every day** during the public beta (a search costs **1 credit**; see [Service & credits](../online/credits.md)).
+- **Just testing with your own API key?** You can also run a one-off temporary search without signing in — see [Search without signing in](../online/privacy.md#search-without-signing-in). Sign in first if you want your search saved to history.
 
 ## 1. Sign in
 
-Open [paperseek.app](https://paperseek.app/) and click **Not signed in** at the bottom of the sidebar, then choose **Sign in or create an account**. Enter your email address, confirm the verification code, and set a password. Details and other sign-in methods: [Your account](../online/account.md).
+Open [paperseek.app](https://paperseek.app/), click **Not signed in** at the bottom of the left sidebar, and choose **Sign in or create an account**. You can register with an email verification code and password, or sign in via GitHub, Hugging Face, or ModelScope when offered. See [Your account](../online/account.md) for account options.
 
-## 2. Ask a question
+## 2. Ask your question
 
-After sign-in, **PaperSeek Service** is the active mode: models are provided by PaperSeek and tasks use your daily credits.
+Once signed in, **PaperSeek Service** is active by default — models and standard data-source connections are managed for you using your daily credits.
 
-Open **Search** in the sidebar. Keep the default source **OpenAlex**, leave the budget on **Auto**, and type your question, for example:
+1. Select **Search** in the left sidebar.
+2. Keep the data source on **OpenAlex** and the search budget on **Auto**.
+3. Type a clear research question, for example:
 
-> How does open-source software obtain funding for long-term maintenance?
+   > How does open-source software obtain funding for long-term maintenance?
 
-Select **Start search**, or press **Ctrl+Enter / ⌘+Enter**. The form shows the credits the task uses and how many remain today.
+4. Click **Start search** (or press **Ctrl+Enter** / **⌘+Enter**). The form shows the credit cost (1 credit) and your remaining daily balance before submitting.
 
-## 3. Follow the search
+## 3. Follow the run
 
-PaperSeek works in four visible stages: it interprets your question, iterates source-specific queries, retrieves and ranks candidates, then presents results. You can stop the run at any time from the header. What the stages and counts mean: [Search the literature](../guide/search.md).
+On the **Progress** tab, PaperSeek walks through four stages: planning queries from your question, refining queries against OpenAlex, retrieving and scoring candidates, and finalizing results. You can click **Stop** in the toolbar at any time if you want to cancel and adjust your question. For details on stages and budgets, see [Search the literature](../guide/search.md).
 
-## 4. Read the results
+## 4. Read and export results
 
-Open **Results** when the run finishes. Each paper shows its abstract, a relevance score with a written reason, and a link to the original record. Export the list as CSV, JSON, BibTeX, or RIS.
+Switch to **Results** once the search finishes:
 
-The run is saved to your account. Reopen it from **Search history** in the sidebar. From here you can also open a [citation map](../guide/citation-map.md), run a [bibliometric analysis](../guide/bibliometrics.md), or start an [experimental review](../guide/reviews.md).
+- Inspect each paper's abstract, relevance score, **Why it ranks** summary, journal/conference badges, and link to the original record.
+- Export all or selected papers as **BibTeX**, **RIS**, **CSV**, or **JSON**.
+- Reopen past runs anytime from **Search history** in the sidebar, launch a **Bibliometrics** analysis over the retrieved candidate pool, or select 2–256 papers with abstracts to start an [experimental review](../guide/reviews.md).
 
-## What next?
+## Next steps
 
-- [Search the literature](../guide/search.md): budgets, field filters, stopping and reconnecting.
-- [Use your own keys](../online/byok.md): your own model and data-source keys, no credits.
-- [Service & credits](../online/credits.md): costs, refunds, and the daily refill.
+- [Search the literature](../guide/search.md) — tips for writing effective questions, choosing budgets, and filtering fields.
+- [Your own keys](../online/byok.md) — connect your own LLM and data-source API keys to run tasks without spending credits.
+- [Service & credits](../online/credits.md) — credit costs, automatic refunds on failed/cancelled runs, and daily refills.

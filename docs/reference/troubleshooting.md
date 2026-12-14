@@ -1,97 +1,112 @@
 # Troubleshooting
 
-Find your symptom in the index, check the likely cause, then follow the link to the fix. Start with the visible task state and error message: a slow upstream service, a queued task, and a disconnected browser need different responses.
+Find what you are seeing in the table below and jump straight to the fix.
 
-## Symptom index
+## Quick symptom index
 
-| Symptom | Likely cause | Go to |
+| What you see | Most common cause | Jump to |
 | --- | --- | --- |
-| A search takes a long time | Queued task, large budget, or a slow upstream stage | [Search problems](#a-search-is-taking-a-long-time) |
-| HTTP 401 / 403 | Wrong key or missing provider permission | [HTTP errors](#http-401-403-404-or-429) |
-| HTTP 404 | Wrong base URL, protocol, route, or model | [HTTP errors](#http-401-403-404-or-429) |
-| HTTP 429 | Provider rate limit or insufficient credit | [HTTP errors](#http-401-403-404-or-429) |
-| Connection error / timeout | Network reachability or provider availability | [HTTP errors](#http-401-403-404-or-429) |
-| Your endpoint is rejected online | Non-public address (localhost, private network) | [My endpoint is rejected online](#my-endpoint-is-rejected-online) |
-| No results, missing abstracts, or counts differ | Over-restrictive query or gaps in the source record | [No results](#no-results-missing-abstracts-or-different-counts) |
-| The citation map is empty | Source without expansion, or no links within budget | [The citation map is empty](#the-citation-map-is-empty) |
-| A review outline or section fails | Model availability or a provider error | [A review outline or section fails](#a-review-outline-or-section-fails) |
-| Auto-select by topic returns nothing usable | The writing model returned an invalid list or could not be reached | [Auto-select by topic returns nothing usable](#auto-select-by-topic-returns-nothing-usable) |
-| The local service cannot start | Python version, database path, or port conflict | [Local service cannot start](#local-service-cannot-start) |
-| `host_not_allowed` or `cross_site_request` | Unknown host name or a workspace and API served at different origins | [Host and origin settings](#paperseek-is-opened-under-another-host-name) |
-| Sign-in or email-code problems | Spam folder, expired or replaced code | [Your account](../online/account.md#email-or-password-problems) |
+| Search stays waiting or runs slowly | Task is queued behind 4 active tasks, `Deep`/`Exhaustive` budget, or upstream throttling | [A search is taking a long time](#a-search-is-taking-a-long-time) |
+| Zero results, missing abstracts, or count differences | Strict field filter, narrow terms, or source records without abstracts | [No results, missing abstracts, or different counts](#no-results-missing-abstracts-or-different-counts) |
+| Citation map is empty | Ran on a non-OpenAlex source, or Citation expansion was turned off | [The citation map is empty](#the-citation-map-is-empty) |
+| HTTP `401` / `403` | Invalid API key or model/account permission mismatch | [HTTP 401, 403, 404, or 429](#http-401-403-404-or-429) |
+| HTTP `404` | Wrong Base URL (e.g. extra `/chat/completions`), wrong API protocol, or unknown model ID | [HTTP 401, 403, 404, or 429](#http-401-403-404-or-429) |
+| HTTP `429` or `402` | Provider rate limit or depleted API balance | [HTTP 401, 403, 404, or 429](#http-401-403-404-or-429) |
+| Connection failed / timed out / ranking tables failed to download | Network block or slow cold start on local model | [HTTP 401, 403, 404, or 429](#http-401-403-404-or-429) |
+| Model URL rejected on `paperseek.app` | Localhost (`127.0.0.1`) or private LAN address used online | [My endpoint is rejected online](#my-endpoint-is-rejected-online) |
+| Review outline or section fails mid-way | Provider timeout, rate limit, or malformed structured output | [A review outline or section fails](#a-review-outline-or-section-fails) |
+| Auto-select by topic returns no selection | Writing model unreachable or returned an invalid list | [Auto-select by topic returns nothing usable](#auto-select-by-topic-returns-nothing-usable) |
+| `paperseek serve` won't start | Python `< 3.12`, port `8765` already in use, or unwritable DB folder | [Local service cannot start](#local-service-cannot-start) |
+| HTTP `421` (`host_not_allowed`) or `403` (`cross_site_request`) | Custom domain / LAN hostname missing from `PAPERSEEK_ALLOWED_HOSTS`, or mismatched proxy origin | [PaperSeek is opened under another host name](#paperseek-is-opened-under-another-host-name) |
+| Verification email missing or password issues | Spam folder or superseded verification code | [Account email & password help](../online/account.md#email-or-password-problems) |
 
-## Search problems
+---
 
-### A search is taking a long time
+## Search & results
 
-Check whether the task is **queued** or **running**. Up to four tasks run at once by default; the rest wait in the queue (see [concurrent tasks](configuration.md#concurrent-tasks)). During execution, query refinement, source requests, citation expansion, and model scoring can each take time. Larger budgets make more work possible but do not guarantee more useful results.
+### A search is taking a long time {#a-search-is-taking-a-long-time}
 
-If the page loses its connection, reopen the saved run and inspect its status before submitting again. Anonymous online results are temporary; see [Data & privacy](../online/privacy.md#search-without-signing-in).
+- **Queued vs. running:** Check the status badge on **Progress**. By default up to 4 tasks run concurrently (`PAPERSEEK_MAX_CONCURRENT_RUNS`); queued tasks start automatically when a slot frees up (see [Concurrent tasks](configuration.md#concurrent-tasks)).
+- **Source pacing & budget:** Databases like arXiv enforce strict request intervals (one request every 3 seconds shared across all active runs), and OpenAlex citation expansion + `Deep` / `Exhaustive` budgets evaluate many more candidates. Use `Fast` or `Balanced` for quick exploration, and add a free [OpenAlex](https://openalex.org/settings/api) or [NCBI PubMed](https://www.ncbi.nlm.nih.gov/books/NBK25497/) key to avoid slow anonymous rate limits.
+- **Browser tab disconnected:** If your network flickers, reopen the run from **Search history** — tasks keep running on the server (except one-off [signed-out online searches](../online/privacy.md#search-without-signing-in), which live in temporary memory).
 
-### No results, missing abstracts, or different counts
+### No results, missing abstracts, or different counts {#no-results-missing-abstracts-or-different-counts}
 
-Broaden the question, remove overly restrictive fields, or try a more suitable source. Source hits are not the number downloaded, and downloaded candidates are not the final ranked set.
+- **Zero papers returned:** Reset **More options → Research field** to **Any**, phrase your question around 2–3 core concepts rather than many narrow constraints, or switch to a broader source like **OpenAlex**.
+- **Missing abstracts or PDFs:** Publishers frequently omit abstracts in **Crossref** and **Web of Science Starter**. For rich abstract coverage (especially before writing a review), search **OpenAlex**, **arXiv**, **PubMed**, **Semantic Scholar**, **PaperHub**, or the three Chinese databases, and configure your contact email in **Settings → Data sources → Open-access links** to look up legal Unpaywall PDFs automatically.
+- **Why counts differ across stages:** The database's reported total hits (often thousands), the deduplicated candidate pool fetched within your budget, and the final LLM-scored reading list represent successive steps of the search funnel.
 
-Missing abstracts, citation counts, or PDFs can be a property of the source record. PaperSeek does not independently fill missing abstracts from another source.
+### The citation map is empty {#the-citation-map-is-empty}
 
-### The citation map is empty
+Citation graph traversal currently requires **OpenAlex** with **More options → Citation expansion** enabled *before* starting the search. Even on OpenAlex, very recent preprints or records whose publisher has not deposited reference lists may have zero indexed citation links within the search budget.
 
-Check that the run used a supported citation-expansion source and that expansion was enabled. Even then, the source may provide no usable links within the available budget.
+---
 
-## HTTP and provider errors
+## Model, data-source, and network errors
 
-### HTTP 401, 403, 404, or 429
+### HTTP 401, 403, 404, or 429 {#http-401-403-404-or-429}
 
-| Error | Check |
+Check **which stage** reported the error on the **Progress** tab (stage 1/3 model calls vs. stage 2/3 database calls):
+
+| Error | What to check and fix |
 | --- | --- |
-| 401 / 403 | Correct key, provider account permissions, and selected model |
-| 404 | API base URL, protocol, route, model availability, or a missing task/resource |
-| 429 | Provider rate limit or structured insufficient-credit error |
-| Connection / timeout | Network reachability and provider availability; if the service is blocked on your network, set up a [network proxy](configuration.md#network-proxy) |
+| **`401` / `403`** | Verify the API key has no trailing spaces, belongs to the right platform (model key vs. data-source key), and has permission to call the chosen model ID. |
+| **`404`** | Most often a Base URL / protocol mismatch: for OpenAI-compatible services, set **API type** to `openai_chat` and end **Base URL** at `/v1` (remove any trailing `/chat/completions`), and confirm the exact model name exists on that provider. |
+| **`429` / `402`** | Upstream rate limit or exhausted provider balance. Add a free source key (OpenAlex / PubMed), check your LLM provider billing dashboard, or lower concurrency. *(On `paperseek.app`, daily PaperSeek Service credits are separate from external BYOK provider balances.)* |
+| **Timeout / connection failed** | If your network blocks the model provider, arXiv, or GitHub (for ShowJCR ranking tables), configure **Settings → General → Network proxy** (see [Network proxy](configuration.md#network-proxy)) or import ShowJCR CSV files locally under **Settings → Data sources → Journal rankings**. If using Docker + host Ollama, use `http://host.docker.internal:11434/v1`. |
 
-A 404 displayed during an OpenAlex run does not by itself prove that OpenAlex returned it: model requests and application routes also occur during the task. Record the stage, safe error code, task ID, and time.
+### My endpoint is rejected online {#my-endpoint-is-rejected-online}
 
-PaperSeek Service credits and an upstream provider's balance are different. Increasing one does not change the other.
+On `paperseek.app`, **Your own key** connects from cloud servers, so `localhost`, `127.0.0.1`, and private LAN IPs are blocked. Use a public HTTPS model provider online, or install [PaperSeek Community](../self-hosting/index.md) locally to connect to local Ollama, vLLM, or campus/company intranet models.
 
-### My endpoint is rejected online
+---
 
-Online, your own key cannot point to localhost, private networks, and other non-public destinations. Use a public provider URL, or use Community for a model running on your own machine. A valid URL must also implement the chosen API protocol.
+## Literature reviews
 
-## Review problems
+### A review outline or section fails {#a-review-outline-or-section-fails}
 
-### A review outline or section fails
+- **No work is lost:** Completed sections and saved outlines stay on disk. You never need to delete the review and start over.
+- **Retry just what failed:** Check **Settings → Model APIs** (or expand the writing-model bar inside the review) to resolve any quota, timeout, or connection issue, then click retry — PaperSeek reuses already-extracted evidence and already-written sections, regenerating only the missing or failed parts.
+- **Tip for long Detailed reviews:** Use a model with strong structured-JSON reliability and generous output-token limits, and select papers with substantive research abstracts.
 
-Review writing is experimental and depends on selected evidence and model availability. Select papers with useful abstracts, inspect the current project/job state, and retry the failed work after resolving the reported provider issue. Avoid repeatedly creating duplicate projects.
+### Auto-select by topic returns nothing usable {#auto-select-by-topic-returns-nothing-usable}
 
-Longer drafts need more output from the model. A completed outline does not guarantee that the next writing request will succeed. Keep manual edits and inspect versions before regenerating.
+This happens if the writing model timed out or returned an unparseable response during screening. Verify your writing model connection in step 2 (**Writing**), click **Auto-select by topic** again, or filter by **Journal** tier and tick papers manually — nothing is charged or persisted until you click **Generate outline**.
 
-When one section fails, the other sections are still written and saved. Retrying writes only the sections that are missing or need revision.
+---
 
-### Auto-select by topic returns nothing usable
+## Local server & reverse proxies
 
-The writing model did not return a valid list, or could not be reached. Check the writing model in the setup step, try again, or tick papers yourself. Auto-select only proposes papers; nothing is created until you generate the outline.
+### Local service cannot start {#local-service-cannot-start}
 
-## Local service
+Run the built-in diagnostic check in your terminal:
 
-### Local service cannot start
+```sh
+paperseek doctor --json
+```
 
-Run `paperseek doctor --json`. Check Python 3.12+, the selected database path, write permissions, port conflicts, and model settings. Read the launching terminal or service manager's logs; the Web UI intentionally focuses on status rather than raw execution logs.
+Verify that:
 
-For separate processes, confirm both API and worker use the same database.
+1. You are running **Python 3.12+** (`python --version`).
+2. The target `--database` folder exists and is writable by your OS user.
+3. Port `8765` isn't already occupied by another process (pass `--port 8766` to `paperseek serve`, or change `PAPERSEEK_PORT` in Docker `.env`).
+4. If running `paperseek serve --no-worker` alongside a separate `paperseek worker`, both commands point to the exact same `--database` path.
 
-### PaperSeek is opened under another host name
+Check the terminal window or `docker compose logs -f paperseek` for full Python tracebacks.
 
-`host_not_allowed` (HTTP 421) names the host the server received. If you use that name to reach PaperSeek, add it to `PAPERSEEK_ALLOWED_HOSTS` and restart.
+### PaperSeek is opened under another host name {#paperseek-is-opened-under-another-host-name}
 
-`cross_site_request` (HTTP 403) means the server could not verify the browser page as its own origin. Use the same scheme, host and port for the workspace and API. Behind a reverse proxy, check that PaperSeek receives the public host, port and scheme. See [network access](../self-hosting/index.md#network-access).
+- **HTTP `421` (`host_not_allowed`):** You opened PaperSeek via a custom domain or LAN machine name (such as `papers.example.org` or `macbook.local`). Add that hostname to `PAPERSEEK_ALLOWED_HOSTS` and restart the server.
+- **HTTP `403` (`cross_site_request`):** The browser page origin and `/api/v1` origin didn't match, or your reverse proxy didn't forward the public `Host` and `X-Forwarded-Proto` headers. Serve both UI and API from the exact same `scheme://host:port` — see [Network access & reverse proxies](../self-hosting/index.md#network-access).
 
-## Report a reproducible issue
+---
 
-Open a [GitHub issue](https://github.com/paperseek/paperseek/issues) with:
+## Reporting a bug
 
-- Installed version or online mode, browser/OS, and steps to reproduce.
-- Source, protocol, ranking method, and budget.
-- Expected behavior, observed error, task ID if appropriate, and approximate time.
-- A minimal non-sensitive example and a cropped screenshot if helpful.
+Still stuck? Open a [GitHub issue](https://github.com/paperseek/paperseek/issues) with:
 
-Remove API keys, passwords, verification codes, cookies, private queries, and identifying data. Security reports belong in the repository's [security process](https://github.com/paperseek/paperseek/blob/main/SECURITY.md).
+- PaperSeek version (`paperseek version`) or online mode (`PaperSeek Service` / `Your own key`), OS, and browser;
+- Selected data source, LLM provider + API protocol (`openai_chat` / `openai_responses` / `anthropic_messages`), pre-ranking mode, and search budget;
+- Exact steps to reproduce, the stage where it failed, and the visible error message or terminal log snippet.
+
+**Before posting:** Strip out all API keys, proxy passwords, email verification codes, cookies, and private unpublished data. For security vulnerabilities, follow [SECURITY.md](https://github.com/paperseek/paperseek/blob/main/SECURITY.md) instead of opening a public issue.

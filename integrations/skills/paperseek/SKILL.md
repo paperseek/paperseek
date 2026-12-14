@@ -1,35 +1,32 @@
 ---
 name: paperseek
-description: Use local PaperSeek for literature searches, diagnostics, saved results, exports, and citation maps. Check the installation, help install Community when missing, then use its CLI, local Web/API, or matched MCP integration.
+description: Run local literature searches, configuration checks, exports, and citation exploration with PaperSeek Community. Checks or sets up a Python 3.12+ installation, verifies environment settings, runs durable CLI searches, and connects to the local Web UI or MCP server when helpful.
 license: Apache-2.0
-compatibility: Requires Python 3.12+ and PaperSeek Community; includes first-use installation guidance. MCP use additionally requires the exact same-version paperseek-mcp package.
+compatibility: Requires Python 3.12+ and PaperSeek Community 1.0.0 (includes first-use setup steps). MCP integration uses the matching paperseek-mcp==1.0.0 package.
 ---
 
 # PaperSeek
 
-Use the local PaperSeek Community product. This Skill guides setup and use; it does not bundle a search runtime or call the hosted PaperSeek service.
+Run literature searches locally with PaperSeek Community (`1.0.0`).
 
 ## References
 
-- Read `references/source-routing.md` to choose among the eleven Community sources.
-- Read `references/cli-contract.md` for the six formal CLI commands and durable-run behavior.
-- Read `references/management-layer.md` for installation, diagnostics, migration, Web/API, and secret handling.
-- If a reference conflicts with the installed command help or `/openapi.json`, trust the installed product and report the documentation drift.
+- `references/source-routing.md` — choosing among the 11 scholarly databases, field filters, and OpenAlex citation expansion.
+- `references/cli-contract.md` — exact subcommands, flags, and JSON output fields for the `paperseek` CLI.
+- `references/management-layer.md` — isolated venv installation, `PAPERSEEK_*` configuration, `doctor` diagnostics, `0.2.x` migration, and local Web / MCP setup.
+- When command flags differ from these notes, defer to `paperseek <command> --help` or `/openapi.json` from the installed package.
 
-## Default workflow
+## Recommended workflow
 
-1. Check `paperseek version` in the user's selected environment. If the command is missing, first check an existing virtual environment or configured executable path, then follow `references/management-layer.md` to install Community. Use the installed executable's absolute path if it is not on PATH.
-2. Run `paperseek doctor --json` without live network checks. Resolve missing required configuration before searching; report setting names, never secret values.
-3. Choose a source. OpenAlex is the default for broad discovery.
-4. Run a durable search with `paperseek search "QUESTION" --source openalex --output json`.
-5. Report the run status, source, warnings, result count, and useful normalized paper metadata. Treat relevance scores as screening signals, not proof.
-6. For interactive history, filtering, export, and citation maps, use `paperseek serve --database PATH` and the run-scoped Web routes.
-7. Install and configure the same-version `paperseek-mcp` only when the user needs an MCP client. CLI use does not require MCP or a running Web server.
+1. **Locate PaperSeek.** Run `paperseek version` in the user's active environment, or check an existing virtual environment (`~/.local/share/paperseek/venv` on macOS/Linux, `%LOCALAPPDATA%\PaperSeek\venv` on Windows). If PaperSeek isn't installed yet, follow `references/management-layer.md` to install `"paperseek==1.0.0"` in an isolated Python 3.12+ venv.
+2. **Verify configuration.** Run `paperseek doctor --json`. If `PAPERSEEK_LLM_*` or a required source key is missing, tell the user which environment variable names need to be set locally (never echo or log secret values).
+3. **Pick a data source.** Default to `openalex` for general cross-disciplinary questions; consult `references/source-routing.md` for preprints, biomedicine, CS conferences, or Chinese databases.
+4. **Run the search.** Execute `paperseek search "QUESTION" --source openalex --output json` and keep the returned `run_id`.
+5. **Summarize clearly.** Report the `run_id`, data source, warnings (if any), total returned papers, and the top papers with titles, authors, year, venue/ranking badges, DOI or URL, relevance score, and ranking reason. Present scores as relevance signals for screening, and remind the user to inspect full texts for key claims.
+6. **Hand off to Web UI or MCP when useful.** Start `paperseek serve` against the same `--database` path when the user wants interactive filtering, bibliometrics, citation maps, or review drafting. Install `paperseek-mcp==1.0.0` only when configuring an MCP client.
 
-## Boundaries
+## Safety guidelines
 
-- Do not ask users to paste secrets into chat or write them into Skill files, documentation, tests, or logs.
-- Configure current `PAPERSEEK_*` variables locally. Convert a v0.2 env file once with `paperseek migrate --legacy-env OLD --output-env NEW`.
-- PaperSeek returns metadata and links; it does not bypass paywalls or bulk-download PDFs.
-- Never fabricate missing DOI, authors, abstracts, citation counts, or source results.
-- Do not claim a systematic review is complete from a single PaperSeek run.
+- Never ask users to paste raw API keys into chat, and never write keys into Skill files, commits, tests, or logs.
+- Use current `PAPERSEEK_*` environment variable names (convert legacy `0.2.x` `.env` files once via `paperseek migrate --legacy-env OLD --output-env NEW`).
+- Report only metadata returned by the data source — never invent missing DOIs, authors, citation counts, or abstracts.

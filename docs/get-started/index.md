@@ -1,45 +1,43 @@
 # Meet PaperSeek
 
-PaperSeek is an open-source literature research workspace. Start with a question, discover relevant papers, follow their citation connections, and organize the evidence into a review.
+PaperSeek is an open-source workspace for academic literature discovery. Ask a research question in plain language, inspect how queries are planned and refined against scholarly databases, screen ranked papers with written explanations, explore citation links and bibliometrics, and draft literature reviews grounded in abstract quotes.
 
-It combines language models with scholarly data sources. You can inspect the search strategy and progress, open original records, and export a reading list.
+## Choose how to run PaperSeek
 
-## Choose your edition
-
-Use PaperSeek online, or run the community edition on your own computer or server. Choose the option that fits your work and start your first search.
+You can open PaperSeek directly in your browser or run the open-source Community edition on your own computer or server.
 
 <StartOptions />
 
-### How do the two options compare?
+### Online vs. Community at a glance
 
-Search, results, citation maps, bibliometrics, and reviews work the same way in both; the difference is where your data lives and whose models you use.
+Both editions share the exact same search engine, ranking pipeline, bibliometrics views, and review editor — the difference is where your data lives and how model APIs are provided:
 
 | | PaperSeek online | Community edition |
 | --- | --- | --- |
-| Start | Open [paperseek.app](https://paperseek.app/) | Install on your computer or server |
-| Models | PaperSeek Service with daily credits, or your own keys | Your own model services, including local endpoints |
-| History | Your signed-in account | Local database and files |
-| Account | Required for saved history and reviews | Not required |
-| Model cost | Free daily credits during the public beta | Your own provider accounts |
+| Setup | Open [paperseek.app](https://paperseek.app/) in your browser | Install via `pip` or Docker on your computer or server |
+| Models | Built-in **PaperSeek Service** (free daily credits in public beta) or **Your own key** | Your own LLM API keys or local models (Ollama, vLLM, LAN endpoints) |
+| Data & history | Saved to your signed-in account | Stored locally in SQLite and files (`~/.paperseek/`) |
+| Account | Required to save history, analyses, and reviews | None required |
+| Automation | Web workspace | Web workspace, CLI, HTTP API, MCP server, and Agent Skill |
 
-Choose **online** to start researching now without installing anything. Choose **Community** to keep data on your own machine, use local or private model endpoints, or work without an account. You can switch later — the workflow is the same.
+Pick **PaperSeek online** if you want to start researching immediately without installing Python or Docker. Pick **Community** if you want local data storage, local or intranet model servers, terminal/MCP automation, or a self-hosted setup without accounts.
 
-## A complete research workflow
+## What a typical session looks like
 
-1. **Describe the question.** Include the subject, relationship, and context that matter.
-2. **Search and refine.** PaperSeek plans and iterates source-specific queries.
-3. **Inspect the papers.** Read abstracts, relevance explanations, metadata, and source links.
-4. **Explore connections.** With OpenAlex citation expansion, look beyond the initial results.
-5. **Develop a review.** Select papers, approve an outline, and draft from their abstract evidence.
+1. **Ask a focused question.** Describe the topic, method, population, or relationship you want to study in English or Chinese — no manual Boolean syntax needed.
+2. **Watch the search iterate.** PaperSeek plans database-specific queries, checks hit counts, and refines broad or zero-hit queries automatically.
+3. **Screen and filter papers.** Read abstracts, relevance scores, and written explanations; filter by CAS, JCR, CCF, PKU Core / CSSCI journal tiers or conference Oral / Spotlight / Poster tags; and export to BibTeX, RIS, CSV, or JSON.
+4. **Zoom out on the corpus.** Enable OpenAlex citation expansion to trace references and citing works, or open **Bibliometrics** to inspect yearly trends, top venues, keyword networks, and bibliographic coupling.
+5. **Draft from abstract evidence.** Select 2–256 papers with abstracts, review and edit an outline, and generate a cited review draft where every citation links back to its source abstract sentence.
 
-## What to expect
+## Working effectively with PaperSeek
 
-PaperSeek helps discover and organize literature. It does not guarantee an exhaustive systematic search or replace reading original papers. A relevance score is not a study-quality assessment. The review feature uses available abstracts and metadata, not automatically retrieved full text.
+- **Search scope and relevance:** Each search queries one selected database within your chosen budget (`Auto` through `Exhaustive`), and relevance scores reflect how closely a paper's metadata and abstract match your question. For formal systematic reviews, combine multiple databases and screen original records carefully.
+- **Abstract-based review drafts:** The experimental review module synthesizes available abstracts and bibliographic metadata rather than full-text PDFs. Always read the original papers before citing claims in published work.
 
-Your source, model, budget, and optional ranking stages affect coverage, latency, and provider usage.
+## Where to go next
 
-## Where next?
-
-- [User guides](../guide/index.md): search, results, bibliometrics, reviews, and workspace setup.
-- [PaperSeek online](../online/index.md): accounts, credits, and your own keys.
-- [Self-hosting](../self-hosting/index.md): Docker, data, network, and upgrades.
+- [Local quick start](local.md) — install Community and run your first search in five minutes.
+- [Online quick start](online.md) — run your first search in the browser on `paperseek.app`.
+- [User guides](../guide/index.md) — practical guides to search budgets, venue filters, bibliometrics, reviews, data sources, and model setup.
+- [Self-hosting](../self-hosting/index.md) — Docker Compose, network proxies, reverse proxies, backups, and upgrades.

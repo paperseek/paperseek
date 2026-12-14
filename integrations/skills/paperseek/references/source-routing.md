@@ -1,122 +1,58 @@
-# Source Routing Reference
+# Source Selection Reference
 
-Use this reference when deciding which PaperSeek data source to use for a user request.
+Use this guide to pick the best PaperSeek data source and flags for a research question.
 
-## Source Map
+## Source overview
 
-| Source | Use for | Strengths | Limits |
+| Source (`--source`) | Best for | Key requirement | Notes |
 | --- | --- | --- | --- |
-| OpenAlex | Default natural-language literature discovery | Broad coverage, abstracts when available, citation counts, reference and citing-work traversal | API key recommended; metadata quality varies by work |
-| arXiv | Preprint discovery in arXiv-covered disciplines | No key, abstracts, arXiv categories, PDF links | Preprint-focused; not a complete scholarly index |
-| Semantic Scholar | Broad scholarly graph search and citation-count reference | Cross-disciplinary graph, abstracts when available, citations, DOI/PubMed/arXiv identifiers | Anonymous access is rate-limited; API key recommended for sustained use |
-| PubMed | Medicine, biomedical, and life-science literature | PMID, journal, publication types, abstracts when available | Biomedical scope; email/tool metadata recommended for NCBI E-utilities |
-| Google Scholar | Google Scholar result discovery through Serper | Scholar snippets, citation-count clues, and PDF links when available | Requires `PAPERSEEK_GOOGLE_SCHOLAR_API_KEY`; no native citation expansion |
-| Computer science top conferences | Top CS conference papers | ICLR/ICML/NeurIPS/AAAI/NDSS-oriented conference paper search | Not exhaustive; no citation graph or DOI registry guarantees |
-| Crossref | DOI and publisher bibliographic metadata | DOI/title/venue/year verification, publisher metadata, broad registry | Abstracts often absent; not ideal as the only semantic recall source |
-| Web of Science Starter | Institution-backed WoS metadata when key and entitlement exist | Curated citation index metadata and citation counts | Key required; native abstracts should not be assumed |
-| Wanfang Data | Chinese journal articles, theses, and conference papers | Broad Chinese coverage, Chinese abstracts and keywords | Requires `PAPERSEEK_WANFANG_API_KEY`; Chinese literature only |
-| National Social Sciences Database (NSSD) | Chinese social sciences and humanities journals | No key, Chinese abstracts | Metadata and abstracts only; social sciences scope |
-| Chinese Medical Journals (Yiigle) | Chinese Medical Association journals | No key, Chinese titles and abstracts | Medicine only; metadata and abstracts only |
+| `openalex` | Default cross-disciplinary discovery | Recommended (free) | Broad coverage, citation counts, and forward/backward citation expansion |
+| `arxiv` | Preprints in CS, physics, math, stats, q-bio, econ | None | Includes abstracts, arXiv categories (`--field-id`), and direct PDF links |
+| `semanticscholar` | Cross-disciplinary scholarly graph & identifiers | Optional (recommended) | Good abstract, DOI/PMID/arXiv ID, and citation coverage |
+| `pubmed` | Medicine, clinical research, and life sciences | Optional NCBI key | Indexed biomedical journals with PMIDs and abstracts |
+| `googlescholar` | Broad Google Scholar snippets via Serper | `PAPERSEEK_GOOGLE_SCHOLAR_API_KEY` | Good for grey literature and broad keyword discovery; snippets rather than full abstracts |
+| `paperhub` | Top CS conferences (ICLR, ICML, NeurIPS, AAAI, NDSS…) | None | Combines PaperHub's curated index with accepted OpenReview papers and Oral/Spotlight/Poster tags |
+| `crossref` | DOI lookup and publisher bibliographic metadata | None | Comprehensive DOI registry; abstracts are frequently omitted by publishers |
+| `wos` | Institution-licensed Web of Science Starter search | `PAPERSEEK_WOS_API_KEY` | Curated citation index metadata (`--wos-db`, default `WOS`) |
+| `wanfang` | Chinese journals, theses, and conference proceedings | `PAPERSEEK_WANFANG_API_KEY` | Searched natively in Chinese |
+| `nssd` | Chinese humanities & social sciences journals (国家哲社科) | None | Searched natively in Chinese; titles, subjects, and abstracts |
+| `yiigle` | Chinese Medical Association journals (中华医学期刊库) | None | Searched natively in Chinese; clinical & medical titles and abstracts |
 
-## Default Choice
+## Quick routing rules
 
-Use OpenAlex by default for open-ended literature search:
+- **General or interdisciplinary topic:** Start with `--source openalex`.
+- **CS / ML / AI papers:** Use `--source paperhub` for accepted top-conference papers (with Oral/Spotlight/Poster labels), or `--source arxiv` when preprints and recent technical reports matter.
+- **Biomedicine & clinical questions:** Use `--source pubmed` for international literature, or `--source yiigle` for Chinese medical journals.
+- **Chinese-language literature:** Use `--source wanfang` (broadest coverage across disciplines, requires AppKey), `--source nssd` (Chinese humanities & social sciences, no key), or `--source yiigle` (Chinese medicine, no key).
+- **Bibliographic / DOI verification:** Use `--source crossref`.
+- **Google Scholar / WoS:** Use `--source googlescholar` or `--source wos` when the user asks for them and has configured the corresponding API key.
 
-```bash
-paperseek search "open innovation and digital platforms" --source openalex --output json
-```
+## Citation expansion (`openalex` only)
 
-Use Crossref when:
+When `--source openalex` is selected, citation expansion follows references and citing papers from high-scoring seed papers before final ranking.
 
-- the task is DOI/title/metadata verification;
-- OpenAlex metadata is sparse;
-- the user explicitly asks for Crossref;
-- you need a registry-oriented secondary check.
-
-Use arXiv when:
-
-- the user asks for preprints;
-- the topic is in computer science, physics, mathematics, statistics, quantitative biology, electrical engineering, or economics;
-- PDF links and arXiv categories are useful.
-
-Use Semantic Scholar when:
-
-- the user wants a broad scholarly graph source;
-- citation counts and multiple external identifiers are useful;
-- the user configured `PAPERSEEK_SEMANTIC_SCHOLAR_API_KEY` or accepts light anonymous usage.
-
-Use PubMed when:
-
-- the topic is medicine, biomedical science, or life science;
-- PMID and journal metadata matter.
-
-Use Google Scholar through Serper when:
-
-- the user explicitly asks for Google Scholar;
-- `PAPERSEEK_GOOGLE_SCHOLAR_API_KEY` is configured;
-- Scholar snippets, citation-count clues, and PDF links are useful enough for screening.
-
-Use computer science top-conference search when:
-
-- the user asks for top computer-science conference papers;
-- the task is ML/AI/security conference discovery;
-- a focused static conference index is acceptable.
-
-Use Wanfang Data, NSSD, or Chinese Medical Journals when:
-
-- the user wants Chinese-language literature;
-- Wanfang for broad Chinese coverage, when `PAPERSEEK_WANFANG_API_KEY` is configured;
-- NSSD for Chinese social sciences and humanities;
-- Chinese Medical Journals for Chinese clinical and medical research.
-
-Use WoS only when:
-
-- the user has configured `PAPERSEEK_WOS_API_KEY`;
-- the task explicitly requires WoS Starter;
-- Clarivate API availability has been checked.
-
-## Citation Expansion
-
-Citation expansion is OpenAlex-only. It can add forward and backward citation neighbors from high-scoring seed papers, then rerank the expanded candidate pool.
-
-Use it when:
-
-- user wants related work discovery;
-- the first query is likely to miss classic or neighboring papers;
-- citation graph exploration is useful.
-
-Avoid or disable it when:
-
-- the user wants a small, fast smoke test;
-- rate limits are a concern;
-- source is not OpenAlex.
-
-CLI flag:
+- Keep it enabled (the default on OpenAlex) when exploring related work or worried that keyword queries might miss foundational papers.
+- Disable it for quick smoke checks or tight rate-limit budgets:
 
 ```bash
-paperseek search "QUERY" --source openalex --no-citation-enabled
+paperseek search "QUESTION" --source openalex --no-citation-enabled
 ```
 
-## Query Guidance
+## Query & field tips
 
-- Natural-language questions may be Chinese or English; PaperSeek asks the LLM to generate source-appropriate search queries.
-- For Chinese user questions, preserve the original question. Most sources get English scholarly query terms; Wanfang Data, NSSD, and Chinese Medical Journals are planned and queried in Chinese whatever language the question uses.
-- Prefer concise research questions over very long pasted text.
-- Add a field constraint only when the user requests one; it can over-narrow results. For OpenAlex, arXiv, and WoS, use repeated `--field-id` values from the source’s supported fields or categories (for example, `--source arxiv --field-id cs.CL`). For the other sources, use `--field-hint "TEXT"` instead. Do not abbreviate either option to `--field`, which is ambiguous.
-- If results are weak, rerun with a shorter question, fewer concepts, or broader terms.
+- Pass natural-language questions in either English or Chinese — PaperSeek generates source-appropriate queries automatically (and always queries `wanfang`, `nssd`, and `yiigle` in Chinese).
+- Keep questions focused on the core subject, relationship, and method rather than pasting multi-page text.
+- Apply field restrictions sparingly, since strict categories can filter out interdisciplinary papers:
+  - For `openalex`, `arxiv`, and `wos`, pass repeatable `--field-id` values (e.g., `--source arxiv --field-id cs.CL`).
+  - For all other sources, pass `--field-hint "topic area"`.
+  - Always spell out `--field-id` or `--field-hint` (avoid the ambiguous prefix `--field`).
 
-## Result Interpretation
+## Summarizing results
 
-PaperSeek ranks returned candidates with LLM relevance scoring. Treat this as a screening signal, not as evidence that the paper is high quality.
+When presenting results to the user, include:
 
-When reporting results, include:
-
-- final query;
-- data source;
-- number of iterations;
-- total returned count;
-- top paper titles, authors, venue, year, DOI or URL when available;
-- relevance score and reason;
-- CAS tier, JCR quartile and Impact Factor, CCF class, or conference acceptance when the result carries them.
-
-Do not fabricate missing abstracts, DOI, citation counts, or authors.
+- Data source, selected query / iteration count, and total returned papers;
+- Top papers with title, authors, venue, year, and DOI or source URL;
+- Relevance score and ranking explanation;
+- Venue badges when present (CAS tier / Top, JCR quartile & Impact Factor, CCF class, PKU Core / CSSCI, or conference Oral / Spotlight / Poster);
+- Only metadata actually present in the JSON output (leave missing fields blank rather than guessing).

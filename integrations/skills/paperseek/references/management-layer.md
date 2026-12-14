@@ -1,20 +1,15 @@
-# Management Layer Reference
+# Installation & Environment Management
 
-## Installation
+## 1. Check for an existing installation
 
-### Check before installing
+- Look for `paperseek` on `PATH` (`command -v paperseek` on macOS/Linux, `Get-Command paperseek -ErrorAction SilentlyContinue` in PowerShell) and check standard isolated venv locations (`~/.local/share/paperseek/venv` or `%LOCALAPPDATA%\PaperSeek\venv`), then run `paperseek version`.
+- If an older version is already installed, ask the user before upgrading or migrating data, and follow the [upgrade guide](https://docs.paperseek.app/self-hosting/upgrade).
 
-- Locate `paperseek` with `command -v paperseek` on macOS/Linux or `Get-Command paperseek -ErrorAction SilentlyContinue` in PowerShell, then run `paperseek version`.
-- Reuse the user's selected virtual environment or configured executable path. A command missing from PATH does not prove the package is absent.
-- This Skill targets 1.0.0. Do not silently upgrade an existing installation or migrate its data; use the installed command help and the [upgrade guide](https://docs.paperseek.app/self-hosting/upgrade) when a version change is needed.
+## 2. Install into an isolated virtual environment
 
-### Install when missing
+Requires **Python 3.12+**. Reuse an existing dedicated virtual environment if one already exists; otherwise create one. If the agent lacks permission to install packages, print the commands for the user and continue once installed.
 
-Use Python **3.12+** and an isolated environment. If no suitable Python is available, help set it up using the host's supported installation workflow before continuing. Follow the agent environment's installation permissions; if commands cannot be executed, give the user the commands and resume after installation.
-
-For a new local environment, use one of these examples. If the target environment already exists, inspect and reuse it rather than recreating it.
-
-macOS/Linux (`python3 --version` must report 3.12 or newer):
+macOS / Linux:
 
 ```sh
 python3 -m venv "$HOME/.local/share/paperseek/venv"
@@ -23,7 +18,7 @@ python3 -m venv "$HOME/.local/share/paperseek/venv"
 "$HOME/.local/share/paperseek/venv/bin/paperseek" doctor --json
 ```
 
-Windows PowerShell (use an installed Python 3.12+ interpreter):
+Windows PowerShell:
 
 ```powershell
 $paperseekVenv = Join-Path $env:LOCALAPPDATA 'PaperSeek/venv'
@@ -33,48 +28,34 @@ py -3.12 -m venv $paperseekVenv
 & "$paperseekVenv/Scripts/paperseek.exe" doctor --json
 ```
 
-Use that environment's executable for subsequent commands. Activation, global PATH changes, and PowerShell execution-policy changes are not required. A published Community wheel includes the Web UI; Node.js is not needed to use it.
+Call the venv binary directly by path — no global `PATH` edits or PowerShell execution-policy changes are needed. The wheel already bundles the Web UI (Node.js is only needed when editing frontend source; see `CONTRIBUTING.md`).
 
-If the requested release is unavailable, report the installation failure instead of silently installing an older version. With a user-selected 1.0.0 source checkout, run `python -m pip install ./backend` from its root using the selected environment's Python. For source frontend builds, follow that checkout's `CONTRIBUTING.md`.
+## 3. Optional MCP installation
 
-The Skill contains no fallback search runtime. Do not run its reference files as application code. After installation, distinguish successful package setup from missing model/source configuration; `doctor` checks the latter without making a paid search.
+When setting up an MCP client, install `paperseek-mcp==1.0.0` in the same virtual environment and configure the client with the absolute path to `paperseek-mcp` (`Scripts/paperseek-mcp.exe` on Windows) plus `--transport stdio` and the required `PAPERSEEK_*` `env` block. Verify with `paperseek-mcp --help` and a `list_sources` tool call.
 
-### Optional MCP installation
+## 4. Environment variables
 
-Only for an MCP client, install `paperseek-mcp==1.0.0` with the same environment's Python. It requires the exact same-version Community package. Configure the client with the absolute path to `paperseek-mcp` (Windows: `Scripts/paperseek-mcp.exe`) and `--transport stdio`; do not assume a desktop client inherits the terminal's PATH or credentials. Check `paperseek-mcp --help`, then connect and call `list_sources` to verify the tool connection without starting a search.
+The CLI and MCP server read configuration from process environment variables:
 
-## Current configuration
+- **Storage:** `PAPERSEEK_DATABASE` (defaults to `~/.paperseek/paperseek.db`)
+- **Main LLM:** `PAPERSEEK_LLM_API_TYPE` (`openai_chat`, `openai_responses`, or `anthropic_messages`), `PAPERSEEK_LLM_BASE_URL`, `PAPERSEEK_LLM_MODEL`, `PAPERSEEK_LLM_API_KEY`
+- **Data sources (optional / source-dependent):** `PAPERSEEK_OPENALEX_API_KEY`, `PAPERSEEK_SEMANTIC_SCHOLAR_API_KEY`, `PAPERSEEK_PUBMED_API_KEY`, `PAPERSEEK_GOOGLE_SCHOLAR_API_KEY`, `PAPERSEEK_WOS_API_KEY`, `PAPERSEEK_WOS_DB`, `PAPERSEEK_WANFANG_API_KEY`
+- **Polite pool & OA lookup:** `PAPERSEEK_CONTACT_EMAIL`, `PAPERSEEK_UNPAYWALL_EMAIL`
+- **Network & concurrency:** `PAPERSEEK_PROXY_URLS`, `PAPERSEEK_PROXY_SCOPE`, `PAPERSEEK_MAX_CONCURRENT_RUNS`, `PAPERSEEK_ALLOWED_HOSTS`
 
-Use only current `PAPERSEEK_*` environment names. Common deployment settings are:
-
-- `PAPERSEEK_DATABASE`
-- `PAPERSEEK_LLM_API_TYPE`, `PAPERSEEK_LLM_BASE_URL`, `PAPERSEEK_LLM_MODEL`, `PAPERSEEK_LLM_API_KEY`
-- `PAPERSEEK_OPENALEX_API_KEY`, `PAPERSEEK_SEMANTIC_SCHOLAR_API_KEY`, `PAPERSEEK_PUBMED_API_KEY`
-- `PAPERSEEK_GOOGLE_SCHOLAR_API_KEY`, `PAPERSEEK_WOS_API_KEY`, `PAPERSEEK_WOS_DB`
-
-Never copy secret values into chat, logs, Skill files, documentation, or tests. Doctor reports configuration status and setting names without echoing values.
-
-For a v0.2 env file, perform the explicit one-time conversion:
+Never echo secret values into chat, logs, or files. If migrating from `0.2.x`, convert old variable names once with:
 
 ```bash
 paperseek migrate --legacy-env .env.v0.2 --output-env .env
 ```
 
-Review the name-only report, then load the new file. Runtime settings do not permanently read old names.
-
-## Local service
+## 5. Local Web server & diagnostics
 
 ```bash
-paperseek migrate --database paperseek.db
 paperseek serve --database paperseek.db --host 127.0.0.1 --port 8765
 ```
 
-Health endpoints are `/health` and `/ready`; product endpoints are under `/api/v1`. The Vue application uses run-scoped routes such as `/runs/{run_id}`, `/runs/{run_id}/results`, and `/runs/{run_id}/citation-map`.
-
-Use `paperseek serve --no-worker` only when a separate `paperseek worker` process owns execution for the same database.
-
-## Diagnostics
-
-`paperseek doctor --json` is a static readiness check. A warning may mean an optional credential or recommended contact email is absent; a failure means required local configuration or storage is unusable. It does not treat live third-party network success as a default hard requirement.
-
-For an agent tool client, install the exact matched `paperseek-mcp` release and use its durable run tools. The MCP distribution is not part of the Community default Compose service.
+- Health checks: `/health` and `/ready`; REST + SSE API: `/api/v1`; OpenAPI schema: `/openapi.json`.
+- Browser routes for a saved search: `/runs/{run_id}`, `/runs/{run_id}/results`, and `/runs/{run_id}/citation-map`.
+- `paperseek doctor --json` distinguishes warnings (e.g., an optional API key or polite-pool email isn't set) from blocking errors (e.g., missing LLM settings or unwritable database path).

@@ -1,43 +1,48 @@
 # Bibliometrics
 
-Explore the metadata of a saved search in **Bibliometrics**. An analysis has its own title, history, and exports.
+Use **Bibliometrics** to step back from individual abstracts and see the broader shape of a search — publication trends over time, journal tier distributions, leading authors and institutions, keyword topic clusters, and papers linked by shared references.
 
 ## Create an analysis
 
-Choose a completed search, or use the analysis action from its results. PaperSeek saves an independent snapshot of the compact candidate metadata. Deleting the source search does not delete the analysis.
+1. Click **Bibliometrics** in the toolbar of any completed search's **Results** page, or select **Bibliometrics → New analysis** in the left sidebar and pick a completed search.
+2. Click **Start analysis**.
 
-The input is the **actually retrieved, deduplicated candidate corpus**, including available citation-expansion candidates. It is not the source's reported total, the whole research field, or just the final relevance-ranked list. Search budgets still limit retrieval; LLM scoring still covers only its original subset. Creating an analysis does not score every paper, call a language model, or fetch missing metadata.
+Creating an analysis requires **no extra LLM calls or database requests** and completes right away. PaperSeek saves an independent snapshot of the **full retrieved and deduplicated candidate corpus** from that search (including any OpenAlex citation-expansion candidates) — a much wider pool than the final LLM-scored top list. Deleting the original search later leaves existing bibliometric analyses intact.
 
-Older searches without this corpus artifact can only be analyzed from their saved final results. The interface labels this reduced scope explicitly. Re-running a search is necessary to obtain the broader corpus.
+*(If you analyze a legacy search saved before full candidate pools were recorded, the UI notes that the analysis covers the saved final results only; re-running the search captures the full candidate pool.)*
 
-## Views
+## Five analysis tabs
 
-| View | What it provides |
+| Tab | What you can explore |
 | --- | --- |
-| Overview | Publication years, venues, document types, authors, institutions, countries, citation coverage, and the scored subset |
-| Venue rankings | CAS tiers and Top, JCR quartiles, CCF classes, and a table of ranked journals and conferences with their Impact Factor |
-| Keywords | Native keywords or source categories, frequencies, and an optional co-occurrence network |
-| Paper relations | Bibliographic coupling: papers connected by shared returned references |
-| Data quality | Field coverage, missing values, scope, and source limitations |
+| **Overview** | Total deduplicated papers, AI-scored subset, reported citation coverage, and distribution charts across publication years, venues, document types, authors, institutions, and countries/regions |
+| **Venue rankings** | Distribution of papers across **CAS tiers** (and CAS Top), **JCR quartiles**, and **CCF classes**, plus a ranked table of journals and conferences with their JCR Impact Factor |
+| **Keyword topics** | Top native keywords or source subject categories by frequency, plus an interactive keyword co-occurrence network |
+| **Bibliographic coupling** | Interactive network connecting papers that cite the same references — useful for spotting methodological or topical schools within the corpus |
+| **Data quality** | Field-by-field completeness (abstracts, DOIs, years, affiliations, keywords, reference lists) and source scope notes |
 
-Venue rankings label the whole analysed corpus, not only scored papers, from the [ShowJCR tables](results.md#journal-rankings-and-conference-acceptance) on this computer when the analysis is created. An analysis created before the tables were downloaded has no ranking labels; create it again from the same search. Only the JCR IF is an Impact Factor.
+### Notes on reading the metrics
 
-Missing citation counts remain unknown; an explicitly returned zero remains zero. Author and institution labels are not identity-disambiguated. Country counts describe returned affiliations, not researcher nationality. Keyword provenance matters: an OpenAlex concept or a Semantic Scholar field is not necessarily an author-supplied keyword.
+- **Venue rankings:** Labels are matched across the entire candidate pool when the analysis is created using your local [ShowJCR tables](results.md#journal-rankings-and-conference-acceptance). If you create an analysis before those tables have been downloaded, download/update them in **Settings → Data sources → Journal rankings** and create the analysis again.
+- **Citations, names, and keywords:** Papers without a reported citation count stay marked as unknown rather than zero. Author and institution counts group exact name strings returned by the database (without cross-record author disambiguation), country counts reflect institutional affiliations, and keyword lists indicate whether terms are author keywords or database subject concepts (such as OpenAlex concepts).
 
-## Generate a network
+## Generating and tuning networks
 
-Opening a network tab does not compute it. Choose thresholds and click **Generate network**. Parameters collapse after submission and can be reopened above the canvas. Search node labels, select a node to inspect its details, and use the group legend to interpret colors. The server caches completed results by parameters; layout runs in a browser worker. A failed layout offers a retry.
+The **Keyword topics** and **Bibliographic coupling** networks are computed on demand so opening an analysis stays fast:
 
-Co-occurrence connects terms appearing in the same paper. Bibliographic coupling connects papers sharing references. Network groups are connected components, not validated semantic topics. Neither relationship proves that a paper supports a written claim; use the review's **Citation evidence** for that purpose.
+1. Open either tab, review or adjust the minimum frequency / shared-reference thresholds under **Network parameters**, and click **Generate network**.
+2. Once rendered, the parameter panel collapses above the canvas — click **Network parameters** anytime to tweak thresholds and regenerate.
+3. Use **Find a node…** to jump to a term or paper, click any node to inspect its connections, and read cluster colors from the legend (colors mark connected components in the filtered graph).
 
-Networks display at most **300 nodes and 2,000 edges**. Sparse computation also has pair-work limits. A dense corpus can require a higher threshold or exclusion of very common references. Display truncation and omitted data are reported. Category summaries retain up to 100 categories; exports preserve the underlying compact corpus.
+Each network renders up to **300 nodes and 2,000 edges** in a browser Web Worker and caches results per parameter set on the server. If your corpus is very dense and triggers a truncation banner, raise the minimum frequency / shared-reference threshold to focus on stronger links. *(Bibliographic coupling requires reference-list metadata, which OpenAlex provides most consistently.)*
 
-## History and export
+## History and corpus exports
 
-Choose **Bibliometrics** in the left sidebar to see **Analyses**. Click a record to reopen it, use the magnifying glass beside the heading to search, or choose **All** for the full list. Each row in that list has a record menu for rename, export, and delete. Renaming changes the display title, not the source query.
+All saved analyses appear under **Analyses** in the left sidebar whenever **Bibliometrics** is active (click **All** to search titles, **Rename**, **Export**, or **Delete**).
 
-CSV exports one row per corpus paper. JSON includes the corpus and scope metadata. These exports differ from search exports, which contain the final result set. Analysis deletion removes its snapshots and cached networks while leaving the source search and reviews intact.
+Exporting an analysis gives you the **entire retrieved candidate corpus** rather than only the LLM-scored reading list:
 
-## Interpret results carefully
+- **CSV:** One row per paper across the deduplicated candidate pool.
+- **JSON:** Complete compact candidate metadata plus corpus scope and coverage summaries.
 
-This is preliminary bibliometric exploration of one bounded search. Source coverage, missing reference lists, name variants, and query selection affect distributions and networks. It is not a substitute for a reproducible multi-database systematic search or specialist bibliometric validation.
+> **Keep scope in mind:** Bibliometrics summarizes the bounded candidate pool retrieved by one search query strategy on one database. It is great for mapping a topic quickly and spotting key venues, keywords, and clusters before deeper multi-database bibliometric studies.

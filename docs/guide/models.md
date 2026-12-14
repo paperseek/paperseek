@@ -1,55 +1,58 @@
 # Models and ranking
 
-Use a language model for search planning and relevance assessment. Optional preliminary ranking helps choose the candidates for final model scoring.
+PaperSeek uses a **language model (LLM)** to plan search queries, score final candidate papers, and draft reviews. Before the LLM scores papers, a **candidate pre-ranking** stage narrows large retrieved pools down to the most promising subset.
 
-## Connect a model
+## 1. Connect an LLM provider
 
-In Community, or online with your own key, open **Settings → Model APIs → Add connection**. Choose the connection type, provider, and model, then verify the key, base URL, and protocol. Presets are starting values; the provider must offer that model.
+In Community (or online under **Your own key**), open **Settings → Model APIs → Add connection** (`Settings → Model service` online):
 
-**Test connection** in the model dialog checks the current draft without saving it. Click **Save** to create or update the connection, then select it for search or writing. Data-source dialog tests behave differently: they save before testing; see [data sources](sources.md).
+1. Keep **Type** on **LLM** and select a **Provider**. PaperSeek includes built-in presets for:
+   - **International providers:** OpenAI, Anthropic, Google Gemini, OpenRouter, NVIDIA NIM
+   - **Chinese & regional providers:** DeepSeek, DashScope (Alibaba Bailian), SiliconFlow, Moonshot (Kimi), Zhipu (GLM), Volcengine (Doubao), Tencent Hunyuan, Baidu Qianfan, ModelScope, CSTCloud
+   - **Self-hosted & custom:** **Ollama** (`http://127.0.0.1:11434/v1`) and **Custom**
+2. Pick a suggested model from the dropdown or type any model ID your provider offers, then enter your **API key**.
+3. Click **Test connection** to verify the draft in memory, then click **Save**.
+4. Under **Defaults**, assign connections for **Search and scoring** and **Review writing** (you can use a fast model for search scoring and a stronger reasoning/writing model for reviews).
 
-In Community, select **Ollama** for a self-hosted Ollama server. The base URL can use a service name such as `http://ollama:11434/v1`. Leave the key blank unless your endpoint requires one. The Ollama language-model connection test uses the same timeouts as a search: 10 seconds to connect and 180 seconds to wait for response data, including during a cold start.
+*(On PaperSeek online under **PaperSeek Service**, endpoints and keys are managed automatically — you simply pick from the built-in model options.)*
 
-When you edit a connection, a blank key keeps the saved key only if the provider and base URL stay the same. After changing either, enter the key for the new endpoint if it requires one. Keep credentials, query parameters and fragments out of the base URL.
+### Choosing the right API protocol and Base URL
 
-| Protocol | Operation |
-| --- | --- |
-| OpenAI Chat Completions | `/chat/completions` |
-| OpenAI Responses | `/responses` |
-| Anthropic Messages | `/v1/messages` |
+If you select **Custom** or adjust **Advanced** settings, match the **API type** and **Base URL** to your provider's documentation:
 
-Use the base URL expected by the protocol, without duplicating the operation path. Chat Completions compatibility does not imply Responses compatibility.
+| API type | Config value | Appended path | Typical Base URL format |
+| --- | --- | --- | --- |
+| **OpenAI Chat Completions** | `openai_chat` | `/chat/completions` | `https://api.deepseek.com` or `https://openrouter.ai/api/v1` |
+| **OpenAI Responses** | `openai_responses` | `/responses` | `https://api.openai.com/v1` |
+| **Anthropic Messages** | `anthropic_messages` | `/v1/messages` | `https://api.anthropic.com` |
 
-PaperSeek Service provides a model dropdown; PaperSeek manages the endpoints and keys.
+- **Base URL tip:** Enter the root API prefix (typically ending in `/v1`, or the host root for Anthropic) — PaperSeek appends `/chat/completions`, `/responses`, or `/v1/messages` automatically. Keep query strings (`?...`), fragments (`#...`), and `user:pass@` credentials out of the Base URL.
+- **Editing saved keys:** When editing an existing connection, leaving **API key** blank preserves the saved key as long as the provider and Base URL remain unchanged. Changing either clears the old key so credentials aren't accidentally sent to a different endpoint.
 
-## Preliminary ranking
+## 2. Running local models (Ollama, vLLM, LM Studio)
 
-**Local fusion is the default.**
+Community works smoothly with local and LAN model servers:
 
-| Mode | Behavior | Extra service |
-| --- | --- | --- |
-| Local fusion | Combines local lexical/hashed semantic signals and retrieval ranks | None |
-| Embedding + Rerank | External embedding and reranking before final selection | Embedding and reranking APIs |
-| Decision model | Scores locally fused candidates with the System One protocol | Compatible decision API |
+- **Local Ollama on the same machine:** Choose the **Ollama** provider preset (`http://127.0.0.1:11434/v1`, protocol `openai_chat`), type your pulled model tag (such as `qwen3:8b`), and leave **API key** empty. Connection tests give Ollama the same 180-second read timeout as searches so cold model loads don't time out.
+- **PaperSeek in Docker Compose + Ollama on the host:** Replace `127.0.0.1` with `http://host.docker.internal:11434/v1` (or a container service name like `http://ollama:11434/v1` when both run on the same Docker network), and make sure Ollama listens beyond loopback (`OLLAMA_HOST=0.0.0.0`) if needed.
+- **vLLM / LM Studio / SGLang:** Choose **Custom**, set **API type** to `openai_chat`, point **Base URL** to your server's `/v1` endpoint (for example `http://127.0.0.1:8000/v1`), and enter a token if your server enforces authentication.
 
-Local fusion refers only to preliminary ranking. The complete search still uses a language model and network requests.
+*(On `paperseek.app` online, localhost and private LAN addresses are blocked for security because `127.0.0.1` would point to the cloud server rather than your computer — run Community whenever you want local endpoints.)*
 
-The decision route assesses up to twice the final LLM candidate budget before choosing the final subset. Available candidates and budget limits still apply.
+## 3. Candidate pre-ranking {#preliminary-ranking}
 
-## Settings by edition
+A search can fetch hundreds or thousands of candidate papers across query lanes and citation expansion. Pre-ranking orders that full pool and selects the top subset sent to your main LLM for detailed relevance scoring:
 
-**Community / your own key:** configure model routes and credentials. The writing model can differ from the search model.
+| Pre-ranking mode | How it works | Extra connection needed? | When to choose it |
+| --- | --- | --- | --- |
+| **Local fusion** *(Default)* | Combines lexical BM25/term matching, local hashed semantic vectors, citation/recency signals, and multi-lane RRF | **No** | Great default for almost all users — zero extra API setup or latency |
+| **Embedding + Rerank** | Embeds candidates with a dense vector model, optionally refines order with a cross-encoder Reranker | **Embedding** connection *(Reranker optional)* | Useful when your corpus uses heavy synonymy and you already have an Embedding/Rerank API (OpenAI, SiliconFlow, DashScope, NVIDIA, OpenRouter, etc.) |
+| **System One decision** | Runs local fusion first, then uses a fast decision model (up to 2× the final LLM budget) to screen relevance | **System One** connection (e.g., TypeSafe `jev-latest` or SiliconFlow `SemIf`) | Helpful on large `Deep` / `Exhaustive` searches to filter out off-topic candidates before main LLM scoring |
 
-**PaperSeek Service:** search uses Auto; review writing uses Fast or Deep Research. Preliminary-ranking choices remain visible, while endpoints and secrets stay on the server.
+### Setting up Jev (System One) or Embedding + Rerank
 
-## Local models
+1. Go to **Settings → Model APIs → Add connection**.
+2. Change **Type** from `LLM` to **System One** (for TypeSafe `jev-latest` or SiliconFlow `SemIf`), or add an **Embedding** connection (and optional **Reranker** connection).
+3. Save the connection, then set **Candidate pre-ranking** under **Defaults** (or per search under **More options**).
 
-Community can connect to a compatible model reachable from the machine running PaperSeek, including loopback.
-
-Online, connections saved with your own key cannot point to loopback, private, link-local, or other unsafe destinations, which protects the server against SSRF. `127.0.0.1` would address the online server, not your laptop. Use Community for local endpoints.
-
-## Fallbacks and failures
-
-An optional ranking failure can preserve local ordering with a warning; it does not mean external ranking succeeded. Check the recorded run configuration and execution status.
-
-Authentication, credit, rate-limit, timeout, and invalid-response errors require different remedies. See [troubleshooting](../reference/troubleshooting.md).
+If an optional Embedding, Rerank, or System One service times out or errors during a search, PaperSeek automatically falls back to local fusion ordering and displays a warning banner on the results so your run still completes cleanly. For diagnosing 401, 404, or 429 errors, see [Troubleshooting](../reference/troubleshooting.md).

@@ -1,21 +1,21 @@
-# 自己运行 PaperSeek
+# 部署与运维
 
-社区版包含检索引擎、Web 界面、本地历史、引用图谱和实验性综述。可以选择 Python 安装，也可以使用持久化 Docker 服务。
+PaperSeek 社区版将检索引擎、Vue 网页工作区、本地 SQLite 历史库、文献计量、引用图谱、CLI、HTTP API 和实验性综述编辑器打包在一起。你可以在个人电脑上用 `pip` 直接启动，也可以在服务器上用 Docker Compose 常驻部署。
 
-只想先试试？[本地快速上手](../get-started/local.md)会带你一步步完成第一次检索。
+只想在本机快速跑通第一次检索？请先看 [5 分钟本地快速开始](../get-started/local.md)。
 
-## 安装 Python 包
+## 方式一：安装 Python 包运行
 
-需要 **Python 3.12 或更新版本**。发行包自带已构建的网页，只有开发前端时才需要 Node.js。Intel 芯片的 Mac 没有预编译的 `cryptography` 包，直接安装需要 Rust 工具链，可改用 Docker。
+需要 **Python 3.12 或更高版本**。官方 wheel 安装包已内置前端静态资源，无需安装 Node.js。*（注：Intel 芯片的老款 Mac 因上游缺少预编译 `cryptography` 包，直接 `pip` 安装需本机装有 Rust 工具链；使用下方的 Docker Compose 可跳过此依赖。）*
 
 ```sh
 python -m pip install "paperseek==1.0.0"
 paperseek serve
 ```
 
-打开 [http://127.0.0.1:8765](http://127.0.0.1:8765)，在界面中配置模型与数据源——具体步骤见[本地快速上手](../get-started/local.md)。
+启动后访问 [http://127.0.0.1:8765](http://127.0.0.1:8765)，在左下角 **设置 → 模型 API** 中添加模型连接即可使用。
 
-也可以从源码安装：
+### 从 Git 源码仓库安装
 
 ```sh
 git clone https://github.com/paperseek/paperseek.git
@@ -24,22 +24,33 @@ python -m pip install ./backend
 paperseek serve
 ```
 
-如果源码检出中没有已构建的页面，先按[开发指南](../developers/contributing.md)构建前端，再制作发行包。
+若检出的开发分支尚未包含预构建的前端文件，请按[参与贡献指南](../developers/contributing.md)先执行前端构建。
 
-## Docker Compose
+## 方式二：Docker Compose 部署 {#docker-compose}
 
-使用仓库中的 `compose.yaml`：
+克隆仓库并基于根目录的 `compose.yaml` 启动容器：
 
-```sh
+::: code-group
+```sh [macOS / Linux]
 git clone https://github.com/paperseek/paperseek.git
 cd paperseek
 cp .env.example .env
 PAPERSEEK_VERSION=1.0.0 docker compose up -d
 ```
+```powershell [Windows PowerShell]
+git clone https://github.com/paperseek/paperseek.git
+cd paperseek
+Copy-Item .env.example .env
+$env:PAPERSEEK_VERSION = "1.0.0"
+docker compose up -d
+```
+:::
 
-PowerShell 中将 `cp` 换成 `Copy-Item`，然后执行 `$env:PAPERSEEK_VERSION="1.0.0"; docker compose up -d`。启动前编辑 `.env`，填写需要的默认配置。
+- **端口与数据卷：** 默认仅向宿主机本机暴露 **`127.0.0.1:8765`**（可通过 `.env` 中的 `PAPERSEEK_PORT` 修改宿主机端口，容器内固定为 `8765`）；SQLite 数据库、产物文件、期刊分区表和加密密钥统一持久化在命名卷 `paperseek-data` 中。
+- **预置环境配置：** 启动前可编辑 `.env` 填入默认模型与数据源密钥、代理池或网络监听配置。
+- **容器内连接宿主机 Ollama：** 在设置中添加 Ollama 连接时，将接口地址填为 `http://host.docker.internal:11434/v1`（并确保宿主机 Ollama 已配置 `OLLAMA_HOST=0.0.0.0`）。
 
-Compose 默认只发布 **127.0.0.1:8765**；`PAPERSEEK_PORT` 修改宿主机端口，容器内部固定为 8765。服务端口为 **8765**，数据存入 `paperseek-data` 命名卷。以上命令显式固定为 `1.0.0`，随附的 Compose 与 `.env.example` 也使用此默认版本。预发布不会更新 `latest`；升级时请明确调整 `PAPERSEEK_VERSION`。
+常用容器运维命令：
 
 ```sh
 docker compose logs -f paperseek
@@ -47,48 +58,61 @@ docker compose stop
 docker compose start
 ```
 
-`docker compose down` 保留命名卷，添加 `--volumes` 会删除卷及其中的数据。
+执行 `docker compose down` 只会移除容器，数据卷 `paperseek-data` 会安全保留；请勿附加 `--volumes`，除非你确定要清空所有历史和已保存密钥。
 
-## 数据与凭据
+## 数据目录结构与环境变量加载
 
-本地数据库默认为 `~/.paperseek/paperseek.db`。可通过 `--database` 或 `PAPERSEEK_DATABASE` 更换路径。
+- **默认存储路径：** 直接用 Python 运行时，数据默认存放在 `~/.paperseek/` 目录下（包含 `paperseek.db`、`artifacts/`、`journal-metrics/` 以及用于加密已保存密钥的 `credentials.master.key`）。可通过 `--database /path/to/paperseek.db` 或环境变量 `PAPERSEEK_DATABASE` 指定其他路径。
+- **整目录一并保管：** 数据库中保存的 API Key 依赖同目录下的 `credentials.master.key` 解密，迁移或备份时请将整个数据目录完整打包，切勿提交到 Git 仓库或放进公开网盘。
+- **`.env` 与终端环境变量：** Docker Compose 会自动加载 `.env` 文件；而在宿主机终端直接运行 `paperseek serve` 或 `paperseek search` 时，程序读取的是当前进程环境变量（不会自动读取当前目录下的 `.env`）——你可以直接在网页 **设置** 中图形化保存连接，或通过 Shell / `systemd` 注入环境变量。
 
-数据目录中的数据库、产物和本地凭据加密密钥需要一并保留，不要放进源码仓库或公开共享目录。任务提交的运行凭据与研究历史分开处理。
+## 拆分运行 API 服务与后台 Worker
 
-直接运行 CLI 和本地服务时读取的是进程环境，**不会自动加载旁边的 `.env`**；Docker Compose 会显式加载该文件。
-
-## 分开运行 API 与 worker
-
-默认 `serve` 会同时启动 worker。需要独立管理进程时，让两个进程使用同一数据库：
+默认情况下，`paperseek serve` 会在单进程内同时启动 HTTP 服务与内嵌后台 Worker，日常个人或单机容器使用最为省心。如果需要通过 `systemd` / Supervisor 分别监管 Web 接口与任务执行器，只需让两者指向同一个 SQLite 数据库文件，并给 `serve` 加上 `--no-worker`：
 
 ```sh
 paperseek serve --database /srv/paperseek/paperseek.db --no-worker
 paperseek worker --database /srv/paperseek/paperseek.db
 ```
 
-不要遗漏 `--no-worker`，以免意外多启一个 worker。
+启用独立 `paperseek worker` 时请务必保留 `serve --no-worker`，避免同一进程额外多跑一个内嵌 Worker。
 
-## 网络访问 {#network-access}
+## 局域网访问与反向代理配置 {#network-access}
 
-默认服务只监听本机。社区版面向可信本地环境；CLI 使用 `--host 0.0.0.0`，或 Compose 设置 `PAPERSEEK_HOST=0.0.0.0`，会向其他设备开放访问。共享前请配置合适的认证与网络访问控制。更换监听地址不会把社区版变成在线版的多用户系统。
+社区版按单人工作区设计，不带多用户账号登录系统，因此默认只监听本机回环地址 **`127.0.0.1`**。
 
-社区版没有登录，因此服务会检查浏览器请求的来源：
+如果你通过 `--host 0.0.0.0` 或 `.env` 中的 `PAPERSEEK_HOST=0.0.0.0` 将服务开放给局域网或服务器外部访问，所有能打开页面的访客都会共用同一套历史记录和已保存密钥——请务必配合 Tailscale / WireGuard 组网，或在反向代理层加上身份认证（如 Basic Auth / SSO）。
 
-- 其他网站的页面发起的修改请求会被拒绝，返回 HTTP 403。脚本等不经过浏览器调用 API 的程序不受影响。
-- 服务接受 `localhost` 和 IP 地址，例如 `127.0.0.1` 或 `192.168.1.20`。用其他主机名访问会返回 HTTP 421，因为恶意域名可以被指向这台电脑。
+### 允许使用域名或计算机名访问（`PAPERSEEK_ALLOWED_HOSTS`）
 
-需要用主机名访问时，例如反向代理的域名或这台电脑在网络上的名字，把这个名字写入 `PAPERSEEK_ALLOWED_HOSTS` 后重启。多个名字用逗号分隔。`*` 表示接受任何名字，适合本来就公开的部署。
+由于没有登录页，为防止恶意网页通过 DNS 重绑定或跨站请求调用你本机的 PaperSeek，服务端默认启用两项安全校验：
 
-```sh
-PAPERSEEK_ALLOWED_HOSTS=papers.example.org paperseek serve
+1. **跨站写请求拦截：** 来自其他网站页面的浏览器修改请求会返回 **HTTP 403**（`cross_site_request`）。你自己的命令行或 Python/curl 脚本直调接口不受影响。
+2. **访问主机名白名单：** 默认仅允许通过 `localhost` 和纯 IP 地址（如 `127.0.0.1`、`192.168.1.20`）访问。若通过自定义域名或局域网主机名访问，会返回 **HTTP 421**（`host_not_allowed`），将该域名加入 `PAPERSEEK_ALLOWED_HOSTS` 后重启即可放行：
+
+::: code-group
+```sh [macOS / Linux]
+PAPERSEEK_ALLOWED_HOSTS=papers.example.org,my-pc.local paperseek serve --host 0.0.0.0
 ```
+```powershell [Windows PowerShell]
+$env:PAPERSEEK_ALLOWED_HOSTS = "papers.example.org,my-pc.local"
+paperseek serve --host 0.0.0.0
+```
+:::
 
-PowerShell 中先执行 `$env:PAPERSEEK_ALLOWED_HOSTS = "papers.example.org"`。使用 Docker Compose 时，把这一行写入 `.env`。
+Docker Compose 部署只需在 `.env` 中写入 `PAPERSEEK_ALLOWED_HOSTS=papers.example.org` 并重启容器。多个域名用英文逗号分隔；若外层已有网关鉴权，也可设为 `*` 放行任意主机名。
 
-工作区与 API 应使用相同的协议、主机名和端口。将公开访问的主机名加入 `PAPERSEEK_ALLOWED_HOSTS`，并让代理转发原始 `Host`，保留非默认端口。如果代理负责 TLS 终止，还需转发原始协议，并通过 `FORWARDED_ALLOW_IPS` 配置 Uvicorn 信任该代理的地址。开发服务器已将 `/api` 代理到工作区的同一来源。
+### 反向代理配置核对清单（Nginx / Caddy / Traefik）
 
-## 备份
+- 让前端页面与 `/api/v1` 接口共用**完全一致的协议（HTTP/HTTPS）、域名和端口**。
+- 将对外访问域名填入 `PAPERSEEK_ALLOWED_HOSTS`。
+- 代理转发时保留原始 `Host` 请求头（若使用了非 80/443 端口，需一并保留端口号）。
+- 若由反向代理终止 HTTPS（TLS），请转发 `X-Forwarded-Proto: https`，并通过 `FORWARDED_ALLOW_IPS` 让 Uvicorn 信任该代理服务器 IP。
 
-先停止 API 与 worker，再复制整个数据目录或 Docker 卷。恢复时先用独立目录验证历史、结果与产物，再替换正在使用的数据。
+## 备份与恢复
 
-接下来查看[配置参考](../reference/configuration.md)或[升级指南](upgrade.md)。
+1. 备份前先停止 `paperseek serve`（以及独立 `paperseek worker` 或 Docker 容器），确保 SQLite 事务完整落盘。
+2. 完整复制整个数据目录（`~/.paperseek/` 或 `paperseek-data` 卷内容），确保 `paperseek.db`、`artifacts/` 与 `credentials.master.key` 保持在同一目录结构下。
+3. 恢复时建议先在临时路径启动并抽查历史记录、导出文件与密钥连接正常，再替换正式环境目录。
+
+完整环境变量说明见[配置参考](../reference/configuration.md)，从旧版本升级的步骤见[升级至 1.0.0](upgrade.md)。

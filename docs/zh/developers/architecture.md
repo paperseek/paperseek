@@ -1,41 +1,45 @@
-# 研究工作区维护指南
+# 内部架构与模块索引
 
-社区版是共享 Python 与 Vue 实现的来源。在线版基于相同源码构建，部署适配层不应复制算法或页面。
+本页梳理核心功能在 `backend/src/` 与 `web/src/` 中的代码落点与设计约束，方便参与开发的贡献者快速定位文件。
 
-共享 UI 变量、布局规则和样式归属见[界面规范](./design-system.md)。下表中 Python 路径相对于 `backend/src/`，Web 路径相对于仓库根目录。
+- 在线版直接依赖社区版的 Python 包与 `web/` 前端源码——共享的检索算法、计量逻辑和页面组件均在本仓库维护，不在部署适配层复制代码。
+- CSS 设计变量、基础控件类名与布局规范见[界面规范](design-system.md)。
 
-| 职责 | 位置 |
+## 源码模块定位表
+
+*（下表中 Python 路径相对于 `backend/src/`，前端路径相对于仓库根目录。）*
+
+| 功能领域 | 源码位置 |
 | --- | --- |
-| 精简原生元数据与文献身份 | `paperseek_core/bibliometrics/corpus.py` |
-| 分布与覆盖率 | `paperseek_core/bibliometrics/statistics.py` |
-| 有界稀疏网络 | `paperseek_core/bibliometrics/networks.py` |
-| 分析的创建、读取、导出与删除 | `paperseek_app/bibliometrics/services.py` |
-| 存储契约与轻量记录模型 | `paperseek_app/bibliometrics/ports.py`、`models.py` |
-| 社区版持久化与 HTTP 组合 | `paperseek_community/persistence/sqlite_bibliometrics.py`、`api_routes/bibliometrics.py` |
-| 导航、菜单与模块历史 | `web/src/features/workspace/` |
-| 分析视图、控件与浏览器布局 worker | `web/src/features/bibliometrics/` |
-| 检索草稿与模型连接输入 | `web/src/features/search/search-draft.ts`、`web/src/features/search/use-search-configuration.ts`、`web/src/features/settings/ConnectionSheet.vue` |
-| 综述证据与来源图谱快照 | `web/src/features/review/ReviewEvidence.vue` |
-| 共享设置契约与校验 | `paperseek_app/settings.py` |
-| 部署无关的连接检测 | `paperseek_app/settings_probes.py`（客户端与来源由部署层提供） |
-| 综述结构化输出与修复 | `paperseek_core/review/structured.py` |
-| 综述证据提取与大纲 | `paperseek_core/review/planning.py` |
-| 综述正文生成与核对 | `paperseek_core/review/generation.py`；共享提示词在 `prompts.py` |
+| 精简候选集元数据与文献去重标识 | `paperseek_core/bibliometrics/corpus.py` |
+| 文献计量分布统计与字段覆盖率 | `paperseek_core/bibliometrics/statistics.py` |
+| 关键词共现与文献耦合稀疏网络计算 | `paperseek_core/bibliometrics/networks.py` |
+| 计量分析的创建、查询、导出与删除服务 | `paperseek_app/bibliometrics/services.py` |
+| 计量存储端口契约与轻量记录模型 | `paperseek_app/bibliometrics/ports.py`、`models.py` |
+| 社区版 SQLite 持久化与 FastAPI 路由 | `paperseek_community/persistence/sqlite_bibliometrics.py`、`api_routes/bibliometrics.py` |
+| 期刊分区匹配（ShowJCR / 北大核心 / CSSCI）与顶会录用 | `paperseek_core/journal_metrics.py`、`paperseek_core/acceptance.py`、`paperseek_core/sources/openreview.py` |
+| 共享设置模型校验与连通性探测 | `paperseek_app/settings.py`、`paperseek_app/settings_probes.py` |
+| 综述结构化 JSON 解析与截断/格式自动修复 | `paperseek_core/review/structured.py` |
+| 综述摘要证据抽取与章节大纲规划 | `paperseek_core/review/planning.py` |
+| 综述分节起草、证据核对与共用提示词 | `paperseek_core/review/generation.py`、`paperseek_core/review/prompts.py` |
+| 工作区外壳、侧栏导航与模块历史 | `web/src/features/workspace/` |
+| 检索表单、实时四阶段面板与模型连接弹窗 | `web/src/features/search/`、`web/src/features/settings/ConnectionSheet.vue` |
+| 文献计量视图、网络参数面板与浏览器布局 Worker | `web/src/features/bibliometrics/` |
+| 综述工作区、大纲编辑器与引文证据面板 | `web/src/features/review/` |
 
-检索在通道选择与融合前保留已返回页面的元数据，排序输入仍受原有上限约束。完成的任务独立写入 `bibliometric_corpus` 产物；结果 API 与事件流不传输候选集。社区版恢复检查点保留候选集；在线版可按策略跳过检查点，但仍保留最终产物。
+## 核心实现约束
 
-创建分析时，将精简候选集和概览复制到独立压缩文件。SQL 保存摘要、描述信息和有界网络缓存引用。详情请求只读概览，网络计算与候选集导出按需加载候选集。删除流程先标记记录，再删除文件，最后保留最小幂等墓碑，避免迟到的重试重新创建记录。适配层在向用例暴露文件描述信息前检查所有权。
+- **完整候选池与最终评分结果分离：** 检索阶段在多通道融合和截取大模型评分预算之前，会保留已拉取分页的文献精简元数据，并在任务完成时单独写出 `bibliometric_corpus` 产物（不塞进 SSE 事件流或常规分页结果接口，保持检索响应轻量）。
+- **计量快照存储与安全删除：** 创建分析时将精简候选集和概览数据复制为独立压缩文件，SQLite 仅保存摘要信息与网络缓存索引。打开详情页时只读轻量概览，生成网络或导出 CSV/JSON 时才按需加载候选集。删除时先标记记录、再清理磁盘文件，并保留最小幂等墓碑记录，防止网络延迟重试使已删记录“复活”。
+- **网络图计算边界：** 节点/边规模上限和稀疏配对计算上限在 `paperseek_core` 内强约束，高开销接口有并发保护，力导向坐标布局放在浏览器 Web Worker 中执行。切勿把重型统计逻辑放进历史列表查询或组件挂载钩子里。
+- **密钥加密与历史不可变性：** 历史记录的显示标题与原始提问、运行参数快照分开存放。设置页保存的模型连接、数据源密钥和代理地址由 `paperseek_community/workspace_settings.py` 在磁盘加密，`web/src/features/settings/store.ts` 仅缓存脱敏元数据；已提交任务拥有独立的临时加密凭据副本，重新打开任何历史任务都不会被当前的全局默认设置覆盖。
 
-核心层明确限制网络规模，API 限制并发昂贵操作，浏览器 worker 只负责布局。精简候选集不重复保存大型源载荷、摘要、完整结果或模型凭据。不要将重型分析移入历史列表或页面挂载过程。
+## 前端工作区组件分工
 
-检索与综述的显示标题独立于问题、主题及执行版本。各模块历史共用 UI 行为，API 各自负责持久化。未保存的密钥输入位于表单内存；已保存连接与来源密钥由 `paperseek_community/workspace_settings.py` 加密，`web/src/features/settings/store.ts` 只缓存公开元数据。提交任务时另存加密凭据副本。账户切换时需重置草稿及按用户隔离的设置与历史。恢复历史任务不得静默改用当前服务默认值。
+- **外壳与导航：** `WorkspaceShell.vue` 管理顶部栏、288px 可完全折叠侧栏、窄屏抽屉和主滚动容器；`Sidebar.vue` 负责三大模块切换与当前模块历史；`WorkspaceSettingsMenu.vue` 负责左下角设置与账户菜单。
+- **设置中心：** `WorkspacePreferences.vue` 路由 `/settings/models`、`/settings/sources`、`/settings/general` 和 `/settings/user`，由 `SettingsModels.vue`、`ConnectionSheet.vue`、`SettingsSources.vue`、`NetworkProxy.vue`、`JournalTables.vue`、`OpenAccessLinks.vue` 和 `SettingsUser.vue` 分别实现。
+  - 模型连接弹窗中的“测试连接”在内存中直接探测草稿；数据源配置弹窗中的“测试连接”会先调用 `saveSource(false)` 保存密钥和选项再探测。
 
-相关变更后，运行 `test_bibliometrics.py`、检索边界与恢复契约、导入边界检查、前端类型检查，以及 `web/tests/browser/` 下的 `shell.spec.ts`、`settings.spec.ts`、`records.spec.ts`、`reviews.spec.ts`。可选脚本 `backend/scripts/benchmark_bibliometrics.py` 记录 3,000／10,000 篇合成文献的开销，不代表远程服务或浏览器延迟。
+## 修改相关模块后的验证清单
 
-## 工作区界面
-
-`web/src/features/workspace/WorkspaceShell.vue` 负责顶部栏、完全收起的侧栏、移动端抽屉和主滚动区。`Sidebar.vue` 负责模块导航与历史，`WorkspaceSettingsMenu.vue` 负责账户菜单。`WorkspacePreferences.vue` 提供模型 API、数据源、通用和用户四个设置页。
-
-`web/src/features/settings/` 下的 `SettingsModels.vue`、`ConnectionSheet.vue`、`SettingsSources.vue`、`SettingsUser.vue` 实现连接、数据源和数据管理。模型连接草稿可在不保存的情况下测试；数据源弹窗测试则先调用 `saveSource(false)` 保存密钥和选项，测试失败或取消弹窗不会回滚。两类弹窗也都提供显式保存操作；默认项选择即时保存。检索草稿选择已保存连接的 ID，全局默认值不替换历史综述自身的模型设置。
-
-`web/src/styles/ui.css` 负责变量和基础控件，`web/src/styles/app.css` 负责外壳与浮层。在线版通过共享外壳的账户和历史插槽扩展，不复制外壳。
+改动上述区域后，请运行 `test_bibliometrics.py`、任务恢复与导入边界检查、`npm --prefix web run typecheck`，以及 `web/tests/browser/` 下的 `shell.spec.ts`、`settings.spec.ts`、`records.spec.ts` 和 `reviews.spec.ts`。如需评估 3,000～10,000 篇文献规模下的本地计量计算耗时，可运行 `backend/scripts/benchmark_bibliometrics.py`。

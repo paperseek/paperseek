@@ -1,20 +1,22 @@
 # Use your own keys
 
-Run tasks with your own model and data-source keys instead of PaperSeek Service. Tasks with your own keys use no credits; provider charges and rate limits belong to your own provider accounts.
+Switch to **Your own key** on [paperseek.app](https://paperseek.app/) whenever you want to choose your own model provider or keep researching after using your daily credits. Tasks run under your own API accounts and spend **0 PaperSeek credits**.
 
 ## Set up your keys
 
-1. Select **Your own key** from the account menu at the bottom of the sidebar.
-2. In **Settings › Model service**, choose **Add connection**, fill in the model details and key, then click **Save** (see [Models & ranking](../guide/models.md)).
-3. In **Settings › Data sources**, choose **Configure** (or **Configure key**) for a source and save its key. With your own key, every source that takes a key requires one, including OpenAlex, PubMed, and Semantic Scholar; arXiv, Crossref, and PaperHub work without one.
+1. Open the account menu at the bottom-left of the sidebar and switch the mode to **Your own key**.
+2. Go to **Settings → Model service → Add connection**, choose your LLM provider and model, paste your API key, test if needed, and click **Save** (see [Models & ranking](../guide/models.md) for provider presets and protocol tips).
+3. Go to **Settings → Data sources** and add keys for the databases you plan to search:
+   - **No key needed:** **arXiv**, **Crossref**, and **PaperHub** (top CS conferences) work immediately.
+   - **Key required in online BYOK:** Add your own key for **OpenAlex** ([free key](https://openalex.org/settings/api)), **PubMed** ([free NCBI key](https://www.ncbi.nlm.nih.gov/books/NBK25497/)), **Semantic Scholar**, **Google Scholar (Serper)**, **Web of Science**, or **Wanfang Data**.
 
-Model keys and data-source keys are separate. A model API key does not grant access to a literature database.
+*(Keep in mind that LLM keys and literature-database keys come from their respective platforms — for example, an OpenAI or DeepSeek key powers query planning and scoring, while an OpenAlex key authenticates OpenAlex searches.)*
 
-## Public endpoints only
+## Public model endpoints
 
-Online, only public model endpoints are accepted. Localhost, `127.0.0.1`, private network addresses, and other non-public destinations are blocked. To use a model on your own machine or network, run the [Community edition](../self-hosting/index.md).
+Because requests from `paperseek.app` originate from PaperSeek's cloud servers, **Your own key** accepts **public HTTPS/HTTP provider URLs** only — `localhost`, `127.0.0.1`, and private LAN addresses are rejected. To connect local Ollama, vLLM, or intranet endpoints, run the [Community edition](../self-hosting/index.md) on your own machine.
 
-## Related
+## Related guides
 
-- [Data & privacy](privacy.md) — how saved keys are stored and who can see them.
-- [Service & credits](credits.md) — the alternative: PaperSeek-provided models.
+- [Data & privacy](privacy.md) — how saved keys are encrypted on the server and how signed-out temporary searches work.
+- [Service & credits](credits.md) — switch back anytime to PaperSeek-managed models with daily credits.

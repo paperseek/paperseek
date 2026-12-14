@@ -1,34 +1,40 @@
 # Service & credits
 
-PaperSeek Service is the default online mode: PaperSeek provides the models, and tasks spend your daily credits instead of your own provider accounts.
+**PaperSeek Service** is the default mode after signing in on [paperseek.app](https://paperseek.app/): PaperSeek supplies the language models and standard scholarly database connections, and tasks use your daily credits without touching your own API accounts.
 
-## Use PaperSeek Service
+## Running tasks with PaperSeek Service
 
-1. Sign in. PaperSeek Service is the default mode.
-2. Describe your question, choose a data source and a search budget.
-3. Start the search. The form shows how many credits the task uses and how many are left today.
+1. Sign in to [paperseek.app](https://paperseek.app/) — **PaperSeek Service** is selected automatically.
+2. Enter your research question, pick a data source, and choose a search budget.
+3. Click **Start search**. The submit area always shows how many credits the task costs and how many you have left today.
 
-Searches and reviews use **Default**, the built-in model chosen by PaperSeek. Preliminary ranking is configured in **Settings › Model service**. Available sources are shown in the application. Web of Science and Wanfang Data have no PaperSeek-provided key: save your own under **Settings › Model service** to search them with PaperSeek Service too.
+- **Models & pre-ranking:** Searches and reviews run on PaperSeek's built-in **Default** model configuration; you can still adjust preliminary ranking preferences under **Settings → Model service**.
+- **Using Web of Science or Wanfang Data:** Because Clarivate and Wanfang licenses are user-specific, save your own API key under **Settings → Model service** if you want to search those two databases while using PaperSeek Service.
 
-## Credits
+## How daily credits work
 
-During the public beta every account receives **20 free credits a day**. Only PaperSeek Service uses credits:
+During the public beta, every signed-in account receives **20 free credits per day**. Credits apply only to **PaperSeek Service** (switching to [Your own key](byok.md) uses 0 credits):
 
-| Task | Credits |
-| --- | --- |
-| Search | 1 |
-| Bibliometric analysis | 1 |
-| Review | 5 for the whole review |
+| Task | Credits | Billing & refund rules |
+| --- | --- | --- |
+| **Literature search** | **1** | Deducted on submission; automatically refunded if the search fails or is cancelled |
+| **Bibliometric analysis** | **1** | Deducted when creating a new analysis snapshot |
+| **Literature review** | **5** *(per review)* | Charged **once** on the review's first writing task — regenerating the outline, writing remaining sections, and rewriting sections within the same review are all free |
+| **Auto-select papers by topic** | **0** *(free)* | Free helper step during review setup |
 
-Credits are deducted when you submit a task. A review is charged once, by its first writing task; generating the outline again, writing, and rewriting sections of the same review are free. **Auto-select by topic** when choosing papers is free and does not count as a writing task. If a task fails or is cancelled, its credits are returned; a task that completes with warnings is not refunded.
+*(Runs that complete with partial warnings still deliver usable results and are not refunded.)*
 
-Your remaining credits appear in the sidebar and in **Settings › User**, together with the daily refill time.
+Check your remaining balance and exact daily refill time anytime in the bottom-left sidebar or under **Settings → User**.
 
-## Ask for a larger allowance
+## Need a higher daily allowance for active research?
 
-To ask for a larger allowance during the public beta, email [support@paperseek.app](mailto:support@paperseek.app) with your account ID (copy it in **Settings › User**), your institution, and how you use PaperSeek.
+If you are running a course, research project, or intensive literature review during the public beta and need more daily credits, email **[support@paperseek.app](mailto:support@paperseek.app)** with:
 
-## Related
+- Your **Account ID** (copy it from **Settings → User**),
+- Your university, lab, or affiliation, and
+- A brief note on your research use case.
 
-- [Your own keys](byok.md) — run tasks without credits.
-- [Your account](account.md) — credits display and account settings.
+## Related guides
+
+- [Your own keys](byok.md) — connect your own model and database API keys to run unlimited tasks without spending credits.
+- [Your account](account.md) — sign-in options and account settings.

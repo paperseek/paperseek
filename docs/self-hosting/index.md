@@ -1,21 +1,21 @@
 # Run PaperSeek yourself
 
-Community includes the search engine, Web UI, local history, citation maps, and experimental reviews. Choose a Python installation or a persistent Docker service.
+PaperSeek Community packages the search engine, Vue Web UI, local SQLite history, bibliometrics, citation maps, CLI, HTTP API, and experimental review editor into one self-hosted application. Run it directly with Python or deploy a persistent container with Docker Compose.
 
-Just want to try it out? The [local quick start](../get-started/local.md) walks through a first search step by step.
+Just want a guided first run? Follow the [5-minute local quick start](../get-started/local.md).
 
-## Install the Python package
+## Option 1: Install the Python package
 
-Requires **Python 3.12 or newer**. The package includes the built Web UI; Node.js is only needed when developing the frontend. Intel Macs have no prebuilt `cryptography` package, so installing there needs a Rust toolchain; Docker avoids that.
+Requires **Python 3.12 or newer**. The published wheel bundles the built Web UI — Node.js is only needed when editing frontend source code. *(Note: Intel-based Macs lack prebuilt `cryptography` wheels and require a Rust toolchain for `pip install`; Docker Compose avoids that requirement.)*
 
 ```sh
 python -m pip install "paperseek==1.0.0"
 paperseek serve
 ```
 
-Open [http://127.0.0.1:8765](http://127.0.0.1:8765). Configure a model and data source in the application — the [local quick start](../get-started/local.md) shows these steps.
+Open [http://127.0.0.1:8765](http://127.0.0.1:8765) and add your model connection under **Settings → Model APIs**.
 
-To install a checkout instead:
+### Install from a Git checkout
 
 ```sh
 git clone https://github.com/paperseek/paperseek.git
@@ -24,22 +24,33 @@ python -m pip install ./backend
 paperseek serve
 ```
 
-For a checkout without built Web assets, follow the [development setup](../developers/contributing.md) to build the frontend before packaging.
+If you are building from a development branch where prebuilt frontend assets aren't present, follow the [Contributing guide](../developers/contributing.md) to build `web/` first.
 
-## Docker Compose
+## Option 2: Docker Compose {#docker-compose}
 
-Use the repository's `compose.yaml`:
+Clone the repository and start the included `compose.yaml`:
 
-```sh
+::: code-group
+```sh [macOS / Linux]
 git clone https://github.com/paperseek/paperseek.git
 cd paperseek
 cp .env.example .env
 PAPERSEEK_VERSION=1.0.0 docker compose up -d
 ```
+```powershell [Windows PowerShell]
+git clone https://github.com/paperseek/paperseek.git
+cd paperseek
+Copy-Item .env.example .env
+$env:PAPERSEEK_VERSION = "1.0.0"
+docker compose up -d
+```
+:::
 
-On PowerShell, replace `cp` with `Copy-Item`, then run `$env:PAPERSEEK_VERSION="1.0.0"; docker compose up -d`. Edit `.env` with your deployment defaults before starting.
+- **Ports & persistence:** By default Compose publishes **`127.0.0.1:8765`** on the host (`PAPERSEEK_PORT` changes the host port while the container listens on `8765`) and persists all SQLite data, artifacts, ranking tables, and encrypted keys inside the `paperseek-data` named volume.
+- **Preconfiguring `.env`:** Edit `.env` before starting if you want default `PAPERSEEK_LLM_*` or source keys, a proxy pool, or custom host bindings.
+- **Connecting to Ollama on the Docker host:** Point your Ollama Base URL to `http://host.docker.internal:11434/v1`.
 
-Compose publishes **127.0.0.1:8765** by default; `PAPERSEEK_PORT` changes the host port while the container always uses 8765. The service listens on port **8765** and stores data in the `paperseek-data` volume. The command explicitly pins `1.0.0`, also the default in the supplied Compose file and `.env.example`. Prereleases do not update `latest`; change `PAPERSEEK_VERSION` deliberately when upgrading.
+Everyday container commands:
 
 ```sh
 docker compose logs -f paperseek
@@ -47,48 +58,61 @@ docker compose stop
 docker compose start
 ```
 
-`docker compose down` keeps the named volume. Adding `--volumes` removes it and its saved data.
+`docker compose down` stops and removes the container while keeping `paperseek-data`. Avoid `docker compose down --volumes` unless you intend to wipe your saved database and keys.
 
-## Data and credentials
+## Data directory and environment variables
 
-The default local database is `~/.paperseek/paperseek.db`. Use `--database` or `PAPERSEEK_DATABASE` to choose another path.
+- **Default data location:** Local Python installs store data under `~/.paperseek/` (database file `~/.paperseek/paperseek.db`, `artifacts/`, `journal-metrics/`, and `credentials.master.key`). Pass `--database /path/to/paperseek.db` or set `PAPERSEEK_DATABASE` to relocate it.
+- **Keep the directory together:** Saved API keys in the database are encrypted with `credentials.master.key` in the same folder — always back up and move the entire folder as one unit, and keep it out of Git repositories or public shares.
+- **How `.env` is loaded:** Docker Compose reads `.env` automatically. When running `paperseek serve` or `paperseek search` directly on the host, export environment variables in your shell or `systemd` unit (or configure models and keys directly in the Web UI **Settings**).
 
-Keep the complete data directory together, including artifacts and the local credential encryption key. Do not put it in the source repository or a public file share. Submitted runtime credentials are handled separately from saved research content.
+## Running separate API and worker processes
 
-The CLI and local server read process environment variables. They do **not** automatically load a nearby `.env`; Docker Compose explicitly loads the file.
-
-## Separate the API and worker
-
-The default `serve` starts the worker for you. For process supervision, run both processes against the same database:
+By default, `paperseek serve` runs an embedded background worker in the same process — ideal for laptops and single-container setups. If you prefer separate process supervision, pass `--no-worker` to the web server and point `paperseek worker` at the same SQLite database:
 
 ```sh
 paperseek serve --database /srv/paperseek/paperseek.db --no-worker
 paperseek worker --database /srv/paperseek/paperseek.db
 ```
 
-Do not start an additional worker unintentionally by omitting `--no-worker`.
+Make sure `--no-worker` is set on `serve` whenever an external worker is running so you don't run two workers unintentionally.
 
-## Network access
+## Network access and reverse proxies {#network-access}
 
-The default server binds to loopback. Community is designed for a trusted local environment. Binding the CLI with `--host 0.0.0.0` or setting Compose's `PAPERSEEK_HOST=0.0.0.0` exposes it beyond your machine; add appropriate authentication and network controls before sharing access. Changing the listen address does not turn Community into a multi-user service.
+Community is a single-workspace app without user login, so it binds to **`127.0.0.1`** by default.
 
-Because there is no sign-in, the server checks where browser requests come from:
+If you expose PaperSeek on a LAN or behind a reverse proxy (`--host 0.0.0.0` on the CLI, or `PAPERSEEK_HOST=0.0.0.0` in `.env`), put authentication (such as reverse-proxy basic auth / SSO or a private VPN like Tailscale) in front of it — anyone who can reach the URL shares its settings, saved keys, and history.
 
-- A change requested by a page on another website is refused with HTTP 403. Programs that call the API without a browser, such as scripts, are not affected.
-- The server answers to `localhost` and to IP addresses, such as `127.0.0.1` or `192.168.1.20`. A request under any other host name gets HTTP 421, because a hostile domain can be pointed at this machine.
+### Allowing custom host names (`PAPERSEEK_ALLOWED_HOSTS`)
 
-To open PaperSeek under a host name, for example a reverse proxy's domain or this computer's name on the network, list the name in `PAPERSEEK_ALLOWED_HOSTS` and restart. Separate several names with commas. `*` accepts any name, which suits a deployment that is public anyway.
+To protect local users from DNS-rebinding and cross-site attacks when there is no login screen, PaperSeek checks incoming browser requests:
 
-```sh
-PAPERSEEK_ALLOWED_HOSTS=papers.example.org paperseek serve
+1. **Same-origin browser writes:** State-changing browser requests from another website origin are rejected with **HTTP 403** (`cross_site_request`). Non-browser API scripts aren't affected.
+2. **Host header check:** Out of the box, PaperSeek accepts `localhost` and raw IP addresses (such as `127.0.0.1` or `192.168.1.20`). Requests arriving under any other domain or machine name return **HTTP 421** (`host_not_allowed`) until you allow that name in `PAPERSEEK_ALLOWED_HOSTS`:
+
+::: code-group
+```sh [macOS / Linux]
+PAPERSEEK_ALLOWED_HOSTS=papers.example.org,my-workstation.local paperseek serve --host 0.0.0.0
 ```
+```powershell [Windows PowerShell]
+$env:PAPERSEEK_ALLOWED_HOSTS = "papers.example.org,my-workstation.local"
+paperseek serve --host 0.0.0.0
+```
+:::
 
-On PowerShell, run `$env:PAPERSEEK_ALLOWED_HOSTS = "papers.example.org"` first. With Docker Compose, put the line in `.env`.
+With Docker Compose, add `PAPERSEEK_ALLOWED_HOSTS=papers.example.org` to `.env` and restart. Separate multiple host names with commas (setting `*` accepts any host header on deployments already gated by an external proxy).
 
-Serve the workspace and API at the same scheme, host and port. Include the public host name in `PAPERSEEK_ALLOWED_HOSTS`. Forward the original `Host`, including any non-default port. If the proxy terminates TLS, forward the original scheme and configure Uvicorn to trust that proxy's address using `FORWARDED_ALLOW_IPS`. The development server already proxies `/api` through the workspace origin.
+### Reverse-proxy checklist (Nginx, Caddy, Traefik)
 
-## Back up
+- Serve the Web UI and `/api/v1` under the **exact same scheme, host, and port**.
+- Add the public domain to `PAPERSEEK_ALLOWED_HOSTS`.
+- Forward the original `Host` header (including any non-standard port).
+- When terminating HTTPS at the proxy, forward `X-Forwarded-Proto: https` and configure Uvicorn's `FORWARDED_ALLOW_IPS` to trust your proxy's IP.
 
-Stop the API and worker before copying the whole data directory or Docker volume. Restore into a separate location first and verify history, results, and artifacts before replacing a live installation.
+## Backing up and restoring
 
-Continue with [configuration](../reference/configuration.md) or the [1.0.0 migration guide](upgrade.md).
+1. Stop `paperseek serve` (and any separate `paperseek worker` or Docker container) so SQLite writes settle cleanly.
+2. Copy the entire data directory (`~/.paperseek/` or the `paperseek-data` volume), keeping `paperseek.db`, `artifacts/`, and `credentials.master.key` together.
+3. To test a backup, start PaperSeek against the copied directory in a temporary location and verify history, results, and saved connections before replacing a live folder.
+
+Continue with the [Configuration reference](../reference/configuration.md) or the [Upgrade to 1.0.0 guide](upgrade.md).
