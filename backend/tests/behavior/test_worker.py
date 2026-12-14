@@ -181,7 +181,7 @@ class WorkerHealthContract(unittest.IsolatedAsyncioTestCase):
                 await asyncio.wait({app.state.worker_task}, timeout=2)
                 self.assertTrue(app.state.worker_task.done())
                 async with httpx.AsyncClient(
-                    transport=httpx.ASGITransport(app=app), base_url="http://test",
+                    transport=httpx.ASGITransport(app=app), base_url="http://localhost",
                 ) as client:
                     self.assertEqual((await client.get("/health")).status_code, 200)
                     ready = await client.get("/ready")
@@ -197,7 +197,7 @@ class WorkerHealthContract(unittest.IsolatedAsyncioTestCase):
             app = create_app(Path(temp) / "paperseek.db", accept_submissions_without_worker=True)
             async with app.router.lifespan_context(app):
                 async with httpx.AsyncClient(
-                    transport=httpx.ASGITransport(app=app), base_url="http://test",
+                    transport=httpx.ASGITransport(app=app), base_url="http://localhost",
                 ) as client:
                     self.assertEqual((await client.get("/ready")).status_code, 200)
 

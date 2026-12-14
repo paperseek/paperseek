@@ -2,5 +2,6 @@
   "$schema": "https://modelscope.cn/api/v1/studios/deploy_schema.json",
   "sdk_type": "docker",
   "resource_configuration": "platform/2v-cpu-16g-mem",
+  "environment_variables": [{ "name": "PAPERSEEK_ALLOWED_HOSTS", "value": "*" }],
   "port": 8765
 }

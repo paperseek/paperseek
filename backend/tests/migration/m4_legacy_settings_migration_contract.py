@@ -166,7 +166,8 @@ class M4LegacySettingsMigrationContract(unittest.TestCase):
             source.write_text("LLM_API_KEY=legacy-secret\n", encoding="utf-8")
             target.write_text(
                 "PAPERSEEK_VERSION=1.0.0-beta6\nPAPERSEEK_WANFANG_API_KEY=wanfang\nPAPERSEEK_PROXY_URLS=http://proxy.example:80\n"
-                "PAPERSEEK_PROXY_SCOPE=models\nPAPERSEEK_MAX_CONCURRENT_RUNS=2\n",
+                "PAPERSEEK_PROXY_SCOPE=models\nPAPERSEEK_MAX_CONCURRENT_RUNS=2\n"
+                "PAPERSEEK_UNPAYWALL_EMAIL=reader@example.org\nPAPERSEEK_ALLOWED_HOSTS=papers.example\n",
                 encoding="utf-8",
             )
 

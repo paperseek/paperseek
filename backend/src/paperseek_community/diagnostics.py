@@ -7,12 +7,12 @@ import os
 from pathlib import Path
 import sqlite3
 import sys
-from urllib.parse import urlsplit
 
 from paperseek_app.configuration import LLM_PROVIDERS, EMBEDDING_ROUTE_DEFAULTS, RERANKER_ROUTE_DEFAULTS, normalize_wos_db, resolve_llm_route
 from paperseek_community.settings import CommunityDeploymentSettings
 from paperseek_community.credential_resolution import resolve_model_credentials
 from paperseek_app.source_catalog import SOURCE_BY_ID
+from paperseek_app.settings import parse_model_base_url, requires_key
 from paperseek_community.legacy_settings import classify_legacy_environment
 
 
@@ -195,7 +195,7 @@ def run_configuration_diagnostics(
             ["Choose OpenAI Chat, OpenAI Responses, or Anthropic Messages."],
         ))
     llm_key = model_keys["llm"]
-    if provider != "ollama" and not llm_key:
+    if requires_key("llm", provider) and not llm_key:
         checks.append(_check(
             "llm.api_key", "fail", "error", "An LLM credential is required unless provider is Ollama.",
             ["Configure the LLM API key or choose Ollama for a local endpoint."],
@@ -278,10 +278,10 @@ def _url_check(check_id: str, value: str, provider: str) -> dict[str, object]:
     url = value.strip()
     if not url:
         return _check(check_id, "warning", "warning", "The base URL is empty; deployment defaults will be used.")
-    parsed = urlsplit(url)
-    if parsed.scheme not in {"http", "https"} or not parsed.hostname:
+    parsed = parse_model_base_url(url)
+    if parsed is None:
         return _check(
-            check_id, "fail", "error", "The base URL must use http:// or https://.",
+            check_id, "fail", "error", "Use an HTTP(S) base URL without credentials, query or fragment.",
             ["Correct the endpoint URL."],
         )
     local = parsed.hostname.lower() in {"127.0.0.1", "localhost", "::1"}

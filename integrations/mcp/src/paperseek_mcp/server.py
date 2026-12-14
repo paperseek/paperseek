@@ -13,7 +13,7 @@ from paperseek_mcp.tools import PaperSeekApplication, TOOL_NAMES, register_tools
 
 
 async def _validate_tool_name(ctx: ServerRequestContext, call_next: CallNext) -> HandlerResult:
-    # SDK 2.0.0 otherwise reports unknown tools as execution errors.
+    # The SDK otherwise reports unknown tools as execution errors.
     if ctx.method == "tools/call" and ctx.params:
         name = ctx.params.get("name")
         if isinstance(name, str) and name not in TOOL_NAMES:

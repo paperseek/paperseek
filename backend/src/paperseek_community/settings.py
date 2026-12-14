@@ -2,11 +2,11 @@ from __future__ import annotations
 
 import os
 from typing import Literal
-from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from paperseek_app.configuration import normalize_wos_db
+from paperseek_app.settings import parse_model_base_url
 from paperseek_core.sources.proxy import ProxyPolicy, parse_proxy_scope, parse_proxy_urls
 
 
@@ -30,13 +30,15 @@ class CommunityDeploymentSettings(BaseModel):
     proxy: ProxyPolicy = Field(default_factory=ProxyPolicy, repr=False, exclude=True)
     # Searches and reviews that run at the same time; 0 removes the limit.
     max_concurrent_runs: int = Field(default=4, ge=0)
+    # Host names the server is reached under besides localhost and IP addresses, such as a reverse
+    # proxy's public name; "*" accepts any name.
+    allowed_hosts: frozenset[str] = frozenset()
 
     @field_validator("llm_base_url")
     @classmethod
     def valid_http_url(cls, value: str) -> str:
-        parts = urlsplit(value)
-        if parts.scheme not in {"http", "https"} or not parts.hostname:
-            raise ValueError("The model base URL must be an absolute HTTP(S) URL.")
+        if parse_model_base_url(value) is None:
+            raise ValueError("Use an absolute HTTP(S) model URL without credentials, query or fragment.")
         return value
 
     @classmethod
@@ -62,6 +64,7 @@ class CommunityDeploymentSettings(BaseModel):
             unpaywall_email=os.environ.get("PAPERSEEK_UNPAYWALL_EMAIL", "").strip(),
             wos_db=normalize_wos_db(os.environ.get("PAPERSEEK_WOS_DB")),
             max_concurrent_runs=os.environ.get("PAPERSEEK_MAX_CONCURRENT_RUNS", "").strip() or 4,
+            allowed_hosts=frozenset(os.environ.get("PAPERSEEK_ALLOWED_HOSTS", "").replace(",", " ").split()),
             proxy=ProxyPolicy(parse_proxy_urls(os.environ.get("PAPERSEEK_PROXY_URLS")),
                               parse_proxy_scope(os.environ.get("PAPERSEEK_PROXY_SCOPE"))),
         )

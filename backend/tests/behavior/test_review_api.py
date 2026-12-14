@@ -8,6 +8,7 @@ from pathlib import Path
 from unittest.mock import patch
 from uuid import uuid4
 
+import httpx
 from fastapi.testclient import TestClient
 from fixtures.review_support import ROUTE, ReviewLLM, create_source, review_settings
 from sqlalchemy import text
@@ -34,7 +35,7 @@ class ReviewApiTest(unittest.TestCase):
                          execution_resolver=(lambda *_: self.fail("Unexpected search task")) if worker else None,
                          accept_submissions_without_worker=not worker,
                          review_execution_resolver=lambda *_: ReviewExecution(llm=self.llm, route=ROUTE))
-        client = TestClient(app)
+        client = TestClient(app, base_url="http://localhost")
         self.addCleanup(client.__exit__, None, None, None)
         client.__enter__()
         return client
@@ -215,6 +216,25 @@ class ReviewApiTest(unittest.TestCase):
         again = client.post(f"{root}/jobs/{job['id']}/cancel")
         self.assertIn(again.status_code, {202, 409})
 
+    def test_paper_suggestions_can_call_a_keyless_ollama_service(self):
+        source = create_source(self.directory, 6)
+        route = {"provider": "ollama", "api_type": "openai_responses",
+                 "base_url": "http://ollama:11434/v1", "model": "writing-model"}
+        calls = []
+
+        def handle(request):
+            calls.append((str(request.url), request.headers.get("authorization")))
+            return httpx.Response(200, json={"output_text": json.dumps({"papers": [{"id": "c1"}, {"id": "c2"}]})})
+
+        client = self.client(worker=False)
+        with patch("paperseek_community.api_routes.reviews.create_http_client",
+                   return_value=httpx.AsyncClient(transport=httpx.MockTransport(handle))):
+            response = client.post("/api/v1/reviews/paper-suggestions", json={
+                "source_run_id": source.id, "topic": "Compare durable studies", "count": 2, "llm": route})
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(calls, [("http://ollama:11434/v1/responses", None)])
+        self.assertEqual(response.json()["items"][0]["uid"], "fixed-001")
+
     def test_paper_suggestions_cover_the_topic_without_creating_anything(self):
         source = create_source(self.directory, 6)
         client = self.client(worker=False)
@@ -278,6 +298,11 @@ class ReviewApiTest(unittest.TestCase):
         client = self.client(worker=False)
         review = self.create(client).json()
         route = {"provider": "ollama", "api_type": "openai_chat", "base_url": "http://127.0.0.1:11434/v1", "model": "local"}
+        invalid = client.post(f"/api/v1/reviews/{review['id']}/jobs", headers={"Idempotency-Key": str(uuid4())},
+                              json={"action": "prepare_outline", "expected_version": review["version"],
+                                    "llm": {**route, "base_url": "http://ollama:bad/v1"}})
+        self.assertEqual(invalid.status_code, 422)
+        self.assertEqual(invalid.json()["error"]["code"], "review_model_configuration_invalid")
         response = client.post(f"/api/v1/reviews/{review['id']}/jobs", headers={"Idempotency-Key": str(uuid4())},
                                json={"action": "prepare_outline", "expected_version": review["version"], "llm": route})
         self.assertEqual(response.status_code, 202, response.text)

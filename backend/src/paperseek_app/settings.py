@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from typing import Literal
-from urllib.parse import urlsplit
+from urllib.parse import SplitResult, urlsplit
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -43,7 +43,7 @@ class ConnectionInput(BaseModel):
     api_type: str = Field(default="", max_length=64)
     base_url: str = Field(default="", max_length=2048)
     model: str = Field(default="", max_length=256)
-    # None keeps the stored key on update; an empty string clears it.
+    # None keeps the stored key only for the same provider and base URL. An empty string clears it.
     api_key: str | None = Field(default=None, max_length=4096, repr=False)
 
 
@@ -162,6 +162,19 @@ def _provider_table(kind: str) -> Mapping[str, tuple[str, ...]]:
     return tables[kind]
 
 
+def parse_model_base_url(value: str) -> SplitResult | None:
+    """Model addresses are stored in public run snapshots. Keep credentials out of them."""
+    try:
+        url = urlsplit(value)
+        # urlsplit defers port validation until the port is read.
+        if (url.scheme in {"http", "https"} and url.hostname and url.port != 0
+                and url.username is None and not url.query and not url.fragment):
+            return url
+    except ValueError:
+        pass
+    return None
+
+
 def normalize_route(kind: str, provider: str, api_type: str, base_url: str, model: str) -> dict[str, str]:
     """Fill provider presets and reject endpoints a run would refuse."""
     provider = provider.strip().lower()
@@ -182,9 +195,7 @@ def normalize_route(kind: str, provider: str, api_type: str, base_url: str, mode
         "base_url": (base_url.strip() or default_base_url).rstrip("/"),
         "model": model.strip() or default_model,
     }
-    url = urlsplit(route["base_url"])
-    if (url.scheme not in {"http", "https"} or not url.hostname or url.username
-            or url.password or url.query or url.fragment):
+    if parse_model_base_url(route["base_url"]) is None:
         raise SettingsError("connection_base_url_invalid")
     if not route["model"]:
         raise SettingsError("connection_model_required")

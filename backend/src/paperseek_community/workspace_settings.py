@@ -133,17 +133,13 @@ class WorkspaceSettingsStore:
             raise SettingsError("connection_kind_mismatch")
         route = normalize_route(request.kind, request.provider, request.api_type, request.base_url, request.model)
         same_endpoint = route["provider"] == row["provider"] and route["base_url"] == row["base_url"]
-        if request.api_key is None and not same_endpoint and requires_key(request.kind, route["provider"]):
-            # A stored key never follows a connection to a different endpoint.
-            raise SettingsError("connection_key_required")
-        key = (request.api_key if request.api_key is not None else
-               self._decrypt(f"connection|{connection_id}", row["ciphertext"], row["nonce"])).strip()
+        # Never carry a saved key to a different endpoint, even when the new key is optional.
+        saved_key = self._decrypt(f"connection|{connection_id}", row["ciphertext"], row["nonce"]) if same_endpoint else ""
+        key = saved_key if request.api_key is None else request.api_key.strip()
         if requires_key(request.kind, route["provider"]) and not key:
             raise SettingsError("connection_key_required")
         ciphertext, nonce = self._encrypt(f"connection|{connection_id}", key)
-        changed = key != self._decrypt(f"connection|{connection_id}", row["ciphertext"], row["nonce"]) or any(
-            route[name] != row[name] for name in route
-        )
+        changed = key != saved_key or any(route[name] != row[name] for name in route)
         with closing(self._connect()) as connection:
             connection.execute(
                 f"""UPDATE model_connections SET provider = ?, api_type = ?, base_url = ?, model = ?,

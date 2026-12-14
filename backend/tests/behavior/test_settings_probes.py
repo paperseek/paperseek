@@ -20,6 +20,7 @@ class SettingsProbesTest(unittest.IsolatedAsyncioTestCase):
             def handle(request):
                 seen.append(str(request.url))
                 self.assertEqual(request.headers["Authorization"], "Bearer fixture-secret")
+                self.assertEqual(request.extensions["timeout"]["read"], 20)
                 return httpx.Response(401)
 
             return httpx.AsyncClient(transport=httpx.MockTransport(handle))
@@ -29,6 +30,22 @@ class SettingsProbesTest(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(result["ok"])
         self.assertEqual(result["code"], "http_401")
         self.assertNotIn("fixture-secret", str(result))
+
+    async def test_ollama_probe_uses_the_model_client_timeout_including_on_retry(self):
+        route = {"provider": "ollama", "base_url": "http://ollama.local:11434/v1",
+                 "api_type": "openai_responses", "model": "gpt-oss:120b"}
+        timeout = httpx.Timeout(connect=10, read=180, write=30, pool=10)
+        observed = []
+
+        def handle(request):
+            observed.append(request.extensions["timeout"])
+            self.assertNotIn("authorization", request.headers)
+            return httpx.Response(422 if len(observed) == 1 else 200)
+
+        result = await probe_connection("llm", route, "", client_factory=lambda _routes:
+                                        httpx.AsyncClient(transport=httpx.MockTransport(handle), timeout=timeout))
+        self.assertTrue(result["ok"])
+        self.assertEqual(observed, [timeout.as_dict(), timeout.as_dict()])
 
     async def test_source_probe_uses_the_supplied_adapter(self):
         requests = []

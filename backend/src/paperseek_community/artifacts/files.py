@@ -41,7 +41,6 @@ class FileArtifactStore:
         target.parent.mkdir(parents=True, exist_ok=True)
         self.temp_root.mkdir(parents=True, exist_ok=True)
         temporary = self.temp_root / f"{uuid4()}.tmp"
-        linked = False
         try:
             with temporary.open("xb") as stream:
                 stream.write(artifact.content)
@@ -52,8 +51,12 @@ class FileArtifactStore:
             if hashlib.sha256(temporary.read_bytes()).hexdigest() != digest:
                 raise ArtifactIntegrityError("The staged artifact checksum is invalid.")
             try:
-                os.link(temporary, target)
-                linked = True
+                # On Windows rename is atomic and fails if the destination already exists.
+                # POSIX rename would overwrite it, so publish with a hard link there.
+                if os.name == "nt":
+                    os.rename(temporary, target)
+                else:
+                    os.link(temporary, target)
             except FileExistsError:
                 return self._existing(artifact, target, digest)
             except OSError as exc:
@@ -65,8 +68,6 @@ class FileArtifactStore:
         finally:
             temporary.unlink(missing_ok=True)
 
-        if not linked:
-            raise ArtifactPersistenceError("The artifact commit did not create an object.")
         return self._stored(artifact, target, digest)
 
     def read(self, artifact: StoredArtifact) -> bytes:

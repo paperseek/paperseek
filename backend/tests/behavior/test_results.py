@@ -103,7 +103,7 @@ class M4ResultQueryContractTest(unittest.TestCase):
 
     def test_cursor_offsets_reject_non_integer_and_out_of_storage_range(self):
         run = self._seed_results()
-        with TestClient(create_app(self.database)) as client:
+        with TestClient(create_app(self.database), base_url="http://localhost") as client:
             for offset in (True, 1.9, "2", float("inf"), float("nan"), 0, -1, 10**100):
                 for scope in ("results", "history-search"):
                     with self.subTest(offset=offset, scope=scope):
@@ -283,7 +283,7 @@ class M4ResultQueryContractTest(unittest.TestCase):
 
     def test_api_exposes_filters_summary_and_validation(self) -> None:
         run = self._seed_results()
-        client = TestClient(create_app(self.database))
+        client = TestClient(create_app(self.database), base_url="http://localhost")
         response = client.get(f"/api/v1/runs/{run.id}/results", params={"min_score": 8})
         self.assertEqual(response.status_code, 200)
         payload = response.json()
@@ -315,7 +315,7 @@ class M4ResultQueryContractTest(unittest.TestCase):
 
     def test_history_api_search(self) -> None:
         self._complete([_record(1)], question="Visible through the API")
-        client = TestClient(create_app(self.database))
+        client = TestClient(create_app(self.database), base_url="http://localhost")
         response = client.get("/api/v1/history", params={"query": "visible"})
         self.assertEqual(response.status_code, 200)
         payload = response.json()
@@ -384,7 +384,7 @@ class M4ResultQueryContractTest(unittest.TestCase):
         run = self._seed_results()
         page = self.query_service.get_result_page(run.id, page_size=1)
         self.assertEqual(page.high_score_count, 3)
-        client = TestClient(create_app(self.database))
+        client = TestClient(create_app(self.database), base_url="http://localhost")
         payload = client.get(f"/api/v1/runs/{run.id}/results").json()
         self.assertEqual(payload["high_score_count"], 3)
 
@@ -456,7 +456,7 @@ class M4ResultQueryContractTest(unittest.TestCase):
             self.query_service.get_selected_export(run.id, "csv", ["not-in-this-run"])
         with self.assertRaises(InvalidResultQuery):
             self.query_service.get_selected_export(run.id, "xml", ["paper-1"])
-        client = TestClient(create_app(self.database))
+        client = TestClient(create_app(self.database), base_url="http://localhost")
         response = client.post(
             f"/api/v1/runs/{run.id}/export-selected",
             json={"format": "csv", "uids": ["paper-1"]},

@@ -69,6 +69,8 @@ Ruff checks production Python for syntax, unused names and selected correctness 
 
 Run checks appropriate to the changed behavior and consult CI for the complete release checks. Keep provider-backed experiments separate from deterministic tests. Never use a production database for migration or integration tests.
 
+Run the MCP container smoke test against its local loopback URL. It connects directly and ignores system proxies so the container itself answers the authentication checks.
+
 ### Test scope and maintenance
 
 Keep a regression at the lowest layer that can detect it. Before adding a test, find the existing behavior owner and extend its cases; do not replay the same workflow through every adapter.

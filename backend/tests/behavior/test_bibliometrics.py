@@ -233,7 +233,7 @@ class BibliometricApiTest(unittest.TestCase):
         self.database = self.directory / "paperseek.db"
         self.store = SQLiteAnalysisStore(self.database)
         self.addCleanup(self.store.close)
-        self.client = TestClient(create_app(self.database))
+        self.client = TestClient(create_app(self.database), base_url="http://localhost")
         self.client.__enter__()
         self.addCleanup(self.client.__exit__, None, None, None)
 

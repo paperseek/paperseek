@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import sqlite3
 import tempfile
 import unittest
@@ -376,7 +377,7 @@ class M3DurableArtifactExecutorContractTest(unittest.TestCase):
 
         failed = draft.model_copy(update={"filename": "link-failure.jsonl"})
         with patch(
-            "paperseek_community.artifacts.files.os.link",
+            "paperseek_community.artifacts.files.os." + ("rename" if os.name == "nt" else "link"),
             side_effect=OSError("synthetic link failure"),
         ):
             with self.assertRaises(ArtifactPersistenceError):

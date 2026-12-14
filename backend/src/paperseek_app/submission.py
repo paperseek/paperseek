@@ -15,6 +15,7 @@ from paperseek_app.configuration import (
     resolve_llm_route,
     normalize_wos_db,
 )
+from paperseek_app.settings import parse_model_base_url
 from paperseek_app.source_catalog import SOURCE_BY_ID
 from paperseek_app.pre_ranking import (
     RetrievalRouteInput, resolve_retrieval_route,
@@ -222,6 +223,12 @@ def prepare_run_submission(
             "unsupported_llm_api_type",
             "The selected LLM API type is not supported.",
         )
+    if parse_model_base_url(snapshot["llm"]["base_url"]) is None:
+        _invalid("connection_base_url_invalid", "The model base URL is invalid.")
+    for kind in ("embedding", "reranker", "decision"):
+        base_url = retrieval.get(kind, {}).get("base_url")
+        if base_url and parse_model_base_url(base_url) is None:
+            _invalid("connection_base_url_invalid", f"The {kind} base URL is invalid.")
     if submission.service is not None:
         snapshot["service_mode"] = submission.service.mode
         if submission.service.connection_id is not None:

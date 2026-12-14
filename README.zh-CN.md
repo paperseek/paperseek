@@ -9,7 +9,7 @@
   <p>开源文献检索、初步文献计量与基于摘要的文献综述。</p>
   <p>
     <a href="LICENSE"><img alt="Apache 2.0 许可" src="https://img.shields.io/badge/license-Apache%202.0-171717?style=flat-square"></a>
-    <img alt="版本 1.0.0-beta6" src="https://img.shields.io/badge/version-1.0.0--beta6-171717?style=flat-square">
+    <img alt="版本 1.0.0" src="https://img.shields.io/badge/version-1.0.0-171717?style=flat-square">
     <img alt="Python 3.12+" src="https://img.shields.io/badge/python-3.12%2B-171717?style=flat-square">
     <img alt="Vue 3" src="https://img.shields.io/badge/frontend-Vue%203-171717?style=flat-square">
     <a href="https://modelscope.cn/studios/HongMingfeng/PaperSeek"><img alt="在魔搭体验" src="https://img.shields.io/endpoint?url=https%3A%2F%2Fapi.paperseek.app%2Fbadges%2Fmodelscope.json&style=flat-square"></a>
@@ -28,7 +28,7 @@ PaperSeek 将研究问题整理为阅读清单：构建并迭代检索式，从�
 ## 目录
 
 - [为什么使用 PaperSeek](#为什么使用-paperseek)
-- [1.0.0-beta 的变化](#100-beta-的变化)
+- [1.0.0 的变化](#100-的变化)
 - [工作流程](#工作流程)
 - [数据源](#数据源)
 - [快速开始](#快速开始)
@@ -55,7 +55,7 @@ PaperSeek 将研究问题整理为阅读清单：构建并迭代检索式，从�
 
 **自然衔接下一步。** 筛选、选择文献，导出为 CSV、JSON，或可直接导入 Zotero、EndNote 的 BibTeX、RIS，重新打开历史，或将一组摘要证据整理为实验性综述项目。
 
-## 1.0.0-beta 的变化
+## 1.0.0 的变化
 
 1.0 系列围绕持久化任务和共享核心完整重构了 PaperSeek。1.0 之前的版本见[完整更新日志](https://docs.paperseek.app/zh/changelog)。
 
@@ -71,7 +71,7 @@ PaperSeek 将研究问题整理为阅读清单：构建并迭代检索式，从�
 - **可核查的综述**：先设定范围，再选择最多 256 篇文献或按主题自动挑选；大纲和正文没有用上的文献会说明理由。引用可追溯到摘要证据，支持 Markdown、Word、BibTeX 导出。
 - **同一核心**：社区版、在线版、CLI、版本化 `/api/v1` 接口和同版本匹配的 `paperseek-mcp` 共用同一套实现。
 
-更早的 1.0 测试版可原地升级，无需迁移。从 0.2 升级需要 Python 3.12+，请先阅读[迁移指南](https://docs.paperseek.app/zh/self-hosting/upgrade)：用户数据有明确迁移路径，旧内部导入、前端接口及废弃命令／配置不再保留。各测试版的详细变化见[更新日志](https://docs.paperseek.app/zh/changelog)。
+更早的 1.0 测试版可原地升级，无需迁移。从 0.2 升级需要 Python 3.12+，请先阅读[迁移指南](https://docs.paperseek.app/zh/self-hosting/upgrade)：用户数据有明确迁移路径，旧内部导入、前端接口及废弃命令／配置不再保留。各版本的详细变化见[更新日志](https://docs.paperseek.app/zh/changelog)。
 
 ## 工作流程
 
@@ -115,7 +115,7 @@ PaperSeek 用于文献发现与整理，不保证穷尽式系统检索；相关�
 需要 **Python 3.12+**，发行包自带已构建的网页。
 
 ```sh
-python -m pip install "paperseek==1.0.0b6"
+python -m pip install "paperseek==1.0.0"
 paperseek serve
 ```
 
@@ -127,10 +127,10 @@ paperseek serve
 git clone https://github.com/paperseek/paperseek.git
 cd paperseek
 cp .env.example .env
-PAPERSEEK_VERSION=1.0.0-beta6 docker compose up -d
+PAPERSEEK_VERSION=1.0.0 docker compose up -d
 ```
 
-启动前编辑 `.env`。PowerShell 使用 `Copy-Item` 替代 `cp`，然后执行 `$env:PAPERSEEK_VERSION="1.0.0-beta6"; docker compose up -d`。Compose 默认只向本机发布 127.0.0.1:8765，并通过 `paperseek-data` 卷持久化数据。以上命令已固定 beta 镜像；预发布不会更新 `latest`。随附的 Compose 与 `.env.example` 也默认使用 `1.0.0-beta6`。
+启动前编辑 `.env`。PowerShell 使用 `Copy-Item` 替代 `cp`，然后执行 `$env:PAPERSEEK_VERSION="1.0.0"; docker compose up -d`。Compose 默认只向本机发布 127.0.0.1:8765，并通过 `paperseek-data` 卷持久化数据。随附的 Compose 与 `.env.example` 也默认使用 `1.0.0`。
 
 ### ModelScope 创空间
 
@@ -216,7 +216,7 @@ paperseek search "How does open-source funding affect maintenance?" --source ope
 ### Model Context Protocol
 
 ```sh
-python -m pip install "paperseek-mcp==1.0.0b6"
+python -m pip install "paperseek-mcp==1.0.0"
 paperseek-mcp --transport stdio
 ```
 

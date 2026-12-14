@@ -82,7 +82,8 @@ export function createState() {
     descriptor("wos", "Web of Science Starter", "required", { status: "temporarily_unavailable" }),
   ];
   const results: Record<string, Json[]> = {
-    [ids.done]: Array.from({ length: 6 }, (_, i) => paper(i + 1, i === 3 ? { abstract: "", pdf_url: "https://example.test/4.pdf" } : {})),
+    // Paper 3 has no web address: its url is the record identifier a source without links leaves there.
+    [ids.done]: Array.from({ length: 6 }, (_, i) => paper(i + 1, i === 3 ? { abstract: "", pdf_url: "https://example.test/4.pdf" } : i === 2 ? { url: "openalex:W3" } : {})),
     [ids.small]: [paper(1)],
   };
   return {

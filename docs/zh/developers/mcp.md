@@ -5,7 +5,7 @@
 ## 安装匹配版本
 
 ```sh
-python -m pip install "paperseek-mcp==1.0.0b6"
+python -m pip install "paperseek-mcp==1.0.0"
 ```
 
 独立适配器依赖相同版本的 `paperseek`，复用社区版应用服务，不维护另一套检索引擎。
@@ -61,6 +61,8 @@ paperseek-mcp --transport streamable-http --host 127.0.0.1 --port 8766 --path /m
 ```
 
 旧客户端仍可使用 `--transport sse-legacy`。新配置优先选择 stdio 或 Streamable HTTP。
+
+Streamable HTTP 会话空闲 30 分钟后会被关闭，此后使用原会话 ID 的请求返回 404，客户端需要重新建立会话。检索任务不受影响，继续使用同一个 `run_id` 即可。
 
 非回环 HTTP 必须配置 `PAPERSEEK_MCP_SERVICE_TOKEN`、HTTPS 的 `PAPERSEEK_MCP_PUBLIC_URL`，以及明确的 `PAPERSEEK_MCP_ALLOWED_HOSTS` 和 `PAPERSEEK_MCP_ALLOWED_ORIGINS`。TLS 由反向代理终止，不要将未认证的本地服务直接开放到公网。
 

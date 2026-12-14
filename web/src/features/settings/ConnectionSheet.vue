@@ -86,7 +86,7 @@ function body() {
   return {
     kind: form.kind, provider: form.provider, model: form.model.trim(), base_url: form.base_url.trim(),
     api_type: form.kind === "llm" ? form.api_type : "",
-    api_key: form.api_key.trim() || (editing.value ? null : ""),
+    api_key: form.api_key.trim() || (sameEndpoint.value ? null : ""),
   };
 }
 async function test() {
@@ -135,13 +135,13 @@ async function save() {
         <datalist id="connection-models"><option v-for="model in modelSuggestions" :key="model" :value="model" /></datalist>
         <p id="connection-model-help" class="help">{{ u("modelHelp") }}</p>
       </div>
-      <div v-if="needsKey" class="field">
-        <label class="label" for="connection-key">{{ u("apiKey") }}</label>
+      <div class="field">
+        <label class="label" for="connection-key">{{ u("apiKey") }} <span v-if="!needsKey" class="muted">· {{ u("req_optional") }}</span></label>
         <div class="ig">
           <input id="connection-key" v-model="form.api_key" :type="showKey ? 'text' : 'password'" autocomplete="off" spellcheck="false" :placeholder="editing && connection?.has_key && sameEndpoint ? '••••••••' : ''" />
           <button class="btn btn-ghost btn-icon btn-xs" type="button" :aria-label="u(showKey ? 'hideKey' : 'showKey')" style="margin-right: 4px" @click="showKey = !showKey"><Icon :name="showKey ? 'eye-off' : 'eye'" /></button>
         </div>
-        <p v-if="editing && connection?.has_key" class="help">{{ u("apiKeyKeep") }}</p>
+        <p v-if="connection?.has_key && sameEndpoint" class="help">{{ u("apiKeyKeep") }}</p>
       </div>
       <details style="border: 1px solid var(--border); border-radius: 10px" :open="form.provider === 'custom' || !form.base_url">
         <summary class="row" style="cursor: pointer; padding: 8px 12px; justify-content: space-between; flex-wrap: nowrap"><span class="sm medium">{{ u("advanced") }}</span><span class="xs muted row" style="gap: 4px; flex-wrap: nowrap; min-width: 0"><span class="truncate">{{ [host, form.kind === "llm" ? apiTypeLabel : ""].filter(Boolean).join(" · ") }}</span><Icon name="chevron-down" /></span></summary>

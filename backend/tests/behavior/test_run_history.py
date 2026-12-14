@@ -225,7 +225,7 @@ class M3SseReadHistoryExportCleanupContractTest(unittest.TestCase):
         events = self.query_service.list_events(run.id)
         cursor = events[2].sequence
 
-        with TestClient(create_app(self.database)) as client:
+        with TestClient(create_app(self.database), base_url="http://localhost") as client:
             response = client.get(
                 f"/api/v1/runs/{run.id}/events",
                 headers={"Last-Event-ID": str(cursor)},
@@ -295,7 +295,7 @@ class M3SseReadHistoryExportCleanupContractTest(unittest.TestCase):
                 with closing(sqlite3.connect(self.database)) as connection:
                     connection.execute("UPDATE runs SET status=? WHERE id=?", (status, run.id))
                     connection.commit()
-                with TestClient(create_app(self.database)) as client:
+                with TestClient(create_app(self.database), base_url="http://localhost") as client:
                     for query in ({}, {"query": "recover"}):
                         page = client.get("/api/v1/history", params=query).json()
                         self.assertEqual([(item["id"], item["status"]) for item in page["items"]], [(run.id, status)])
@@ -382,7 +382,7 @@ class M3SseReadHistoryExportCleanupContractTest(unittest.TestCase):
             if item.visibility is ArtifactVisibility.INTERNAL
         )
 
-        with TestClient(create_app(self.database)) as client:
+        with TestClient(create_app(self.database), base_url="http://localhost") as client:
             history = client.get("/api/v1/history", params={"page_size": 1})
             results = client.get(f"/api/v1/runs/{completed.id}/results", params={"page_size": 1})
             artifacts = client.get(f"/api/v1/runs/{completed.id}/artifacts")

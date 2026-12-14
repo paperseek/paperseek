@@ -35,6 +35,21 @@ test("adding a connection fills provider presets, tests the draft and never echo
   expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain("sk-test-value");
 });
 
+test("Ollama works without a key and accepts a key for an authenticated endpoint", async ({ page }) => {
+  const state = await open(page, "/settings/models?add=llm");
+  const sheet = page.getByRole("dialog", { name: "添加连接" });
+  await sheet.getByRole("combobox", { name: "服务商" }).click();
+  await page.getByRole("option", { name: "Ollama" }).click();
+  await sheet.getByRole("button", { name: "测试连接" }).click();
+  await expect(sheet.locator(".alert")).toContainText("连接成功");
+  expect(requestsTo(state, "POST", "/settings/connections/test")[0].body).toMatchObject({ provider: "ollama", api_key: "" });
+  await expect(sheet.getByLabel("API 密钥")).toBeVisible();
+  await sheet.getByLabel("API 密钥").fill("ollama-test-key");
+  await sheet.getByRole("button", { name: "保存" }).click();
+  await expect(sheet).toBeHidden();
+  expect(requestsTo(state, "POST", "/settings/connections")[0].body).toMatchObject({ provider: "ollama", api_key: "ollama-test-key" });
+});
+
 test("a failed draft test shows the reason; switching kind resets the provider", async ({ page }) => {
   const state = await open(page, "/settings/models?add=embedding");
   state.probe = { ok: false, latency_ms: 50, code: "http_404" };
