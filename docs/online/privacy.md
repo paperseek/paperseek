@@ -1,22 +1,26 @@
 # Data & privacy
 
-How the online edition handles your keys, searches, and history.
+This page describes how [paperseek.app](https://paperseek.app/) handles saved API keys, temporary signed-out searches, and account history.
 
-## Your saved keys
+## Saved API keys
 
-Keys you save in Settings are encrypted on the PaperSeek server, used only for your own tasks, and never shown again; the page displays only their last four characters. You can delete all saved keys from **Settings › User** — see [Your account](account.md).
+- **Encryption at rest:** Model connections and data-source keys saved in **Settings** are encrypted on the PaperSeek server and decrypted solely when executing tasks submitted by your account.
+- **Masked display:** Plaintext keys are never returned to the browser after saving; Settings displays only the final four characters for identification.
+- **Credential deletion:** Remove all saved connections and source keys at any time via **Settings → User → Clear keys** (see [Your account](account.md)).
 
-## Search without signing in
+## Search without signing in {#search-without-signing-in}
 
-Without an account you can run a temporary search: choose a provider and model, and type your model key (and a data-source key if the source needs one) directly into the search form. Keys are used for that search only and are never saved, including in the browser.
+You can run an exploratory one-off search on `paperseek.app` without creating an account:
 
-A temporary search is held in server memory. You can refresh the tab while it is available, but it is not added to history, and it may be gone after the tab closes, it expires, or the service restarts. Bibliometrics, reviews, history, and Settings require an account. Sign in **before starting** a search you want to keep; signing in later does not import a temporary search.
+1. Open [paperseek.app](https://paperseek.app/) while signed out.
+2. Select a model provider and model directly in the search form, enter your LLM API key (plus a data-source key if required by the selected source), and submit the search.
 
-## Your history
+- **In-memory credential lifetime:** Keys entered for a signed-out search remain in server memory only for the duration of that run and are never persisted to disk, the database, or browser storage.
+- **Temporary session results:** Results are held in server memory — reloading the current tab works while the session remains active, but closing the tab, session expiration, or a server restart clears the run.
+- **Saving research records:** Sign in **before** submitting a search if you want to retain it — temporary runs are not imported into account history upon signing in afterwards, and **Bibliometrics**, **Reviews**, **Settings**, and saved **History** require an authenticated account.
 
-Signed-in searches, analyses, and reviews are stored with your account so you can reopen them. You can clear your history from **Settings › User**; clearing stops running tasks first and does not change credit records. Details: [Your account](account.md).
+## Account history
 
-## Related
+When signed in, searches, bibliometric analyses, and review projects are stored under your account so they can be reopened and exported across devices. To delete all stored records permanently, use **Settings → User → Clear history** (active tasks are stopped first; credit usage logs remain unchanged).
 
-- [Your own keys](byok.md) — set up and scope of saved keys.
-- [Self-hosting](../self-hosting/index.md) — keep all data on your own machine with the Community edition.
+To keep all queries, database records, and credentials exclusively on your own hardware, deploy the self-hosted [Community edition](../self-hosting/index.md).

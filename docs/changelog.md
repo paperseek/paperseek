@@ -69,7 +69,7 @@ Results show where each paper was published and accepted, export straight into r
 
 - Results carry CAS tiers and Top, JCR quartiles and Impact Factor, and CCF classes from [ShowJCR](https://github.com/hitfyd/ShowJCR). The tables download to your computer on the first search; **Settings → Data sources → Journal rankings** shows their editions, updates them, or imports a local copy.
 - Conference acceptance shows venue, year, and Oral, Spotlight, or Poster, from PaperHub and OpenReview. Only main-track, NeurIPS Datasets & Benchmarks, and TMLR acceptances count.
-- The results page filters by CAS tier or Top, JCR quartile, CCF class, and acceptance, and sorts by Impact Factor. Details also show OpenAlex open impact, which is not an Impact Factor.
+- The results page filters by CAS tier or Top, JCR quartile, CCF class, and acceptance, and sorts by Impact Factor. Details also show OpenAlex 2-year mean citedness and h-index alongside JCR Impact Factor.
 - Chinese journals are labelled PKU Core (北大核心), CSSCI source journal, CSSCI source collection, or CSSCI Extended, with each list's edition, from a list PaperSeek keeps. They are matched by Chinese title or former title, and each list is its own results filter.
 - The review paper picker shows the same labels and filters by them. Bibliometrics adds a **Venue rankings** view: tier, quartile, and class distributions and a table of ranked journals and conferences.
 
@@ -229,7 +229,7 @@ Install it from pip as `1.0.0b1`; the Docker image tag is `1.0.0-beta1`.
 - Make saved searches database-backed runs with worker leases, ordered events, checkpoints, and result artifacts. Community can resume compatible interrupted work from committed checkpoints.
 - Restore saved pages from a run snapshot and replayed events, then follow updates through SSE. Reconnecting the browser does not submit a new search.
 - Coordinate cancellation and lease ownership so an obsolete worker or a late provider response cannot commit results after cancellation.
-- Separate source/model failures from persistence failures: optional retrieval or ranking stages can report warnings and fall back, while a failed result commit cannot be presented as success.
+- Separate source/model failures from persistence failures: optional retrieval or ranking stages can report warnings and fall back, while storage failures fail the run cleanly.
 - Introduce versioned SQLite migrations through Alembic and explicit migration commands. Community uses SQLite and local files. A signed-out online search is temporary and is not added to history.
 
 Community can run the API and an embedded worker as one local service, or run them separately. Reconnecting the browser restores the page; an interrupted task resumes from its checkpoint.

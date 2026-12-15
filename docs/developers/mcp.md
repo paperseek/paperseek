@@ -1,79 +1,79 @@
 # MCP
 
-Use PaperSeek from an assistant that supports Model Context Protocol. The local MCP server exposes structured tools over the Community application.
+Integrate PaperSeek with Claude Desktop, Cursor, VS Code, Windsurf, or any client supporting the **Model Context Protocol (MCP)** to expose structured tools for database discovery, durable search execution, result and citation-graph queries, and reference exports.
 
-## Install the matched MCP package
+## 1. Install `paperseek-mcp`
+
+Install `paperseek-mcp` in a **Python 3.12+** environment (installing `paperseek-mcp` automatically installs the matching `"paperseek==1.0.0"` package):
 
 ```sh
 python -m pip install "paperseek-mcp==1.0.0"
 ```
 
-The independent adapter requires the matching `paperseek` version. It reuses the Community application instead of implementing a separate search engine.
+## 2. Configure the MCP client (`stdio`)
 
-## Connect over stdio
-
-A typical client's configuration is:
+Add `paperseek` to your client's MCP configuration file. Because `paperseek-mcp` runs as a standalone subprocess separate from Web UI session forms, supply `PAPERSEEK_LLM_*` and optional data-source credentials in the `env` block:
 
 ```json
 {
   "mcpServers": {
     "paperseek": {
       "command": "paperseek-mcp",
-      "args": ["--transport", "stdio"]
+      "args": ["--transport", "stdio"],
+      "env": {
+        "PAPERSEEK_LLM_API_TYPE": "openai_chat",
+        "PAPERSEEK_LLM_BASE_URL": "https://api.deepseek.com",
+        "PAPERSEEK_LLM_MODEL": "deepseek-chat",
+        "PAPERSEEK_LLM_API_KEY": "YOUR_LLM_API_KEY",
+        "PAPERSEEK_OPENALEX_API_KEY": "YOUR_OPTIONAL_OPENALEX_KEY"
+      }
     }
   }
 }
 ```
 
-Ensure the client can find the installed executable. Supply model and source environment variables using the client's secret/environment configuration. Do not publish a client config containing real keys.
+- **Virtual-environment executable path:** Desktop applications frequently do not inherit your shell's activated virtual-environment `PATH`. Specify the absolute executable path in `"command"` — for example `"/Users/username/.local/share/paperseek/venv/bin/paperseek-mcp"` on macOS/Linux or `"C:/Users/username/AppData/Local/PaperSeek/venv/Scripts/paperseek-mcp.exe"` on Windows.
+- **Configuration check:** Run `paperseek doctor --json` in the same environment prior to connecting. *(Any network proxy saved under Web **Settings → General → Network proxy** is automatically shared via the local database.)*
+- **Credential protection:** Keep real API keys in local private client settings only; never commit them to version control.
 
-The MCP process reads the same `PAPERSEEK_*` environment variables as the CLI. Model connections and source keys entered only in the Web form do not configure this separate process; the proxy saved in Settings does. It does not automatically load `.env`. See [configuration](../reference/configuration.md). Run `paperseek doctor --json` in that environment before connecting; no Web server or PaperSeek account is required.
+## 3. Exposed MCP tools
 
-## Available tools
-
-| Tool | Purpose |
+| Tool | Description |
 | --- | --- |
-| `list_sources` / `get_source_capabilities` | Inspect available sources and their options |
-| `start_search` | Start a durable run and receive its ID |
-| `get_search_status` / `get_search_events` | Follow status and events |
-| `get_search_results` | Read paginated results |
-| `get_citation_graph` | Read the citation graph |
-| `cancel_search` | Request cancellation |
-| `export_results` | Export complete results as JSON, CSV, BibTeX, or RIS |
+| `list_sources` | List all 11 scholarly databases and their current availability |
+| `get_source_capabilities` | Inspect supported discipline filter IDs, citation expansion capability, and source options |
+| `start_search` | Submit a persistent search (`question`, `source`, `search_budget`) and return `run_id` immediately |
+| `get_search_status` | Query current stage and status (`queued`, `running`, `completed`, `completed_with_warnings`, `failed`, `cancelled`) |
+| `get_search_events` | Paginate execution events (`1–200` items per page) |
+| `get_search_results` | Paginate ranked papers and metadata (`1–200` items per page; iterate `next_cursor` until `null`) |
+| `get_citation_graph` | Retrieve nodes and edges of an OpenAlex citation graph |
+| `cancel_search` | Request cancellation of a queued or running search |
+| `export_results` | Export complete results as `json`, `csv`, `bibtex`, or `ris` |
 
-A connection is not the lifetime of a search. Keep the returned `run_id`, then use it to check status and retrieve results. Follow the returned pagination cursor instead of assuming the first page is complete.
+### Tool invocation workflow
 
-## Search workflow
+1. Call `list_sources` (and `get_source_capabilities` when applying field filters) to verify valid identifiers.
+2. Call `start_search` with your question, source, and budget (`fast`, `medium`, `high`, or `max`), and store the returned `run_id`.
+3. Poll `get_search_status` at short intervals until it reaches a terminal status (`completed`, `completed_with_warnings`, `failed`, or `cancelled`).
+4. Read ranked papers via `get_search_results` (following `next_cursor`), or call `export_results` to obtain complete BibTeX, RIS, CSV, or JSON output.
 
-1. Inspect `list_sources` and `get_source_capabilities` for source and filter IDs.
-2. Call `start_search` with your question, source, and budget (`fast`, `medium`, `high`, or `max`). It immediately returns `run_id` and `status`. Reuse a nonempty `idempotency_key` and the same arguments when retrying a submission.
-3. Poll `get_search_status` every few seconds. Terminal statuses are `completed`, `completed_with_warnings`, `failed`, and `cancelled`. An empty event page does not indicate completion.
-4. Read `get_search_results` until `next_cursor` is `null`. Event and result pages accept 1–200 items. Use `export_results` for the full JSON, CSV, BibTeX, or RIS export.
+Runs persist to `~/.paperseek/paperseek.db` by default (override via `--database` or `PAPERSEEK_DATABASE`), allowing MCP-initiated searches to be opened in the Web UI as well. Keep the MCP server process running while active searches execute; closing a client session does not cancel active tasks unless `cancel_search` is invoked.
 
-Keep the MCP process running while its worker executes a search. Closing a connection does not request cancellation; use `cancel_search`. Local runs remain in the selected database and can be read after restarting with the same database. The default is `~/.paperseek/paperseek.db`; set `--database` or `PAPERSEEK_DATABASE` to change it.
+## 4. Streamable HTTP transport (optional) {#streamable-http}
 
-Tools return structured JSON and a compatible text representation. Invalid arguments and execution failures use MCP's `isError` result; an unknown tool is a protocol error. Reading results is marked read-only, while starting and cancelling searches declare their side effects. Search may incur charges with your configured providers.
-
-## Local HTTP
+For clients connecting over HTTP rather than `stdio`:
 
 ```sh
 paperseek-mcp --transport streamable-http --host 127.0.0.1 --port 8766 --path /mcp
 ```
 
-Legacy SSE is available as `--transport sse-legacy` for older clients. Prefer stdio or Streamable HTTP for new configurations.
+*(Clients requiring legacy SSE can pass `--transport sse-legacy`.)*
 
-A Streamable HTTP session that stays idle for 30 minutes is closed, and its ID is then answered with 404; the client starts a new session. Searches are not affected: keep using the same `run_id`.
+- **Idle session expiration:** Streamable HTTP sessions close after 30 minutes of inactivity (subsequent requests with the expired session ID receive HTTP `404` so the client establishes a new session); running or completed searches remain accessible via their `run_id`.
+- **Non-loopback deployments:** Listening on non-local addresses requires `PAPERSEEK_MCP_SERVICE_TOKEN` (sent via `Authorization: Bearer <token>` on every request), an HTTPS `PAPERSEEK_MCP_PUBLIC_URL` behind a TLS-terminating reverse proxy, and explicit `PAPERSEEK_MCP_ALLOWED_HOSTS` and `PAPERSEEK_MCP_ALLOWED_ORIGINS` allowlists. Because all connected clients share the instance's database and configured provider keys, restrict HTTP deployments to private authenticated environments.
 
-Non-loopback HTTP requires `PAPERSEEK_MCP_SERVICE_TOKEN`, an HTTPS `PAPERSEEK_MCP_PUBLIC_URL`, and explicit `PAPERSEEK_MCP_ALLOWED_HOSTS` and `PAPERSEEK_MCP_ALLOWED_ORIGINS`. TLS terminates at a reverse proxy. Do not expose an unauthenticated local server publicly.
+## Troubleshooting
 
-This HTTP option is for a private Community workspace. If a service token is configured, the client must send `Authorization: Bearer <token>` on every request. It does not implement an OAuth login flow; clients that require automatic OAuth discovery should use stdio instead. All clients of one instance share its database and configured provider credentials, so this is not a public, per-user BYOK endpoint.
-
-## Protocol and troubleshooting
-
-The adapter uses the [official Python SDK](https://github.com/modelcontextprotocol/python-sdk) for MCP discovery, transport, and structured tool messages. It exposes tools; MCP resources and prompts are optional and are not required for this search workflow. Legacy SSE exists for compatibility, not as the default transport.
-
-If a client cannot start the server, use the executable's absolute path and check its environment. For HTTP failures, check the token and Host/Origin allowlists. Server diagnostics go to stderr; stdout is reserved for MCP messages when using stdio. An unexpected internal error returns a short failure message; inspect the server log for details.
-
-## Agent skill
-
-Skill installation, first use, and configuration are covered in the separate [Agent Skill guide](skill.md). Using the Skill through the CLI does not require MCP.
+- **Client fails to start `paperseek-mcp`:** Set `"command"` to the full binary path inside your Python 3.12+ virtual environment, and inspect stderr logs (`stdout` is reserved exclusively for MCP JSON-RPC frames under `stdio`).
+- **Missing LLM settings error:** Verify that `PAPERSEEK_LLM_API_TYPE`, `PAPERSEEK_LLM_BASE_URL`, `PAPERSEEK_LLM_MODEL`, and `PAPERSEEK_LLM_API_KEY` are defined in the client's `env` configuration.
+- **Shell-capable coding agents:** See the [Agent Skill guide](skill.md) to operate PaperSeek directly through the `paperseek` CLI without running an MCP server.

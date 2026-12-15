@@ -1,20 +1,24 @@
 # Use your own keys
 
-Run tasks with your own model and data-source keys instead of PaperSeek Service. Tasks with your own keys use no credits; provider charges and rate limits belong to your own provider accounts.
+Select **Your own key** on [paperseek.app](https://paperseek.app/) to run tasks using your own model and data-source API keys instead of PaperSeek Service. Tasks executed under your own keys consume **0 PaperSeek credits**, with usage billed directly by your configured providers.
 
-## Set up your keys
+## Configuration steps
 
-1. Select **Your own key** from the account menu at the bottom of the sidebar.
-2. In **Settings › Model service**, choose **Add connection**, fill in the model details and key, then click **Save** (see [Models & ranking](../guide/models.md)).
-3. In **Settings › Data sources**, choose **Configure** (or **Configure key**) for a source and save its key. With your own key, every source that takes a key requires one, including OpenAlex, PubMed, and Semantic Scholar; arXiv, Crossref, and PaperHub work without one.
+1. Open the account menu at the bottom-left of the sidebar and select **Your own key**.
+2. Navigate to **Settings → Model service → Add connection**, select a provider and model, enter your API key, optionally test connectivity, and click **Save** (see [Models & ranking](../guide/models.md) for provider presets and protocol specifications).
+3. Navigate to **Settings → Data sources** and configure keys for the databases you plan to query:
+   - **No key required:** **arXiv**, **Crossref**, and **PaperHub** (top CS conferences) work without a data-source key.
+   - **Key required in online BYOK:** Save your own key for **OpenAlex** ([free key](https://openalex.org/settings/api)), **PubMed** ([free NCBI key](https://www.ncbi.nlm.nih.gov/books/NBK25497/)), **Semantic Scholar**, **Google Scholar (Serper)**, **Web of Science**, or **Wanfang Data**.
 
-Model keys and data-source keys are separate. A model API key does not grant access to a literature database.
+::: info Separate credentials
+Model API keys and scholarly database API keys are issued by their respective providers — an LLM key authenticates query planning and scoring, while a database key authenticates literature queries.
+:::
 
-## Public endpoints only
+## Public endpoint requirement
 
-Online, only public model endpoints are accepted. Localhost, `127.0.0.1`, private network addresses, and other non-public destinations are blocked. To use a model on your own machine or network, run the [Community edition](../self-hosting/index.md).
+Because requests on `paperseek.app` originate from PaperSeek's servers, **Your own key** accepts **public HTTP/HTTPS provider endpoints** only; `localhost`, `127.0.0.1`, and private network addresses are rejected. To connect local Ollama, vLLM, or intranet model servers, deploy the self-hosted [Community edition](../self-hosting/index.md).
 
-## Related
+## Related guides
 
-- [Data & privacy](privacy.md) — how saved keys are stored and who can see them.
-- [Service & credits](credits.md) — the alternative: PaperSeek-provided models.
+- [Data & privacy](privacy.md) — how saved keys are encrypted on the server and how temporary signed-out searches operate.
+- [Service & credits](credits.md) — using PaperSeek-managed models with daily credits.

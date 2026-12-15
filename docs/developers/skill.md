@@ -1,58 +1,50 @@
 # Agent Skill
 
-Use PaperSeek from an agent that supports Skills and can run local commands. The Skill guides the agent through installation checks, configuration, literature searches, and reading saved results.
+Add the PaperSeek Skill to a coding or research agent that supports **Skills** and local command execution (such as Claude Code, Codex, Cursor, or Antigravity). The Skill guides the agent through environment checks, isolated installation, configuration diagnostics, source selection, CLI searches, and result exports.
 
-Searches run in your local Community installation. History and artifacts stay in its local storage; model and source requests use the services you configure. No PaperSeek account is required.
+All searches execute in your local PaperSeek Community installation without requiring a PaperSeek account or a running MCP server.
 
-## Add the Skill
+## 1. Install the Skill
 
-The Skill lives at [integrations/skills/paperseek](https://github.com/paperseek/paperseek/tree/main/integrations/skills/paperseek) in the repository.
+The Skill directory is located at [integrations/skills/paperseek](https://github.com/paperseek/paperseek/tree/main/integrations/skills/paperseek) in the repository:
 
-1. Use your agent's Skill installer to add that directory, or copy the complete `paperseek` folder into the project or user Skill directory documented by your client.
-2. Keep `SKILL.md` and the `references/` directory together. The references contain installation steps and the supported command and source options.
-3. Reload the client's Skills if required, then check that it recognizes the name **paperseek**.
+1. Add that directory via your agent client's Skill installer, or copy the complete `paperseek/` folder into your client's user-level or project-level Skills directory.
+2. Keep `SKILL.md` and the `references/` subfolder together — `references/` documents virtual-environment installation commands, CLI flags, and routing rules across the 11 databases.
+3. Reload Skills in your client if required and verify that **`paperseek`** is registered.
 
-You can add the Skill before installing Community. Copying the Skill itself does not install Python, PaperSeek, or model credentials.
+*(The Skill can be installed before PaperSeek itself; first-use instructions guide the agent through setting up an isolated Python 3.12+ virtual environment.)*
 
-## First use
+## 2. Configure model and source credentials
 
-Ask your agent to use PaperSeek for a concrete research question:
+Because the agent invokes the `paperseek` CLI in a subprocess, export `PAPERSEEK_LLM_*` (and optional data-source) environment variables in your shell profile or your agent client's private environment settings — see [Configure environment credentials](cli.md#environment-credentials) and the [Configuration reference](../reference/configuration.md).
 
-> Use the PaperSeek Skill to find literature on how open-source funding affects software maintenance. Check the local installation first; if PaperSeek is missing, install it in an isolated environment and check the configuration. Search OpenAlex, save the run, and summarize relevant papers with source links.
+::: warning Protect API keys
+Never paste raw API keys into chat prompts or into `SKILL.md`. When required variables are unset, `paperseek doctor --json` reports the variable names so you can configure them locally.
+:::
 
-The Skill guides the agent to:
+## 3. Execute an agent-assisted search
 
-1. **Check the installation.** Locate `paperseek`, inspect its version, and reuse an existing environment or executable path.
-2. **Install if needed.** Use Python 3.12+ and an isolated environment. An agent with execution permissions can perform the installation; otherwise it provides the steps for you.
-3. **Check configuration.** Run `paperseek doctor --json` without a live search. Resolve missing required model or source settings first.
-4. **Search locally.** Select the source, submit the question through the Community CLI, and retain the run ID, status, warnings, and results.
+Prompt your agent with a specific research question, for example:
 
-An existing installation is not automatically upgraded, and its data is not automatically migrated. For a version change, follow the [upgrade guide](../self-hosting/upgrade.md).
+> Use the PaperSeek Skill to search for literature on how funding mechanisms affect long-term open-source software maintenance. Check the local installation first (or install PaperSeek in an isolated virtual environment if missing) and verify configuration with `doctor`. Search OpenAlex, save the run, and summarize the top papers with venue badges and source links.
 
-## Configure models and sources
+Execution sequence guided by the Skill:
 
-Provide your model connection and source credentials through the local process environment or your agent client's private environment settings. The Skill uses the same `PAPERSEEK_*` settings as Community. See [configuration](../reference/configuration.md), [models](../guide/models.md), and [data sources](../guide/sources.md).
+1. Check `paperseek version` (reusing an existing dedicated virtual environment when present, or installing `"paperseek==1.0.0"` in a Python 3.12+ virtual environment).
+2. Run `paperseek doctor --json` offline to verify required LLM and source configuration before making network requests.
+3. Select the database matching the topic (`openalex`, `arxiv`, `paperhub`, `pubmed`, `wanfang`, `nssd`, `yiigle`, etc.) and execute `paperseek search ... --output json`.
+4. Report the `run_id`, warnings, total paper count, and top ranked papers with relevance scores, explanations, venue badges, and URLs.
 
-Do not put real keys in a conversation, `SKILL.md`, or committed client settings. If a required value is missing, the agent should report its name and guide you to configure it locally.
+## 4. Open saved runs in the Web workspace
 
-The CLI reads its process environment. Values entered only in the Web form do not automatically configure a separate agent process, and an `.env` file is not loaded automatically by the CLI.
+Because CLI runs persist to `~/.paperseek/paperseek.db`, you can ask the agent to export earlier runs or start `paperseek serve` to inspect the same run in the browser (filtering by journal tier, running bibliometrics, viewing citation maps, or drafting a review):
 
-## Continue a research task
+> Start `paperseek serve` using the same local database so I can inspect the search run in the browser, and export the results to BibTeX for Zotero.
 
-You can ask the agent to inspect a saved run, summarize warnings, retrieve normalized paper metadata, or help export results. For interactive filtering, history, and citation maps, open the local Web workspace using the same database.
+## Integration comparison
 
-For example:
-
-> Open the saved PaperSeek run we just created. Show its status and source, summarize the most relevant papers, and help me export the results as CSV.
-
-PaperSeek relevance scores help screen literature; check the original studies before relying on a generated synthesis. This Skill does not automatically read paper PDFs or perform a complete systematic review.
-
-## Skill, MCP, or HTTP API?
-
-| Entry point | Use it when |
+| Interface | Recommended scenario |
 | --- | --- |
-| **Agent Skill** | Your agent can run local commands and needs guidance on installing and using PaperSeek |
-| [MCP](mcp.md) | Your assistant uses structured tools for starting, inspecting, cancelling, and exporting searches |
-| [HTTP API](api.md) | You are building an application against the running PaperSeek server |
-
-The Skill works through the CLI without installing MCP or starting a Web server. It can also guide an agent to use an existing local API or matched MCP integration when appropriate. See the [CLI guide](cli.md) for the underlying commands.
+| **Agent Skill** | Agents with local shell execution that benefit from guided installation, database selection rules, and direct `paperseek` CLI invocation |
+| [MCP server](mcp.md) | Assistants (such as Claude Desktop) that invoke structured MCP tools without arbitrary shell commands |
+| [HTTP API](api.md) | Custom web interfaces, dashboards, or backend services integrating with `/api/v1` |

@@ -1,12 +1,12 @@
 # Run your first search locally
 
-Install PaperSeek on your own machine, connect a model, and turn a question into a reading list.
+Install PaperSeek Community on your machine, configure a language model connection, and execute a first literature search.
 
-Prefer to skip installation? [Run your first search online](online.md) instead.
+> To use PaperSeek in the browser without local installation, see [Run your first search online](online.md). For containerized deployment, see [Docker Compose](../self-hosting/index.md#docker-compose).
 
-## 1. Install
+## 1. Install PaperSeek
 
-Use **Python 3.12 or newer** and an isolated environment.
+Requires **Python 3.12 or newer**. Installing inside an isolated virtual environment is recommended:
 
 ::: code-group
 ~~~bash [macOS / Linux]
@@ -21,53 +21,65 @@ python -m pip install "paperseek==1.0.0"
 ~~~
 :::
 
-For a 1.0.0 source checkout, use `python -m pip install ./backend` instead. After changing frontend source, follow the [contributor build instructions](../developers/contributing.md).
+The published package includes the prebuilt Web UI and does not require Node.js (Node.js is required only when building frontend source from a repository checkout; see [Contributing](../developers/contributing.md)).
 
-## 2. Start
+## 2. Start the local service
 
 ~~~bash
 paperseek serve
 ~~~
 
-Open **[http://127.0.0.1:8765](http://127.0.0.1:8765)**. Keep the terminal running while you use the local app.
+Open **[http://127.0.0.1:8765](http://127.0.0.1:8765)** in your browser and keep the terminal process running while using the workspace.
 
-The package includes the web interface; Node.js is not required to run it.
+## 3. Configure a model connection
 
-## 3. Connect a model
+PaperSeek requires one language-model (LLM) connection for query planning and relevance scoring:
 
-Open **Settings → Model APIs** at the bottom of the sidebar and choose **Add connection**. Select **LLM**, a provider and a model, then enter your key. For a custom service, check the base URL and protocol as well. You can use **Test connection** to check the model draft, then click **Save** to keep it. Under **Defaults**, select the saved connection for **Search and scoring**. Return through **Search** in the sidebar.
+1. Click **Settings** at the bottom of the left sidebar to open **Model APIs**.
+2. Click **Add connection**, keep **Type** set to **LLM**, and select a **Provider** and **Model**:
+   - Built-in presets include **OpenAI**, **Anthropic**, **Google**, **DeepSeek**, **OpenRouter**, **DashScope**, **SiliconFlow**, **Moonshot**, **Zhipu**, **NVIDIA**, **ModelScope**, local **Ollama** (`http://127.0.0.1:11434/v1`, API key optional), and **Custom** OpenAI-compatible endpoints.
+   - For a **Custom** endpoint, expand **Advanced** to verify the **Base URL** (typically ending in `/v1`) and **API type** (`openai_chat` for OpenAI-compatible `/chat/completions`, `openai_responses` for OpenAI `/responses`, or `anthropic_messages` for Claude `/v1/messages`).
+3. Enter your **API key**, optionally click **Test connection** to verify connectivity, and click **Save**.
+4. Confirm the saved connection is selected under **Defaults → Search and scoring**.
 
-OpenAI Chat Completions, OpenAI Responses, and Anthropic Messages are distinct protocols. A model name alone does not identify the right one.
+## 4. Submit a search
 
-Model draft testing does not save the connection. Data-source testing has different save behavior, described below. To supply deployment defaults instead, see [configuration](../reference/configuration.md).
+Select **Search** in the left sidebar to open a new search form:
 
-## 4. Ask a question
+1. **Select a data source:** **OpenAlex**, **arXiv**, **Crossref**, **PaperHub** (top CS conferences), **NSSD**, and **Chinese Medical Journals** work without configuring a data-source key.
+2. **Set Search budget:** Keep the default **Auto** option so PaperSeek selects a budget according to question complexity.
+3. **Enter a research question**, for example:
 
-> How does open-source software obtain funding for long-term maintenance?
+   > How does open-source software obtain funding for long-term maintenance?
 
-If you have an OpenAlex key, open **Settings → Data sources → OpenAlex → Configure**, enter it, and click **Save**. **Test connection** in this data-source dialog also saves the current key and options before testing; a failed test or subsequently cancelling the dialog does not undo the save.
+4. Click **Start search** (or press **Ctrl+Enter** / **⌘+Enter**). Execution stages, query iterations, and scoring batches appear in real time on the **Progress** tab.
 
-Return to **Search** in the sidebar and choose **OpenAlex**. Only restrict the research field under **More options** when needed. Leave the budget on **Auto** for a first run, or choose a budget to match the breadth of your question.
+::: tip Tip
+OpenAlex provides broad multidisciplinary coverage and supports citation expansion. For frequent searches, configure a free [OpenAlex API key](https://openalex.org/settings/api) under **Settings → Data sources → OpenAlex → Configure** to avoid shared anonymous rate limits.
+:::
 
-Select **Start search**, or press **Ctrl+Enter / ⌘+Enter**. Follow the stages while PaperSeek searches and ranks.
+## 5. Inspect and export results
 
-## 5. Read the results
+When execution finishes, switch to the **Results** tab:
 
-Open **Results**, inspect abstracts and relevance explanations, and export CSV, JSON, BibTeX, or RIS. Community saves history locally.
+- Review abstracts, relevance scores, and **Why it ranks** explanations, or filter by score, metadata availability, journal tier (CAS / JCR / CCF / PKU Core / CSSCI), and conference acceptance.
+- Click **Export all** (or select individual papers and click **Export selected**) to download **BibTeX**, **RIS** (for Zotero or EndNote), **CSV**, or **JSON**.
+- Click **Bibliometrics** in the toolbar to analyze distributions and networks across the retrieved candidate pool, or select 2–256 papers with abstracts and click **Create review** to start an [abstract-based review](../guide/reviews.md).
 
-Reopen a run from **Search history** in the sidebar, or click **All** beside that heading for the full list. Use **Citation evidence** to explore available citation data, or select papers for an [experimental review](../guide/reviews.md). Open [Bibliometrics](../guide/bibliometrics.md) from the sidebar to analyze the full retrieved candidate corpus.
+All searches, analyses, and reviews are persisted under `~/.paperseek/` and listed in each module's sidebar history.
 
-## If something fails
+## Environment diagnostics
 
-Start with [troubleshooting](../reference/troubleshooting.md). For a local setup check:
+If the service fails to start or you are configuring environment variables for CLI or MCP usage, run the offline diagnostic command:
 
 ~~~bash
 paperseek doctor --json
 ~~~
 
-A valid configuration does not guarantee available credit or uninterrupted upstream service throughout a long search.
+For HTTP 401/404/429 errors, proxy configuration, or slow searches, refer to [Troubleshooting](../reference/troubleshooting.md).
 
-## What next?
+## Next steps
 
-- [Self-hosting](../self-hosting/index.md): Docker deployment, data directories, network access, and backups.
-- [Search the literature](../guide/search.md): budgets, field filters, stopping and reconnecting.
+- [Models & ranking](../guide/models.md) — provider presets, Ollama configuration, and Embedding + Rerank or Jev pre-ranking.
+- [Data sources](../guide/sources.md) — database comparison, API key links, and network proxy setup.
+- [Self-hosting](../self-hosting/index.md) — Docker Compose deployment, LAN / reverse-proxy access, and backups.

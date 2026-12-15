@@ -1,39 +1,45 @@
-# Maintaining the research workspace
+# Architecture internals
 
-The Community package is the source of shared Python and Vue implementation. PaperSeek online builds on the same sources; deployment adapters must not copy algorithms or pages.
+This reference maps workspace feature responsibilities across `backend/src/` and `web/src/` for contributors working on the codebase.
 
-Shared UI tokens, layout rules, and stylesheet ownership are documented in the [interface guidelines](./design-system.md).
+- PaperSeek online consumes the Community Python packages and `web/` components directly — shared workflow logic and UI pages reside here rather than in deployment adapters.
+- For CSS tokens, UI primitives, and layout rules, see [Interface guidelines](design-system.md).
 
-Python paths below are relative to `backend/src/`; Web paths are relative to the repository root.
+## Source module map
 
-| Responsibility | Location |
+*(Python paths are relative to `backend/src/`; frontend paths are relative to the repository root.)*
+
+| Responsibility | Source location |
 | --- | --- |
-| Compact native metadata and document identity | `paperseek_core/bibliometrics/corpus.py` |
-| Distributions and coverage | `paperseek_core/bibliometrics/statistics.py` |
-| Bounded sparse networks | `paperseek_core/bibliometrics/networks.py` |
-| Create/read/export/delete analysis use cases | `paperseek_app/bibliometrics/services.py` |
-| Storage contract and small record models | `paperseek_app/bibliometrics/ports.py`, `models.py` |
-| Community persistence and HTTP composition | `paperseek_community/persistence/sqlite_bibliometrics.py`, `api_routes/bibliometrics.py` |
-| Navigation, menus, module history | `web/src/features/workspace/` |
-| Analysis views, controls, browser layout worker | `web/src/features/bibliometrics/` |
-| Search draft and reusable model inputs | `web/src/features/search/search-draft.ts`, `web/src/features/search/use-search-configuration.ts`, `web/src/features/settings/ConnectionSheet.vue` |
-| Review evidence and saved source graph | `web/src/features/review/ReviewEvidence.vue` |
-| Shared settings contracts and validation | `paperseek_app/settings.py` |
-| Connectivity checks | `paperseek_app/settings_probes.py`, with deployment-supplied clients and sources |
-| Structured review output and repair | `paperseek_core/review/structured.py` |
-| Review evidence extraction and planning | `paperseek_core/review/planning.py` |
-| Review section generation and checks | `paperseek_core/review/generation.py`; shared instructions in `prompts.py` |
+| Compact candidate metadata & document identity | `paperseek_core/bibliometrics/corpus.py` |
+| Bibliometric distributions & field coverage | `paperseek_core/bibliometrics/statistics.py` |
+| Keyword co-occurrence & bibliographic coupling networks | `paperseek_core/bibliometrics/networks.py` |
+| Bibliometric analysis create/read/export/delete services | `paperseek_app/bibliometrics/services.py` |
+| Bibliometric storage ports & record models | `paperseek_app/bibliometrics/ports.py`, `models.py` |
+| Community SQLite persistence & FastAPI routes | `paperseek_community/persistence/sqlite_bibliometrics.py`, `api_routes/bibliometrics.py` |
+| Venue ranking matching (ShowJCR, PKU Core, CSSCI) & acceptance | `paperseek_core/journal_metrics.py`, `paperseek_core/acceptance.py`, `paperseek_core/sources/openreview.py` |
+| Shared settings validation & connectivity probes | `paperseek_app/settings.py`, `paperseek_app/settings_probes.py` |
+| Review structured output parsing & JSON repair | `paperseek_core/review/structured.py` |
+| Review evidence extraction & outline planning | `paperseek_core/review/planning.py` |
+| Review section drafting, checks & shared prompts | `paperseek_core/review/generation.py`, `paperseek_core/review/prompts.py` |
+| App shell, sidebar navigation & module history | `web/src/features/workspace/` |
+| Search composer, live stages & model connection sheet | `web/src/features/search/`, `web/src/features/settings/ConnectionSheet.vue` |
+| Bibliometrics views, controls & Web Worker graph layout | `web/src/features/bibliometrics/` |
+| Review workspace, outline editor & evidence inspector | `web/src/features/review/` |
 
-Retrieval keeps metadata for already-returned pages before lane/fusion selection. The ranking inputs retain their existing bounds. A completed run writes a separate `bibliometric_corpus` artifact; result APIs and event streams do not carry the corpus. Community recovery checkpoints preserve it. The online edition's policy can skip checkpoints while still retaining the final corpus artifact.
+## Implementation invariants
 
-Creating an analysis copies a compact corpus and overview into independent compressed files. SQL stores summaries, descriptors, and bounded network-cache references. Detail requests read the overview only; network computation and corpus export load the corpus on demand. Deletion first marks the record, then deletes files, then retains a minimal idempotency tombstone so late retries cannot recreate it. Adapters enforce ownership before any file descriptor is exposed to a use case.
+- **Candidate corpus vs. ranked results:** During retrieval, metadata from fetched pages is retained prior to lane fusion and LLM budget slicing, then written as a separate `bibliometric_corpus` artifact upon run completion (excluded from SSE streams and paginated result endpoints to keep search payloads lightweight).
+- **Bibliometrics storage & deletion:** Creating an analysis copies a compact compressed corpus and overview snapshot; SQLite stores summary metadata and cached network descriptors. Detail views load only the lightweight overview, loading the full corpus on demand for network computation or CSV/JSON export. Deletion marks the database record first, removes snapshot files, and retains a minimal idempotency deletion record so delayed retries do not recreate deleted entries.
+- **Bounded graph computation:** Graph sizes and pair-work limits are enforced in `paperseek_core`, high-cost API operations are concurrency-guarded, and force-directed node layout executes inside a browser Web Worker. Keep heavy computation out of history-list queries and component mount hooks.
+- **Credential & session boundaries:** Display titles are stored separately from original questions and execution snapshots. Saved connections, source keys, and proxy URLs are encrypted on disk by `paperseek_community/workspace_settings.py`, while `web/src/features/settings/store.ts` caches only masked public metadata. Submitted tasks receive isolated encrypted credential copies, and reopening a past run preserves its original execution snapshot.
 
-Network limits are explicit in the core. API concurrency guards bound simultaneous expensive operations; the browser computes only layout in a worker. Large source payloads, abstracts, full result records, and model credentials are not duplicated into the compact corpus. Do not move heavy analysis into history listing or page-mount effects.
+## Workspace UI components
 
-Saved searches and reviews have display titles separate from their question/topic and execution versions. Module history shares UI behavior, while each API keeps its own persistence rules. Unsaved key inputs stay in form memory. Saved connections and source keys are encrypted by `paperseek_community/workspace_settings.py`; `web/src/features/settings/store.ts` caches only their public metadata. Submitted runs receive separate encrypted credential copies. Account changes must reset drafts and owner-scoped settings and history. Restoring a past run never silently changes it to current service defaults.
+- **Shell & navigation:** `WorkspaceShell.vue` manages the header, collapsible 288px sidebar, mobile drawer, and main scroll container; `Sidebar.vue` renders active module navigation and history; `WorkspaceSettingsMenu.vue` renders the footer settings/account menu.
+- **Settings:** `WorkspacePreferences.vue` routes `/settings/models`, `/settings/sources`, `/settings/general`, and `/settings/user` across `SettingsModels.vue`, `ConnectionSheet.vue`, `SettingsSources.vue`, `NetworkProxy.vue`, `JournalTables.vue`, `OpenAccessLinks.vue`, and `SettingsUser.vue`.
+  - Model connection drafts are probed in memory without saving; data-source dialog probes invoke `saveSource(false)` first so the configured source adapter is tested against saved options.
 
-Run `test_bibliometrics.py`, the retrieval-boundary/recovery contracts, import-boundary checks, frontend type checks, and the offline `web/tests/browser/shell.spec.ts`, `settings.spec.ts`, `records.spec.ts`, and `reviews.spec.ts` fixtures after relevant changes. The opt-in `backend/scripts/benchmark_bibliometrics.py` records synthetic 3,000/10,000-paper costs; it is not a remote server or browser latency benchmark.
+## Verification after workspace changes
 
-## Workspace surfaces
-
-`web/src/features/workspace/WorkspaceShell.vue` owns the header, fully collapsible sidebar, mobile drawer, and main scroll surface. `Sidebar.vue` owns module navigation and history; `WorkspaceSettingsMenu.vue` owns the account menu. `WorkspacePreferences.vue` routes the Model APIs, Data sources, General, and User sections. `web/src/features/settings/SettingsModels.vue`, `ConnectionSheet.vue`, `SettingsSources.vue`, and `SettingsUser.vue` implement saved connections, source configuration, and data management. Model connection drafts are tested without saving; data-source dialog tests call `saveSource(false)` before probing, so a failed probe or cancelling the dialog does not roll back the saved key and options. Both dialogs also provide an explicit Save action; default selections save immediately. Search drafts select saved connection IDs. Global defaults do not replace a saved review's own model controls. `web/src/styles/ui.css` owns tokens and primitives; `web/src/styles/app.css` owns the shell and overlays. The online edition supplies account and history slots through the shared shell; it does not copy the shell.
+Run `test_bibliometrics.py`, run-recovery and import-boundary checks, `npm --prefix web run typecheck`, and the Playwright suites in `web/tests/browser/` (`shell.spec.ts`, `settings.spec.ts`, `records.spec.ts`, `reviews.spec.ts`). For synthetic corpus profiling on 3,000–10,000 papers, use `backend/scripts/benchmark_bibliometrics.py`.

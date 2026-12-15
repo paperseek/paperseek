@@ -1,64 +1,77 @@
 # Results and history
 
-Inspect your reading list, select what matters, and export it into your own research workflow.
+Review ranked papers, filter by journal tiers or conference acceptance, access open-access PDF links, and export references to Zotero, EndNote, or tabular files.
 
-## Three independent histories
+## Paper card fields
 
-Search runs, analyses, and reviews are saved separately — each module in the sidebar shows its own history. Where history lives, how records are renamed, exported, or deleted, and what survives a reload: [Workspace and history](workspace.md).
+Each card on the **Results** tab displays the title, authors, publication year, venue, citation count, abstract (when provided by the source), **relevance score** (`0–10`), and a **Why it ranks** explanation summarizing how the paper relates to the research question.
 
-## Read a paper card
+Open the **⋯** menu on any card to **Open record** at the source URL, **Open PDF** when available, or view **Bibliographic details** (DOI, ISSN, volume/issue/pages, keywords, ranking table editions, and open-access license metadata).
 
-Results can include titles, authors, years, venues, abstracts, source links, identifiers, citation information, and relevance explanations. Availability depends on the source.
+::: info Note
+Relevance scores measure topical alignment between a paper's title/abstract and your question to help prioritize reading; evaluate study methodology and full-text evidence directly before citing.
+:::
 
-Relevance measures the match to **your question**. It is not a study-quality score or permission to cite a paper without reading it.
+## Journal rankings and conference acceptance {#journal-rankings-and-conference-acceptance}
 
-## Journal rankings and conference acceptance
+When a search completes, PaperSeek matches four categories of venue metadata (open **Bibliographic details** on a card to inspect editions and matching rules):
 
-Cards can carry two kinds of venue labels. Open **Details** for the full entry.
+- **CAS, JCR, and CCF rankings (via [ShowJCR](https://github.com/hitfyd/ShowJCR)):**
+  - **CAS tiers (`CAS Tier 1`–`4` and `Top`)** and **JCR quartiles (`Q1`–`Q4`) + Impact Factor (`IF`)** match by ISSN first, falling back to exact journal title when ISSN is unavailable (indicated in details).
+  - **CCF classes (`CCF A`, `B`, `C`)** match recommended computer-science conferences and journals by full venue name or standard abbreviation (such as `NeurIPS`); workshop papers do not receive main-track CCF labels.
+- **Chinese core journals (`PKU Core` and `CSSCI`):**
+  - Covers **PKU Core** (`北大核心`) and three separate CSSCI lists maintained by PaperSeek: **CSSCI source journals**, **CSSCI source collections** (`集刊`), and **CSSCI Extended** (`扩展版`), matched by Chinese journal title or former title. Shared base names lacking an edition suffix (such as `北京大学学报`) are left unlabeled to prevent ambiguous matches.
+- **OpenAlex open impact:**
+  - Displays a venue's 2-year mean citedness and h-index reported by OpenAlex alongside JCR `IF`.
+- **Conference acceptance (PaperHub & OpenReview):**
+  - Displays venue, year, and presentation tier (**Oral**, **Spotlight**, or **Poster**) for accepted main-track papers, NeurIPS Datasets & Benchmarks, and TMLR (excluding workshops and rejected, withdrawn, or under-review submissions).
 
-- **Journal and venue rankings**: CAS tier and Top (中科院分区), JCR quartile and Impact Factor, and the CCF class (A, B or C) of recommended conferences and journals, from [ShowJCR](https://github.com/hitfyd/ShowJCR). CAS and JCR are matched by ISSN, otherwise by the exact journal title; Details says when the title was used. CCF is matched by the venue's full name or its abbreviation, such as NeurIPS; workshops get no CCF class. Only the JCR figure is an Impact Factor; CAS tiers, JCR quartiles and CCF classes are rankings.
-- **Chinese core journals**: PKU Core (北大核心) and three separate CSSCI lists: CSSCI source journals, CSSCI source collections (集刊) and CSSCI Extended (扩展版), each with its edition. Details also show the edition. PaperSeek keeps this list. It has no ISSN, so it is matched by the Chinese journal title or a former title; brackets, full-width punctuation and a "(中英文)" marker do not count. A name shared by several journals, such as 北京大学学报 without its edition, gets no label.
-- **Open impact**: a journal's 2-year mean citedness and h-index from OpenAlex. It needs no import and is not an Impact Factor.
-- **Conference acceptance**: venue, year and Oral, Spotlight or Poster, from the PaperHub collection and OpenReview. Only papers a main conference track, NeurIPS Datasets & Benchmarks or TMLR accepted count; workshop, rejected, withdrawn and under-review submissions do not.
+### Updating or importing ranking tables locally
 
-Labels are added when a search finishes. The ShowJCR tables download from GitHub on the first search and stay on this computer; **Settings → Data sources → Journal rankings** shows their editions and **Update all** fetches them again; the PKU Core and CSSCI list downloads with them. The network proxy applies to these downloads. Where GitHub is unreachable, download the same file from ShowJCR (`FQBJCR2025-UTF8.csv`, `JCR2025-UTF8.csv`, `CCF2026-UTF8.csv`) and use **Import local file**. The PKU Core and CSSCI list imports from `.xlsx` or CSV with the columns 刊名, 收录 and 曾用名. Run a search again to label it with a new edition.
+ShowJCR and PKU Core / CSSCI tables download automatically from GitHub on the first search and are cached on disk (using any configured [network proxy](../reference/configuration.md#network-proxy)).
 
-## Open-access links
+- Check current editions or refresh tables under **Settings → Data sources → Journal rankings → Update all**.
+- **Offline local import:** If GitHub is unreachable, download `FQBJCR2025-UTF8.csv`, `JCR2025-UTF8.csv`, and `CCF2026-UTF8.csv` from [ShowJCR](https://github.com/hitfyd/ShowJCR) and upload them via **Import local file**. Custom PKU Core / CSSCI tables can be imported from UTF-8 `.csv` or `.xlsx` files containing the columns `刊名`, `收录`, and `曾用名`.
+- Updated tables apply to subsequent searches; use **Edit and run again** to apply updated labels to an earlier search.
 
-A card shows **PDF** when its source gave a PDF link. With a contact email saved under **Settings → Data sources → Open-access links**, each search also asks [Unpaywall](https://unpaywall.org) by DOI for a legal open copy of papers that have a DOI and no PDF link. A direct PDF becomes the card's **PDF** link; a copy that only has a web page shows as **Open access**. Details say whether it is the published version, an accepted manuscript or a submitted version, where it is hosted, and its license.
+## Open-access PDF lookup (Unpaywall)
 
-PaperSeek records the link and does not download the paper. Unpaywall needs no account, only the email, and leaving it empty turns the lookup off. Papers without a DOI, which includes most records from the Chinese databases, are not looked up.
+When a data source returns a direct PDF link, the card displays a **PDF** badge directly.
 
-## Filter, sort, and select
+To enable automatic lookup of legal open-access copies for other records with a DOI:
 
-Result controls search the returned set, apply available filters, and change the order. They do not issue a fresh external search.
+1. Open **Settings → Data sources → Open-access links** (or set `PAPERSEEK_UNPAYWALL_EMAIL` in the server environment).
+2. Enter and save a **Contact email** — [Unpaywall](https://unpaywall.org) requires an email parameter per request without registration or an API key (leaving the field empty disables lookups).
 
-**Journal** keeps papers in a CAS tier, CAS Top, a JCR quartile range, a CCF class range (A, A–B, A–C), PKU Core, CSSCI source journals, CSSCI source collections, or CSSCI Extended. **Accepted** keeps papers with conference acceptance, Oral only, or Oral and Spotlight. **By impact factor** sorts by JCR Impact Factor, then by OpenAlex open impact. Papers without a label are left out by these filters, not guessed.
+On subsequent searches, PaperSeek queries Unpaywall by DOI for records lacking a PDF URL: direct PDFs appear as **PDF**, repository or publisher landing pages appear as **Open access**, and **Bibliographic details** record the version type (published, accepted manuscript, or submitted version), host type, and license. PaperSeek stores the URL only and does not download full-text files.
 
-Select individual papers for a smaller export or a review, and check the selected count before continuing. **Select loaded** applies only to the currently loaded papers. Review creation requires 2–256 selected papers. Switching modules preserves the selection during this session.
+## Filtering, sorting, and selecting papers
 
-## Export
+Controls above the result list filter and sort the saved results of the current run locally without issuing new requests to external databases:
 
-| Format | Use |
-| --- | --- |
-| CSV | Spreadsheets and manual screening |
-| JSON | Structured downstream processing, including journal and acceptance labels |
-| BibTeX | Zotero, JabRef, LaTeX |
-| RIS | Zotero, EndNote, Mendeley |
-| Selected (any format) | Only the selected papers |
+- **Keyword search:** Filter across titles, authors, and abstracts.
+- **Score & Metadata:** Filter by minimum relevance score (`≥ 7`, `≥ 8`, `≥ 9`) or require **Has abstract**, **Has DOI**, or **Has PDF**.
+- **Journal & Accepted:** Filter by `CAS Tier 1` / `1–2` / `1–3`, `CAS Top`, `JCR Q1` / `Q1–Q2`, `CCF A` / `A–B` / `A–C`, `PKU Core`, any `CSSCI` list, or conference `Accepted` / `Oral` / `Oral or Spotlight`.
+- **Sort order:** Order results **By rank**, **By score**, **By citations**, **By year**, or **By impact factor** (ordered by JCR Impact Factor first, then OpenAlex 2-year mean citedness).
+- **Selection:** Select individual cards or click **Select loaded** to select all currently loaded items. Selecting one or more cards opens an action bar to **Export selected** or **Create review** (requires 2–256 selected papers with abstracts). Selections remain active across module switches within the current browser session.
 
-The **Export** menu groups complete and selected downloads. BibTeX and RIS mark journal articles, conference papers and preprints with their own entry types, carry volume, issue, pages and ISSN when the source provides them, and put conference acceptance (for example "ICLR 2025 Oral") in the note field. Journal rankings stay out of these files. A complete export covers the stored results, not just the visible page. Original-record links take you to the source; PaperSeek does not bulk-download paywalled text.
+## Exporting results
 
-[Review exports](reviews.md) use Markdown, Word, and BibTeX.
+Use **Export all** in the toolbar (which exports every stored record in the run, not only the currently loaded page) or **Export selected** in the selection bar:
 
-## Reopen history
+| Format | Target tools | Included fields |
+| --- | --- | --- |
+| **BibTeX** | Zotero, JabRef, Overleaf / LaTeX | `@article`, `@inproceedings`, or preprint entry types; volume, issue, pages, DOI, ISSN, and conference acceptance in `note` |
+| **RIS** | Zotero, EndNote, Mendeley | Standard bibliographic tags with volume/issue/pages and conference acceptance notes |
+| **CSV** | Excel, Google Sheets, tabular screening | Flat bibliographic columns, scores, and ranking explanations |
+| **JSON** | Scripts and data pipelines | Normalized paper objects including venue-ranking and conference-acceptance metadata |
 
-Community history belongs to the local database. Online history belongs to your account. [Signing in after an anonymous search](../online/privacy.md#search-without-signing-in) does not backfill it.
+For Markdown, Word (`.docx`), and BibTeX review exports, see [Literature reviews](reviews.md).
 
-A saved run retains its actual settings. Reopening it does not replace its model or budget with current defaults; older unrecorded fields remain unknown.
+## Managing search history
 
-You can delete finished history items after exporting anything you need. Active tasks must end first.
+Searches, bibliometric analyses, and reviews maintain separate history lists in the left sidebar:
 
-## Start a review
-
-Select at least two papers with useful abstracts, or create a review through **Reviews**. Follow the [outline and writing guide](reviews.md).
+- Reopening a saved run displays its stored results and original model/budget parameter snapshot.
+- Click **All** beside **Search history** to search questions, **Rename** display titles, **Export**, **Delete** individual completed runs, or **Clear finished** runs in bulk (active runs must finish or be stopped before deletion).
+- Community stores history in local SQLite; PaperSeek online stores history under your signed-in account (temporary [signed-out searches](../online/privacy.md#search-without-signing-in) remain in server memory only). For storage details, see [Workspace & history](workspace.md).

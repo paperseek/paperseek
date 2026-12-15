@@ -1,40 +1,40 @@
 # Your account
 
-An online account keeps your searches, analyses, reviews, saved keys, and credits together. The Community edition you install yourself does not need a PaperSeek account.
+An account on [paperseek.app](https://paperseek.app/) stores your search history, bibliometric analyses, review projects, saved API keys, and daily credits across browser sessions. *(Self-hosted Community installations operate locally and do not use a PaperSeek account.)*
 
-## Create an account
+## Register an account
 
-1. Click **Not signed in** at the bottom of the sidebar, then **Create account**.
-2. Enter your email address and send the verification code.
-3. Enter the six-digit code from the email.
-4. Set and confirm a password.
+1. Click **Not signed in** at the bottom-left of the sidebar and select **Create account**.
+2. Enter your email address and request a six-digit verification code.
+3. Enter the verification code received by email and set a password (minimum 8 characters, following any validation rules displayed in the form).
 
-Use at least eight characters, and follow any further requirements the form shows.
+## Sign in and link providers
 
-## Sign in
+Supported sign-in methods:
 
-Sign in with your email and password, with a one-time email code, or with GitHub, Hugging Face, or ModelScope when they are offered. Signing in with a provider only signs you in to PaperSeek; it does not let PaperSeek use that provider's models.
+- **Email and password**
+- **Email and one-time verification code**
+- **GitHub, Hugging Face, or ModelScope** OAuth when enabled in the sign-in dialog
 
-If you use more than one sign-in method, check the email and account ID in **Settings › User** before continuing. Two different email addresses do not share history.
+::: info Multiple sign-in methods
+Accounts are identified by email address; two distinct email addresses maintain separate workspaces and histories. After signing in, you can link or unlink GitHub, Hugging Face, and ModelScope under **Settings → User → Sign-in methods** so all methods resolve to the same account.
+:::
 
-## Settings › User
+## Account settings (`Settings → User`)
 
-Open it from the account menu (**Account & credits**) or from **Settings**.
+Open **Account & credits** from the bottom-left account menu (or navigate to **Settings → User**):
 
-- **Account** shows your email and account ID. The ID is masked; use **Show** or **Copy** when contacting support. It is not an API key.
-- **Credits** shows today's remaining credits, the refill time, and what each task uses. See [Service & credits](credits.md).
-- **Sign-in methods** links or unlinks GitHub, Hugging Face, and ModelScope, and sets a password for an account created without one. Unlinking keeps your history.
-- **Data management**:
-  - **Clear keys** deletes every model connection and data-source key saved to your account. Type `clear saved keys` to confirm. Submitted tasks are not affected.
-  - **Clear history** deletes all searches, analyses, and reviews with their exported files; type `clear` to confirm. Running tasks are stopped first. Credit records are kept. This cannot be undone.
+- **Account:** Displays your registered email address and masked account ID (use **Show** or **Copy** when providing your account ID to support).
+- **Credits:** Displays remaining daily credits, the scheduled refill time, and per-task credit rates — see [Service & credits](credits.md).
+- **Sign-in methods:** Link or unlink GitHub, Hugging Face, and ModelScope, or configure a password for an OAuth-created account. Unlinking an OAuth provider retains all saved workspace history.
+- **Data management:**
+  - **Clear keys:** Permanently deletes all model connections and data-source keys saved to your account (enter `clear saved keys` to confirm; tasks already submitted continue unaffected).
+  - **Clear history:** Stops active tasks and permanently deletes all searches, bibliometric analyses, reviews, and export files (enter `clear` to confirm; credit usage logs remain unchanged).
 
-Signing out does not stop tasks that are already running.
+Signing out of the browser leaves any already-running background tasks executing on the server.
 
-## Email or password problems
+## Email or password problems {#email-or-password-problems}
 
-- Check spam and the spelling of your email address.
-- Use the most recent code; requesting a new code can replace the earlier one.
-- If you forgot your password, choose **Email code** in the sign-in dialog. Signing in with a code does not change your password.
-- If saving the password fails, note the error and the time and try again. Never send your password or verification code to anyone, including support.
-
-A temporary error during registration is no reason to create several accounts. See [Troubleshooting](../reference/troubleshooting.md).
+- **Verification email delayed or missing:** Check your spam/junk folder and confirm the spelling of your email address. If multiple codes were requested, enter the **most recent** six-digit code (subsequent requests invalidate earlier codes).
+- **Password recovery:** Select **Email code** in the sign-in dialog to authenticate with a one-time verification code, then set or update your password under **Settings → User** if needed.
+- **Credential security:** Never send your password, email verification code, or API keys to anyone, including support; support requests require only your account ID and task ID. For additional diagnostics, see [Troubleshooting](../reference/troubleshooting.md).

@@ -1,42 +1,53 @@
 # HTTP API
 
-社区版在 `/api/v1` 下提供版本化 HTTP API。已安装服务的 `/openapi.json` 是完整字段与响应结构的依据。
+启动 `paperseek serve` 后，服务端在 `/api/v1` 路径下提供版本化 REST 与 Server-Sent Events（SSE）接口。访问运行实例的 `http://127.0.0.1:8765/openapi.json` 可获取完整的请求与响应 Schema 定义。
 
-## 提交任务
+## 1. 提交检索任务
 
-本地服务已配置好模型后：
+在服务端已完成模型连接配置（通过 Web **设置 → 模型 API** 保存，或设置了 `PAPERSEEK_LLM_*` 环境变量）后，向 `/api/v1/runs` 发送 `POST` 请求：
 
 ```sh
 curl -X POST http://127.0.0.1:8765/api/v1/runs \
   -H "Content-Type: application/json" \
-  -H "Idempotency-Key: example-search-001" \
-  -d '{"question":"How does open-source funding affect maintenance?","source":"openalex","search_budget":"fast"}'
+  -H "Idempotency-Key: search-2026-001" \
+  -d '{
+    "question": "不同资金支持机制如何影响开源软件的长期维护？",
+    "source": "openalex",
+    "search_budget": "fast"
+  }'
 ```
 
-接口以 HTTP **202** 返回任务快照，请保留其中的任务 ID。每次有意新建任务使用新的幂等键；仅在重试同一次提交时复用原键。
+接口返回 **HTTP 202 Accepted** 及任务快照 JSON，请记录其中的 `id`（即 `run_id`）。
 
-## 跟踪与读取任务
+- **幂等键（`Idempotency-Key`）**：每次新建检索任务应使用新的幂等键；仅在因网络超时重试同一次提交请求时复用相同的幂等键与请求体，以防重复创建任务。
 
-| 方法 | 路径 | 用途 |
+## 2. 查询状态、分页读取与导出
+
+| 方法 | 路径 | 说明 |
 | --- | --- | --- |
-| GET | `/api/v1/runs/{run_id}` | 当前快照 |
-| GET | `/api/v1/runs/{run_id}/events` | SSE 进度事件 |
-| POST | `/api/v1/runs/{run_id}/cancel` | 请求取消 |
-| GET | `/api/v1/runs/{run_id}/results` | 分页结果 |
-| GET | `/api/v1/runs/{run_id}/citation-map` | 引用图谱 |
-| GET | `/api/v1/runs/{run_id}/export?format=csv` | 完整导出 |
-| GET | `/api/v1/history` | 历史任务 |
+| `GET` | `/api/v1/runs/{run_id}` | 获取任务状态快照（`queued`、`running`、`cancelling`、`completed`、`completed_with_warnings`、`failed`、`cancelled`） |
+| `GET` | `/api/v1/runs/{run_id}/events` | 订阅 SSE 阶段与批处理实时事件流 |
+| `POST` | `/api/v1/runs/{run_id}/cancel` | 请求取消排队中或执行中的任务 |
+| `GET` | `/api/v1/runs/{run_id}/results` | 分页与条件过滤结果（支持 `query`、`min_score`、`metadata`、`journal`、`acceptance`、`sort`、`cursor`） |
+| `GET` | `/api/v1/runs/{run_id}/citation-map` | 获取 OpenAlex 引用图谱节点与边 |
+| `GET` | `/api/v1/runs/{run_id}/export?format=bibtex` | 导出全量结果，格式支持 `csv`、`json`、`bibtex`、`ris` |
+| `GET` | `/api/v1/history` | 分页读取历史检索记录 |
 
-OpenAPI 还描述了选中文献导出、产物、审计数据、历史删除和综述项目及任务接口。
+已选文献导出、运行审计信息、文献计量分析与网络生成、综述项目及生成任务等接口均包含在 `/openapi.json` 定义中。
 
-SSE 用于传输进度。断开时先获取任务快照，再恢复事件连接，不要仅为了恢复进度重复提交检索。取消是一个请求，正在执行的上游调用可能不会立即终止。
+### 示例：查询完成状态并导出 BibTeX
 
-## 实现客户端
+```sh
+# 轮询任务状态直至 completed 或 completed_with_warnings
+curl http://127.0.0.1:8765/api/v1/runs/<run_id>
 
-- 保存任务 ID 与事件序号，支持恢复。
-- 跟随响应分页，不假设一次读取全部结果。
-- 明确处理排队、执行、取消中和终态。
-- 显示安全错误码及可读信息，不暴露密钥或上游原始响应。
-- 将论文内容与生成文本视为数据，不作为可执行标记。
+# 下载完整 BibTeX 题录文件
+curl -OJ "http://127.0.0.1:8765/api/v1/runs/<run_id>/export?format=bibtex"
+```
 
-在线版共用检索契约，但另有认证、归属校验、服务模式与积分限制。匿名 BYOK 流程不能替代需要账户的持久化接口。集成时以对应部署的 schema 和认证流程为准。
+## 客户端实现建议
+
+- **SSE 断线恢复**：`/events` 仅作为持久化任务的实时进度传输通道；连接中断时应先调用 `GET /api/v1/runs/{run_id}` 同步当前状态，再按已接收的事件序号重连 `/events`，无需重新提交检索。
+- **游标分页读取**：`/results` 采用游标分页，需循环请求 `next_cursor` 直至返回 `null`（如需直接获取全量结果，可调用 `/export?format=json`）。
+- **主机名与同源策略**：`curl`、Python `httpx` 等非浏览器客户端可直接访问 `http://127.0.0.1:8765/api/v1/...`；通过浏览器前端或反向代理域名访问时，请按[网络访问与反向代理](../self-hosting/index.md#network-access)配置 `PAPERSEEK_ALLOWED_HOSTS`。
+- **文本安全渲染**：客户端展示文献元数据与模型生成文本时，应按纯文本转义渲染，不将其作为可执行 HTML 解析。

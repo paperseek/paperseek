@@ -1,58 +1,90 @@
 # Upgrade to 1.0.0
 
-Already running an earlier 1.0 beta? [Upgrade in place](#from-an-earlier-1-0-beta); no migration is needed.
+- **Upgrading from an earlier `1.0` beta release?** Follow [Upgrading from an earlier 1.0 beta](#from-an-earlier-1-0-beta) for an in-place update without manual database migration.
+- **Using [PaperSeek online](https://paperseek.app/)?** No local action is required — online accounts update automatically.
+- **Upgrading a local `0.2.x` installation?** Follow [Migrating from PaperSeek 0.2.x](#migrating-from-paperseek-0-2-x) below.
 
-Compared with 0.2, the 1.0 line is a complete architectural refactor with breaking changes to the Python runtime, frontend, local storage, and integrations. It provides an explicit user-data migration path; old Python imports, internal APIs, and frontend endpoints are not compatibility contracts. The rest of this guide moves a 0.2 installation to 1.0.0.
+---
 
-## What changes for a 0.2 installation
+## Upgrading from an earlier 1.0 beta {#from-an-earlier-1-0-beta}
 
-| Area | Requirement when upgrading from 0.2 |
+All earlier `1.0` beta installations upgrade in place; SQLite schema updates apply automatically on first startup.
+
+### Pre-upgrade configuration checks
+
+- **Model Base URL format:** Verify that `PAPERSEEK_LLM_BASE_URL` (and saved connections) contain a clean HTTP(S) URL without embedded `user:pass@` credentials, query parameters (`?...`), or fragments (`#...`). Supply API keys exclusively through `PAPERSEEK_LLM_API_KEY` or the connection key field.
+- **Allowed host names:** PaperSeek validates the HTTP `Host` header and answers to `localhost` and IP addresses by default. When accessing the workspace through a custom domain or LAN hostname (such as `papers.example.org` or `workstation.local`), add that name to `PAPERSEEK_ALLOWED_HOSTS` (see [Network access](index.md#network-access)).
+- **Docker host binding:** `compose.yaml` binds to `127.0.0.1:8765` by default. Set `PAPERSEEK_HOST=0.0.0.0` in `.env` (behind appropriate authentication or VPN access controls) if remote devices connect to the container.
+
+### Upgrade procedure
+
+1. **Stop processes and back up data:** Allow active searches and reviews to finish (or cancel them), stop `paperseek serve` / `worker` or the Docker container, and back up the entire data directory (`paperseek.db`, `artifacts/`, `credentials.master.key`, and `journal-metrics/`).
+2. **Install version `1.0.0`:**
+   - **Python (`pip`):**
+
+     ```sh
+     python -m pip install --upgrade "paperseek==1.0.0"
+     ```
+
+     *(If `paperseek-mcp` is installed, upgrade both packages together: `python -m pip install --upgrade "paperseek==1.0.0" "paperseek-mcp==1.0.0"`.)*
+   - **Docker Compose:** Set `PAPERSEEK_VERSION` to `1.0.0` in `.env` (and update `compose.yaml` from the `1.0.0` repository if upgrading from `beta1`), then run:
+
+     ```sh
+     docker compose pull
+     docker compose up -d
+     ```
+
+3. **Verify version:** Start the service and check `paperseek version`.
+
+### Post-upgrade behavior notes
+
+- **Task concurrency:** Up to 4 searches and reviews execute concurrently by default (configurable via `PAPERSEEK_MAX_CONCURRENT_RUNS`).
+- **Venue rankings & open-access links:** ShowJCR and PKU Core / CSSCI tables download automatically on the first search into `journal-metrics/` beside the database (honoring any configured [network proxy](../reference/configuration.md#network-proxy)). Searches completed prior to `beta5` retain their original records without venue labels — re-run a search to apply labels, and configure a contact email under **Settings → Data sources → Open-access links** to enable Unpaywall open-access PDF lookups.
+- **Unwritten review drafts from pre-`beta4`:** Review projects that have no written sections yet re-extract abstract evidence the next time an outline is generated; reviews with written sections retain existing evidence unchanged.
+
+---
+
+## Migrating from PaperSeek 0.2.x {#migrating-from-paperseek-0-2-x}
+
+Compared with `0.2.x`, PaperSeek `1.0.0` introduces a redesigned Python 3.12+ modular backend, Vue 3 workspace, `/api/v1` HTTP contract, and six-command CLI. Saved search history and `.env` configuration files migrate via dedicated `paperseek migrate` commands.
+
+| Area | Requirement when migrating from `0.2.x` |
 | --- | --- |
-| Runtime | Use Python 3.12 or newer; install into a fresh environment |
-| Entry points | Use `paperseek serve` and the current six-command CLI; update scripts that call retired commands |
-| Integrations | Update clients for `/api/v1`; install the same-version `paperseek-mcp` when needed |
-| Configuration | Convert supported old environment names once, review ignored values, then load the new names into the process |
-| Storage | Migrate the 0.2 database explicitly; new SQLite schema changes are managed by Alembic |
-| Running tasks | Finish or cancel old work before switching versions; do not assume an unfinished old task or checkpoint can resume under the new workflow |
+| **Python runtime** | Requires **Python 3.12 or newer** in a clean virtual environment |
+| **CLI entry points** | Use `paperseek serve`, `worker`, `search`, `doctor`, `migrate`, and `version` (update scripts referencing retired `0.2` commands) |
+| **API & MCP** | HTTP endpoints are served under `/api/v1`; install `"paperseek-mcp==1.0.0"` when MCP is required |
+| **Environment variables** | Convert `0.2` `.env` files once via `paperseek migrate --legacy-env` |
+| **SQLite database** | Migrate `0.2` databases explicitly via `paperseek migrate --from-v0.2` after stopping `0.2` processes |
 
-The new application separates the research core, task services, and deployment adapters. Saved runs now use worker leases, events, checkpoints, and artifacts. These changes are described in the [changelog](../changelog.md#v1-0-0-beta) and [architecture notes](../developers/contributing.md#architecture).
+### 1. Back up 0.2 data and install 1.0.0
 
-This guide covers a Community installation. Using PaperSeek online does not require running a local database migration.
+1. Complete or cancel active `0.2` tasks, stop the `0.2` server, and copy your old database and `.env` file to a backup location outside the repository tree.
+2. Create a new Python 3.12+ virtual environment and install `"paperseek==1.0.0"`.
 
-## Before upgrading
+### 2. Migrate the 0.2 SQLite database
 
-1. Finish or cancel active work, then stop the old application and any worker.
-2. Back up its database, artifacts, and configuration outside the checkout.
-3. Install 1.0.0 in a separate environment.
-4. Test the migrated copy before replacing the old installation.
-
-Keep the original backup until you have checked saved questions, result counts, and exports.
-
-## Migrate a 0.2 database
-
-Use explicit source, destination, and backup paths:
+Supply explicit source, destination, and backup paths so the original `0.2` database remains untouched during verification:
 
 ```sh
-paperseek migrate --from-v0.2 /backup/old-paperseek.db --database /data/paperseek/paperseek.db --backup /backup/old-paperseek.v02.db
+paperseek migrate \
+  --from-v0.2 /backup/old-paperseek.db \
+  --database /data/paperseek/paperseek.db \
+  --backup /backup/old-paperseek.v02.db
 ```
 
-Without a separate `--database`, the command targets the source path. Supplying an explicit destination makes a rehearsal easier to inspect.
+Inspect the migration report before switching your production service to `/data/paperseek/paperseek.db`.
 
-Review the migration report. Do not replace the original database with an unverified output.
+### 3. Convert the 0.2 environment file
 
-## Convert an old environment file
-
-Configuration conversion is a separate operation:
+Execute environment-variable conversion as a separate command (do not combine `--legacy-env` with `--from-v0.2` flags):
 
 ```sh
 paperseek migrate --legacy-env /backup/old.env --output-env /private/paperseek.env
 ```
 
-Inspect converted and ignored settings. The output is not automatically loaded by `paperseek serve`; export the current variables into its process environment or load them through your service manager.
+Review converted and `ignored_settings` entries in the report (variable names only; secret values are never printed). Export the resulting `PAPERSEEK_*` variables into your process environment or service manager (or pass `.env` to Docker Compose), and keep `.env` files and migration logs out of version control.
 
-Do not combine `--legacy-env` with database-migration flags. Keep real keys and migration reports outside Git.
-
-## Verify the new installation
+### 4. Verify the migrated installation
 
 ```sh
 paperseek version
@@ -60,32 +92,8 @@ paperseek doctor --database /data/paperseek/paperseek.db --json
 paperseek serve --database /data/paperseek/paperseek.db
 ```
 
-Open history, inspect a saved run, export its results, and make a small new search with your configured provider.
+Open `http://127.0.0.1:8765`, confirm migrated history records open and export as expected, and run a test `Fast` search with your configured LLM provider.
 
-## From an earlier 1.0 beta {#from-an-earlier-1-0-beta}
+## Rollback procedure
 
-You can upgrade a 1.0 beta in place. The database updates automatically on first start. Check `PAPERSEEK_LLM_BASE_URL` before restarting. It must be an HTTP(S) URL without credentials, query parameters or a fragment. Set the key separately in `PAPERSEEK_LLM_API_KEY`.
-
-1. Finish or cancel active work, stop the service and any worker, and back up the entire data directory, including the database, `artifacts/` and `credentials.master.key` if present. Keep the backup private.
-2. Install the new version:
-
-   ```sh
-   python -m pip install --upgrade "paperseek==1.0.0"
-   ```
-
-   Add `"paperseek-mcp==1.0.0"` to the same command if you use the MCP adapter. With Docker, set `PAPERSEEK_VERSION` to `1.0.0` in `.env`, then run `docker compose pull` and `docker compose up -d`.
-3. Start the service and check `paperseek version`.
-
-After the upgrade, up to four searches and reviews run at the same time; set `PAPERSEEK_MAX_CONCURRENT_RUNS` to change that. If your network needs a proxy to reach models or data sources, set it up in **Settings › General › Network proxy** or with the variables in [Network proxy](../reference/configuration.md#network-proxy).
-
-The journal ranking tables download from GitHub on the first search into a `journal-metrics` folder beside the database. Back it up with the database, or let it download again. Results saved before the upgrade have no venue labels; run a search again to label it.
-
-Reviews that have no written sections yet extract evidence again the next time you generate the outline, which uses your writing model once more. Reviews with written sections keep their evidence.
-
-The supplied `compose.yaml` publishes the port on 127.0.0.1 only. If you open PaperSeek from another device, take the new `compose.yaml`, set `PAPERSEEK_HOST=0.0.0.0` in `.env`, and protect access as described in [Network access](index.md#network-access).
-
-PaperSeek answers to `localhost` and to IP addresses. If you open it under a host name, for example a reverse proxy's domain or `my-computer.local`, set `PAPERSEEK_ALLOWED_HOSTS` to that name; see [Network access](index.md#network-access).
-
-## Roll back
-
-Stop the new processes first. Restore the complete pre-upgrade data and the corresponding old application environment. Do not point an older runtime at a database that has already been migrated forward.
+To revert to an earlier release, stop all `1.0.0` processes first and restore **both** the pre-upgrade data directory backup and the previous Python environment or container image tag. Never point an older PaperSeek runtime at a SQLite database that has already been migrated forward.

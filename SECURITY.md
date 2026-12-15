@@ -2,28 +2,23 @@
 
 ## Supported Versions
 
-PaperSeek is currently in beta. Security fixes target the latest `main` branch and the latest published package version, if any.
+Security fixes target the `main` branch and the latest published `1.0.x` release of `paperseek` and `paperseek-mcp`.
 
 ## Reporting a Vulnerability
 
-Please report security issues privately to:
+Please report security vulnerabilities privately by email:
 
 ```text
 support@paperseek.app
 ```
 
-Do not open a public issue for leaked credentials, account access problems, or vulnerabilities involving API keys.
+Please do not open public GitHub issues for security vulnerabilities, credential leaks, or account-access bugs.
 
-## Secrets Handling
+## How PaperSeek Handles Credentials
 
-- Unsaved Web form inputs live in browser memory and are lost on reload. In the model connection dialog, **Test connection** sends the draft to the server without saving the connection; **Save** persists it.
-- In the data-source configuration dialog, **Test connection** first saves the current key and options, then tests the saved configuration. A failed test or subsequently cancelling the dialog does not undo that save. The source table's **Test** and **Test all** use the configured credentials without saving a form draft.
-- Saving a model connection or data-source key persists it in the Community database. Secret values are encrypted with AES-GCM using `credentials.master.key` beside the database; connection metadata is also stored. Saved secrets survive page reloads and server restarts. Settings responses expose only key status and a masked suffix, not the saved plaintext key.
-- Submitted tasks may receive a separate encrypted credential copy for execution and recovery, including credentials submitted directly through the API. These per-run copies expire after 25 hours; clearing saved connections does not revoke credentials already copied to submitted tasks.
-- PaperSeek does not store API keys in browser `localStorage` or `sessionStorage`. Browser storage keeps preferences such as language and sidebar visibility; result caches and unsaved drafts are in memory. Clearing browser storage does not delete server-side saved secrets.
-- Manage saved connections and source keys in Settings, or use **Settings → User → Clear saved keys** to remove them together. Back up and protect the database, artifacts, and credential master key as one data directory.
-- CLI and MCP provider credentials come from process environment variables. Deployment `.env` files contain plaintext values and must be protected separately.
-- Do not commit `.env` files containing real credentials, local databases, credential master keys, build output, or caches.
-- Agent Skill files must not contain real API keys.
-
-PaperSeek does not bypass paywalls, download protected PDFs, or manage publisher/database login sessions.
+- **Local encryption at rest:** When you save a model connection, data-source key, or network proxy in Community **Settings**, secret values are encrypted with AES-GCM using `credentials.master.key` next to your SQLite database (`~/.paperseek/` by default). API responses return only key status and a masked suffix.
+- **Form testing behavior:** In the model connection dialog, **Test connection** tests your unsaved form draft in memory; click **Save** to persist it. In the data-source dialog, **Test connection** saves the entered key and options first so the configured source adapter can be probed.
+- **Per-task credential snapshots:** Running and queued tasks keep a temporary encrypted credential snapshot (expiring after 25 hours) for execution and recovery. Using **Settings → User → Clear saved keys** removes saved connections, source keys, and proxy URLs for future tasks without breaking tasks already in flight.
+- **Browser storage:** API keys are never written to `localStorage` or `sessionStorage`; browser storage holds only UI preferences such as language and sidebar state.
+- **Environment files & backups:** Protect `~/.paperseek/` (database, `artifacts/`, and `credentials.master.key`) and any deployment `.env` files with restricted filesystem permissions, and keep them out of version control.
+- **Publisher terms:** PaperSeek works with metadata, abstracts, and legal open-access links (such as Unpaywall and arXiv); it does not bypass paywalls, store publisher login sessions, or bulk-download restricted PDFs.

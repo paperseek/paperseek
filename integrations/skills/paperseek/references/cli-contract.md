@@ -1,6 +1,6 @@
-# PaperSeek CLI Contract
+# PaperSeek CLI Reference
 
-The v1.0.0 Community distribution exposes exactly six product commands:
+PaperSeek Community `1.0.0` provides six subcommands:
 
 ```text
 paperseek search
@@ -11,9 +11,9 @@ paperseek migrate
 paperseek version
 ```
 
-Use `paperseek COMMAND --help` as the installed authority. There is no implicit question command and no legacy `smoke`, `sources`, `history`, or `config` command.
+Run `paperseek <command> --help` to inspect all flags on the installed binary.
 
-## Search
+## `paperseek search`
 
 ```bash
 paperseek search "QUESTION" \
@@ -23,42 +23,52 @@ paperseek search "QUESTION" \
   --output json
 ```
 
-Supported sources are `openalex`, `arxiv`, `semanticscholar`, `pubmed`, `googlescholar`, `paperhub`, `crossref`, `wos`, `wanfang`, `nssd`, and `yiigle`. Optional functional switches include repeated `--field-id`, `--field-hint`, `--wos-db`, and `--citation-enabled`. LLM provider, API type, model, and base URL can be selected without placing a key on the command line; keys come from current environment configuration.
+- **`--source`:** `openalex`, `arxiv`, `semanticscholar`, `pubmed`, `googlescholar`, `paperhub`, `crossref`, `wos`, `wanfang`, `nssd`, or `yiigle`.
+- **`--search-budget`:** `fast`, `medium`, `high`, or `max`.
+- **Scope & citations:** `--field-id` (repeatable; supported by `openalex`, `arxiv`, and `wos`), `--field-hint "TEXT"` (for all other sources), `--wos-db`, and `--citation-enabled` / `--no-citation-enabled` (`openalex` only).
+- **Model overrides:** `--llm-provider`, `--llm-api-type`, `--llm-model`, `--llm-base-url`. API keys are always read from `PAPERSEEK_*` environment variables so secrets stay out of shell history.
+- **JSON output:** Contains `run_id`, `status`, `source`, `result_count`, `error_code`, `warnings`, and normalized `results`. When piped or redirected to a file, output uses ASCII `\uXXXX` escapes so Unicode titles and Chinese abstracts parse reliably across Windows and POSIX shells.
 
-Search uses the same submission normalizer, SQLite unit of work, artifact store, executor, and durable run state as the HTTP API. JSON output contains `run_id`, `status`, `source`, `result_count`, `error_code`, `warnings`, and normalized `results`. When redirected or captured it is ASCII with `\uXXXX` escapes, so it parses the same in any shell and code page.
-
-## Serve and worker
+## `paperseek serve` and `paperseek worker`
 
 ```bash
+# Default single-process local server (runs API + embedded worker)
 paperseek serve --database paperseek.db --host 127.0.0.1 --port 8765
+
+# Split API and worker processes sharing one SQLite database
 paperseek serve --database paperseek.db --no-worker
-paperseek worker --database paperseek.db --once
+paperseek worker --database paperseek.db
 ```
 
-`--no-worker` accepts durable submissions without starting an embedded executor. Run `paperseek worker` against the same SQLite database to claim them. Do not start both an embedded worker and a separate worker unintentionally.
+Pass `--no-worker` to `serve` whenever an external `paperseek worker` process manages execution on the same database (`--once` runs a single claim cycle and exits).
 
-## Doctor
+## `paperseek doctor`
 
 ```bash
 paperseek doctor --database paperseek.db --source openalex --json
 ```
 
-Doctor checks local environment, storage, and selected provider configuration without requiring live network success. Its report is structured and never returns secret values.
+Checks Python runtime, SQLite storage, and environment configuration offline without making paid API calls. Outputs structured status and setting names without secret values.
 
-## Migrate
+## `paperseek migrate`
 
 ```bash
+# Apply current Alembic schema migrations
 paperseek migrate --database paperseek.db
+
+# Migrate a v0.2 SQLite database
 paperseek migrate --from-v0.2 old.db --database paperseek.db --backup old.db.v0.2.backup
+
+# Convert a v0.2 .env file to 1.0 PAPERSEEK_* variable names
 paperseek migrate --legacy-env .env.v0.2 --output-env .env
 ```
 
-SQLite and environment migration are explicit, mutually exclusive operations. Existing targets are not silently overwritten. Unknown source names are listed in `ignored_settings` and ignored; unknown target names, target conflicts, and invalid input are rejected. Reports include names, never secret values.
+Database migration and `.env` conversion run as separate commands and refuse to overwrite existing target files silently. Reports list variable names only, never secret values.
 
-## Version
+## `paperseek version`
 
 ```bash
 paperseek version
 ```
 
-The independent `paperseek-mcp` package must use the exact same version as `paperseek`.
+Prints the installed version. When `paperseek-mcp` is used, install the matching version (`paperseek-mcp==1.0.0`).

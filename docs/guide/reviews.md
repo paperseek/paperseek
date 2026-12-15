@@ -1,73 +1,82 @@
 # Literature reviews
 
-**Experimental.** Turn selected abstract evidence into a thematic outline and an editable draft with citations.
+**Experimental.** Organize selected papers into an editable thematic outline and generate a section-by-section review draft in which every citation links back to verbatim quotes from the source abstract.
 
-The feature uses available papers and abstracts, not automatically read full-text PDFs. Check the draft against original research.
+::: warning Scope
+Review drafts are synthesized from available abstracts and bibliographic metadata rather than full-text PDFs. Always verify claims and citations against the original full-text papers before using them in academic writing.
+:::
 
-## Module and evidence
+## Review workspace tabs
 
-Review contains Papers, Outline, Draft, and Citation evidence. Expand the model controls within the review page to configure its model; it cannot change during generation. Its sidebar lists reviews only. Citation evidence brings together paragraph citations and paper relations. New reviews preserve available source-map snapshots; older reviews may still depend on the source search.
+Each review project contains four tabs:
 
-## 1. Choose a search
+- **Papers:** Selected papers included in the review and their abstract-evidence extraction status.
+- **Outline:** Editable sections, comparison dimensions, paragraph plans, supporting paper assignments, and excluded papers with recorded reasons.
+- **Draft:** Section prose, citation-style selector, inline editor and section rewriter, version history, and export options.
+- **Evidence:** Switch between **Claims in the draft** (each paragraph paired with its verbatim abstract quotes) and **Paper citations** (the source search's citation graph).
 
-Start from selected results, or choose **Reviews → New review** and an existing search.
+Expand the model configuration bar inside the review workspace to inspect or change its writing model whenever no generation job is active.
 
-Online reviews require login and a saved source search; Community stores them locally.
+## 1. Select a source search
 
-## 2. Set the scope
+Start from a search's **Results** page by selecting 2–256 papers with abstracts and clicking **Create review**, or open **Reviews → New review** in the sidebar and choose any completed search containing at least two papers.
 
-Provide a topic and select English or Chinese, a writing model, and Short, Standard, or Detailed.
+*(On PaperSeek online, creating a review requires signing in so drafts and versions can be stored under your account.)*
 
-Default chapter counts are **1, 3, and 6**, with a custom range of **1–14**. This is not a fixed word-count guarantee; the evidence and outline determine what can be written.
+## 2. Configure topic, language, and length
 
-Open **More options** to choose the paragraph count per chapter and the target paragraph length. Automatic paragraph counts follow the selected scope; custom counts allow **1–10 paragraphs per chapter**. For Chinese output, custom length is **100–1,500 characters** per paragraph; for English, **50–800 words**. These are writing targets, so check the generated outline and draft.
+In the **Writing** setup step, enter a specific **Review topic**, select **Output language** (English or Chinese), choose a **Writing model**, and pick a **Length** preset:
 
-Configure a writing model in Community or with your own key online, or choose an allowed model in PaperSeek Service.
+| Preset | Default sections | Recommended paper count |
+| --- | --- | --- |
+| **Short** | 1 section | ~8–20 papers |
+| **Standard** | 3 sections | ~20–45 papers |
+| **Detailed** | 6 sections | ~40–80 papers |
+| **Custom** | 1–14 sections | Estimated from total paragraph count |
+
+Expand **More options** to configure **Paragraphs per section** (`Auto` or `1–10`) and target **Paragraph length** (`Auto`, `Concise`, `Extended`, or a custom target of `50–800` English words / `100–1,500` Chinese characters). Sections and paragraphs remain editable after the outline is generated.
 
 ## 3. Select papers
 
-The length sets a suggested number of papers: about **8–20** for Short, **20–45** for Standard, and **40–80** for Detailed. Custom chapters or paragraphs are estimated from the paragraph count. Manual selection can use the whole search, up to **256 papers**; this is a limit, not a target.
+Only records that include an abstract can be selected (up to **256 papers** per review). Selecting a focused set of well-matched abstracts generally produces a clearer synthesis than selecting unrelated peripheral records.
 
-Tick papers yourself, or choose **Auto-select by topic**: the writing model considers the first **256 papers with usable abstracts in search-rank order**, picks papers that cover distinct themes, methods, and study populations, and gives a reason for each. You can still add or remove papers, including manually adding papers ranked beyond that range. Auto-select does not count as a writing task and uses no credits with PaperSeek Service.
+- **Auto-select by topic:** Click **Auto-select by topic** to have the writing model evaluate the first **256 papers with usable abstracts** (in search-rank order), select a subset covering distinct subtopics, methods, and study populations, and provide a selection reason for each paper.
+  - Auto-selection consumes **0 credits** on PaperSeek Service and can be adjusted manually afterwards (including adding papers ranked beyond the top 256).
+  - While auto-selection runs, you can navigate to other modules and return via the **Selecting** / **Ready to confirm** draft entry in the Reviews sidebar (retained in the active browser tab until saved or discarded).
+- **Venue filtering:** Each paper displays CAS, JCR, CCF, PKU Core / CSSCI, and conference acceptance badges from the source search. Use the **Journal** filter beside the search input to narrow by tier or class, then click **Select all with abstracts** to select the filtered records.
 
-Each paper shows its CCF class, CAS tier and JCR quartile, and its conference acceptance, when the search labelled them. **Journal** next to the search box narrows the list to a tier or class; **Select all with abstracts** then selects only the papers listed.
+Click **Generate outline** once paper selection is complete.
 
-Only papers with abstracts can be selected. More papers do not automatically mean better evidence. Records without meaningful research content may not contribute to the draft.
+## 4. Review and edit the outline
 
-You can switch modules while auto-selection runs. Return to Reviews and open the **Selecting / Ready to confirm** draft in the sidebar to recover the settings, selected papers, and reasons. This tab keeps one pending draft; refreshing, closing the page, or signing out clears it. **Stop waiting** ignores any later selection result but may not stop computation already running at the model provider. **Discard draft** clears the draft.
+Before drafting prose, PaperSeek extracts verifiable quotes from each abstract and constructs a structured outline:
 
-## 4. Check the outline
+- **Edit sections and paper assignments:** Modify section titles, writing goals, comparison points, or paragraph plans (each generated paragraph plan assigns up to **10 supporting papers**).
+- **Review excluded papers:** Selected papers not placed in the outline appear under **Papers left out of the outline** with an explanation (for example, an abstract lacking empirical findings or outside the review scope). Adding an excluded paper to any section's **Supporting papers** moves it back into the outline.
+- **Save or generate draft:** Click **Save outline** to save changes without starting generation, or click **Confirm outline and write** to generate the draft. Navigating away with unsaved outline changes triggers a confirmation dialog.
 
-Review the themes, chapter structure, paragraph plans, and assigned papers. Look for omitted perspectives and a scope broader than the evidence supports.
+## 5. Read, verify evidence, and revise
 
-Each generated paragraph plan has at most **10 papers**. Papers the outline does not use are listed under **Papers left out of the outline**, each with a reason. To bring one back, add it to a chapter's supporting papers; it then leaves the excluded list. A paper you remove from every chapter is recorded as removed by you.
+On the **Draft** tab:
 
-Use **Save outline** to save edits without starting a writing task. Use **Confirm outline and write** or **Save outline and write** when ready to generate the draft. Leaving with unsaved edits prompts you to keep editing or discard them.
-
-## 5. Read and revise
-
-Edit text, rewrite an individual section, and inspect available versions. A changed outline does not automatically make the old draft match it; check the current version and task state.
-
-Choose numbered or Harvard author–year citation display. Exports follow that choice.
-
-While writing, the model may leave out a planned paper if it gives a reason, for example that the paper does not address the paragraph's comparison or repeats another study. **Planned papers not cited** at the end of each chapter lists these papers and reasons. When the evidence check finds a reason doubtful, it is marked with an explanation.
-
-If an omission reason could not be checked, the draft is kept and that reason is marked as unchecked for manual review. An unfinished check does not mean the reason was accepted.
-
-Papers a paragraph cites without placing them beside a specific claim are listed under the paragraph as **Also cited, not placed beside a claim**. Exports keep this line.
-
-Evidence checks can flag missing or inconsistent support. They do not certify scientific truth. Read cited papers before relying on the claims.
-
-Evidence quotations retain the source abstract's wording and language, even when the draft uses another language. A quotation may be longer when a shorter supporting passage cannot be reliably identified. Check that it supports the stated observation; text that cannot be verified against the abstract is not usable evidence.
+- **Citation style:** Toggle **Citation style** between **Numeric `[1]`** and **Author–year** (Harvard format); exports use the currently active style.
+- **Edit or rewrite sections:** Click **Edit** to modify paragraph text and supporting abstract quotes directly, or click **Rewrite section** to regenerate a section with custom instructions (such as adding a methodological comparison or condensing length). Prior revisions remain available under **Versions**. *(If the outline is edited later, affected sections display a notice indicating they may need rewriting.)*
+- **Omitted and unanchored citations:**
+  - If the model omits a planned paper while writing a section, it records an explanation under **Planned papers not cited** at the end of the section. An automated check verifies each explanation against the abstract, flags questionable reasons, and marks any unverified items for manual inspection.
+  - Citations that could not be placed next to a specific sentence are listed beneath the paragraph under **Also cited, not placed beside a claim** and preserved in exports.
+- **Trace claims to source abstracts:** Open **Evidence → Claims in the draft** to inspect the exact supporting sentences quoted from each source abstract in its original language.
 
 ## 6. Export
 
-- **Markdown** for further editing.
-- **Word (.docx)** for document workflows.
-- **BibTeX** for the references.
+Export the draft from the **Draft** toolbar in three formats:
 
-## If generation stops
+- **Markdown (`.md`)** — structured headings, inline citations, and reference list.
+- **Word (`.docx`)** — formatted document for collaborative editing and review.
+- **BibTeX (`.bib`)** — bibliography entries for cited references.
 
-Inspect the current or latest task separately from the saved draft. A stopped task does not erase the outline or completed chapters. Model access, credit, timeouts, and structured-response errors can interrupt an outline or section. Fix the cause and retry the affected operation instead of creating duplicate reviews.
+## Handling interrupted generation
 
-Refreshing reconnects to saved state; it does not restart generation. Online writing shares the [execution queue](../online/index.md#when-your-task-is-queued) with searches.
+Outline preparation and section drafting save progress incrementally. If an upstream timeout, rate limit, or response-format error interrupts execution, the saved outline and completed sections are preserved:
+
+- When an individual section fails, resolving the model issue and retrying regenerates only missing or failed sections without duplicating the project.
+- Reloading the browser reconnects to the saved state without restarting generation.

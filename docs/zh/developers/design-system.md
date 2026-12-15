@@ -1,31 +1,29 @@
 # 界面规范
 
-工作区参考 [shadcn/ui](https://ui.shadcn.com/) 的 new-york 与 neutral 风格，使用原生 CSS 和 Vue 3 组件实现，不依赖 CSS 框架或 React 运行时。
+PaperSeek 工作区参考 [shadcn/ui](https://ui.shadcn.com/)（`new-york` 与 `neutral` 中性色调）的视觉设计，直接使用原生 CSS 变量与 Vue 3 组件实现，不依赖外部 CSS 框架或 React 运行时。
 
-## 文件归属
+## 样式与公共组件归属
 
-以下路径均相对于 `web/src`。
+以下路径均相对于 `web/src/`：
 
-| 层次 | 内容 | 文件 |
+| 层次 | 包含内容 | 文件路径 |
 | --- | --- | --- |
-| 设计变量 | 颜色、图表配色、圆角、阴影、字体，如 `--background`、`--muted-foreground`、`--radius-md` | `styles/ui.css` 的 `:root` |
-| 基础控件 | 按钮、输入、选择、卡片、徽标、标签、表格、列表、侧栏、统计与进度条 | `styles/ui.css` |
-| 外壳与浮层 | 滚动、侧栏收起、移动端抽屉、弹窗、菜单、列表框、提示与骨架屏 | `styles/app.css` |
-| 字体 | 自托管 Geist 与 Geist Mono，中文回退到系统无衬线字体 | `styles/fonts.css` |
-| 共享组件 | `UiSelect`、`UiMenu`、`UiSheet`、`AppDialog`、`Disclosure`、`StatusBadge`、`Toaster`、`Icon` | `components/` |
+| **设计变量（Tokens）** | 主题色、图表色板、圆角、阴影与字体栈（如 `--background`、`--muted-foreground`、`--radius-md`） | `styles/ui.css`（`:root`） |
+| **基础控件样式** | 按钮（`.btn`）、输入框（`.input`）、选择框（`.select`）、卡片（`.card`）、徽标、标签页、表格、列表、统计卡与进度条 | `styles/ui.css` |
+| **外壳与浮层** | 页面滚动容器、侧栏收起、移动端抽屉、对话框、下拉菜单、列表框、提示（Toast）与骨架屏 | `styles/app.css` |
+| **字体资源** | 自托管 `Geist` 与 `Geist Mono`，中文回退至系统无衬线字体 | `styles/fonts.css` |
+| **共享 Vue 组件** | `UiSelect`、`UiMenu`、`UiSheet`、`AppDialog`、`Disclosure`、`StatusBadge`、`Toaster`、`Icon` | `components/` |
 
-## 规则
+## 布局与样式规则
 
-- 复用设计变量，不在业务模块中硬编码颜色、圆角或阴影。
-- 新增类名前先复用基础样式（`.btn`、`.input`、`.select`、`.card`、`.field`、`.page`、`.hdr`）和共享组件。页面专属样式靠近页面代码放置，不在样式表末尾堆叠覆盖规则。
-- 正文与控件为 14px／20px，元数据为 12px。小于 900px 的屏幕将输入字号改为 16px，避免移动浏览器自动缩放。
-- 侧栏宽 288px，可完全收起；小于 900px 时使用抽屉。主内容区滚动，侧栏历史、弹窗、图谱及有界列表可各自滚动。
-- 不仅依靠颜色传递含义：错误、状态和选择还需文本或图标。网络图按节点角色分类着色，分布图使用蓝色图表配色。
-- 长篇综述保留适合阅读的字号和行高，不沿用密集卡片样式。
-- 工作区仅提供浅色主题。
+- **复用设计变量**：在业务组件中统一引用 `styles/ui.css` 定义的 CSS 变量，不硬编码颜色、圆角或阴影数值。
+- **复用基础控件与公共组件**：新增样式类前优先组合 `.btn`、`.input`、`.select`、`.card`、`.field`、`.page`、`.hdr` 及 `components/` 下的通用组件；页面专属样式就近写在对应组件内，不在全局样式表末尾堆叠覆盖规则。
+- **字号与移动端防缩放**：常规正文与控件采用 `14px` 字号 / `20px` 行高，辅助元数据为 `12px`；视口宽度小于 `900px` 时输入框字号自动切换为 `16px`，避免移动端浏览器聚焦输入框时自动放大页面。长篇综述正文保留适合长文阅读的字号与行高。
+- **侧栏与滚动区域**：桌面端侧栏宽度为 `288px` 并支持完全收起，视口小于 `900px` 时切换为抽屉浮层。主内容容器负责页面主滚动，侧栏历史列表、弹窗、图谱画布与定高列表可各自独立滚动。
+- **可访问性与色彩规范**：错误、状态与选中态除颜色外须同时配备文本或图标（引用图谱节点同时以几何形状区分角色）。网络图使用分类色板，分布柱状图使用蓝色图表色板。当前工作区仅提供浅色主题。
 
-在线版使用相同 Web 源码，因此共享视觉变更应在社区版完成。
+在线版共用 `web/src/` 前端代码，共享界面变更统一在本仓库完成。
 
-## 检查变更
+## 界面变更验证
 
-在 `web/` 中运行 `npm run typecheck`、`npm run build` 和 `npm run test:browser`，并在真实浏览器中检查桌面与手机宽度。
+在 `web/` 目录下执行 `npm run typecheck`、`npm run build` 与 `npm run test:browser`，并在实际浏览器中分别验证桌面端与手机端视口宽度下的显示效果。

@@ -1,32 +1,32 @@
 # PaperSeek online
 
-[Open PaperSeek](https://paperseek.app/) to search from your browser. The online edition shares the Community search workflow, results, bibliometrics, citation map, and experimental review workspace. PaperSeek online is in public beta.
+Access [paperseek.app](https://paperseek.app/) to use the PaperSeek workspace in the browser — search, results, bibliometrics, citation maps, and experimental literature reviews — without local installation. PaperSeek online is currently in public beta.
 
-New here? [Run your first search online](../get-started/online.md).
+> For a guided walkthrough, start with [Run your first search online](../get-started/online.md).
 
-## Two ways to run a task
+## Execution modes
 
-Switch at any time from the account menu at the bottom of the sidebar, or in **Settings › Model service**.
+Switch modes at any time from the account menu at the bottom of the left sidebar or under **Settings → Model service**:
 
-| | PaperSeek Service | Your own key |
+| Dimension | PaperSeek Service *(Default)* | Your own key (BYOK) |
 | --- | --- | --- |
-| Models | Provided by PaperSeek, chosen from a list | Your saved model connections |
-| Keys | None needed | Saved to your account in Settings |
-| Credits | Uses daily credits | No credits |
-| Account | Required | Required to save history; a signed-out temporary search is possible |
+| **Models** | Built-in models managed by PaperSeek | User-configured LLM, Embedding, Rerank, or System One connections |
+| **Data-source keys** | Managed for standard databases *(configure your own key for WoS or Wanfang)* | User-configured keys under **Settings → Data sources** *(arXiv, Crossref, and PaperHub require no key)* |
+| **Credits** | Consumes daily credits (`20/day` in public beta) | Consumes `0` credits — billed directly by your API providers |
+| **Account** | Sign-in required | Sign-in required to save history; temporary signed-out searches are supported |
 
-Model keys and data-source keys are separate. A model API key does not grant access to a literature database.
+Online documentation topics:
 
-- [Service & credits](credits.md) — task costs, refunds, and the daily refill.
-- [Your own keys](byok.md) — bring your own model and data-source keys.
-- [Data & privacy](privacy.md) — how keys are stored, and searching without an account.
-- [Your account](account.md) — sign-in methods and account settings.
+- [Service & credits](credits.md) — daily credit allowance, per-task credit rates, and automatic refunds on failed or cancelled runs.
+- [Your own keys](byok.md) — configuring your own LLM and scholarly database API keys.
+- [Your account](account.md) — email and OAuth sign-in, linked accounts, and clearing saved keys or history.
+- [Data & privacy](privacy.md) — server-side credential encryption and temporary signed-out search behavior.
 
-## When your task is queued
+## When your task is queued {#when-your-task-is-queued}
 
-The site limits how many tasks run at the same time. A queued task shows its position and starts automatically when there is room; there is no need to submit it again. You can leave the queue while waiting, which returns any credits.
+To maintain stable responsiveness across upstream providers, the service limits global concurrent executions. When capacity is occupied, a submitted search or review displays its queue position and starts automatically once a slot opens without requiring resubmission. Clicking **Leave queue** cancels the queued task and refunds any deducted credits.
 
-## Related
+## Related guides
 
-- [Search the literature](../guide/search.md) — questions, budgets, stages, and cancellation.
-- [Troubleshooting](../reference/troubleshooting.md) — symptoms, causes, and fixes.
+- [Search the literature](../guide/search.md) — formulating questions, selecting budgets, and monitoring execution stages.
+- [Troubleshooting](../reference/troubleshooting.md) — diagnosing API errors, queue waiting times, and account sign-in issues.
