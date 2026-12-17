@@ -76,6 +76,17 @@ a, button { -webkit-tap-highlight-color: transparent; }
 .VPDocAsideOutline .outline-link.active { font-weight: 600; }
 .VPDocFooter .pager-link { border-radius: 8px; }
 .VPFooter { font-size: 12px; }
+/* VitePress hides the site footer on guide pages by default. */
+.ps-site-layout .VPFooter.has-sidebar { display: block; }
+@media (min-width: 960px) {
+  .ps-site-layout .VPFooter.has-sidebar {
+    --gutter: max(0px, (100vw - var(--vp-layout-max-width)) / 2);
+    margin-inline: calc(var(--vp-sidebar-width) + var(--gutter)) var(--gutter);
+  }
+}
+html.ps-snap .VPFooter { scroll-snap-align: end; }
+.ps-cloud-partner { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 12px; margin-bottom: 12px; font-size: 13px; }
+.ps-cloud-partner a { display: inline-flex; align-items: center; min-height: 32px; }
 
 /* Website home: the same quiet surfaces and compact controls as the product. */
 .ps-home { color: var(--vp-c-text-1); font-size: 15px; line-height: 1.6; }

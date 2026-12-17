@@ -263,6 +263,17 @@ Web UI / CLI / HTTP API / MCP
 
 Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) for development setup and test suites, [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) for community standards, and [SECURITY.md](SECURITY.md) for private vulnerability reporting.
 
+## Cloud Infrastructure Partner
+
+<a href="https://discover.vultr.com/open-source">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/public/vultr-dark.svg">
+    <img src="docs/public/vultr.svg" width="134" alt="Vultr">
+  </picture>
+</a>
+
+Vultr provides cloud credits for PaperSeek through its [Open Source Credits Program](https://discover.vultr.com/open-source-credits).
+
 ## Acknowledgements and license
 
 PaperSeek is built with Python, FastAPI, httpx, Vue 3, and Vite, with documentation powered by VitePress and UI styling inspired by [shadcn/ui](https://ui.shadcn.com/).

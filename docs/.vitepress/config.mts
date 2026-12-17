@@ -95,7 +95,16 @@ function navigation(zh = false): DefaultTheme.Config {
     darkModeSwitchTitle: zh ? '切换为深色' : 'Switch to dark theme',
     langMenuLabel: zh ? '语言' : 'Language',
     skipToContentLabel: zh ? '跳到正文' : 'Skip to content',
-    footer: { message: zh ? '开放源码，自由探索。Apache-2.0 许可。' : 'Open source. Open to exploration. Apache-2.0 licensed.', copyright: '© 2026 PaperSeek contributors' }
+    footer: {
+      message: `<span class="ps-cloud-partner">
+        <span>${zh ? '云基础设施合作伙伴' : 'Cloud Infrastructure Partner'}</span>
+        <a href="https://discover.vultr.com/open-source" target="_blank" rel="sponsored noopener noreferrer">
+          <img class="ps-light-only" src="${base}vultr.svg" width="92" height="22" alt="Vultr">
+          <img class="ps-dark-only" src="${base}vultr-dark.svg" width="92" height="22" alt="Vultr">
+        </a>
+      </span>${zh ? '开放源码，自由探索。Apache-2.0 许可。' : 'Open source. Open to exploration. Apache-2.0 licensed.'}`,
+      copyright: '© 2026 PaperSeek contributors'
+    }
   }
 }
 
