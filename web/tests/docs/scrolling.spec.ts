@@ -11,13 +11,16 @@ test.beforeEach(async ({ page }) => {
 });
 
 for (const prefix of ['/', '/zh/']) {
-  test(`the footer opens the online service policies in the current language (${prefix})`, async ({ page }) => {
+  test(`the footer links to PaperSeek and opens policies in the current language (${prefix})`, async ({ page }) => {
     await page.goto(prefix);
     const footer = page.locator('.ps-footer');
     const partner = footer.getByRole('link', { name: /Vultr/ });
     await page.keyboard.press('End');
     await expect(partner).toBeInViewport();
     await expect(partner).toHaveAttribute('href', 'https://discover.vultr.com/open-source');
+    await expect(footer.getByRole('link', { name: 'GitHub', exact: true })).toHaveAttribute('href', 'https://github.com/paperseek/paperseek');
+    await expect(footer.getByRole('link', { name: 'X (@paperseekapp)' })).toHaveAttribute('href', 'https://x.com/paperseekapp');
+    await expect(footer.getByRole('link', { name: /Email PaperSeek|联系 PaperSeek/ })).toHaveAttribute('href', 'mailto:support@paperseek.app');
     await footer.locator(`a[href="${prefix}terms"]`).click();
     await expect(page.locator('.vp-doc h1')).toContainText(prefix === '/' ? 'Terms of Service' : '服务条款');
     await page.locator('.vp-doc').getByRole('link', { name: prefix === '/' ? 'Privacy Policy' : '隐私政策' }).click();

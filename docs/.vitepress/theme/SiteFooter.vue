@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useData, withBase } from 'vitepress'
-import { VPImage, VPSocialLink } from 'vitepress/theme'
+import { VPImage } from 'vitepress/theme'
 
 const { lang, theme } = useData()
 const zh = computed(() => lang.value.startsWith('zh'))
@@ -18,9 +18,13 @@ const repo = 'https://github.com/paperseek/paperseek'
           <a :href="link('')"><VPImage :image="theme.logo" width="158" height="20" /></a>
           <p>{{ t('An open-source workspace for finding papers, exploring citations, and writing literature reviews.', '在同一个开源工作台里检索文献、探索引用关系、撰写综述。') }}</p>
           <div class="social">
-            <VPSocialLink icon="github" :link="repo" aria-label="GitHub" />
-            <a :href="`${repo}/issues`" :aria-label="t('GitHub Issues', '反馈问题')">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="2" fill="currentColor" /></svg>
+            <a :href="repo" aria-label="GitHub" target="_blank" rel="noopener noreferrer">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 6v-3.9a3.4 3.4 0 0 0-.9-2.7c3-.3 6.2-1.5 6.2-6.9A5.4 5.4 0 0 0 18.8 5a5 5 0 0 0-.1-3.5S17.5 1.2 15 2.8a13.4 13.4 0 0 0-7 0C5.5 1.2 4.3 1.5 4.3 1.5A5 5 0 0 0 4.2 5a5.4 5.4 0 0 0-1.5 3.7c0 5.3 3.2 6.5 6.2 6.9A3.4 3.4 0 0 0 8 18.1V22"/>
+              </svg>
+            </a>
+            <a href="https://x.com/paperseekapp" aria-label="X (@paperseekapp)" target="_blank" rel="noopener noreferrer">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 3.5h5l12 17h-5zM3.5 20.5l7-7m3-3 7-7" /></svg>
             </a>
             <a href="mailto:support@paperseek.app" :aria-label="t('Email PaperSeek', '联系 PaperSeek')">
               <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4.5" width="20" height="15" rx="2.5" /><path d="m3 6 9 7 9-7" /></svg>
@@ -85,9 +89,9 @@ const repo = 'https://github.com/paperseek/paperseek'
 .columns > div:not(.brand) a:hover, .credits a:hover { text-decoration: underline; text-underline-offset: 4px; }
 .brand p { max-width: 268px; margin: 18px 0 12px; color: var(--vp-c-text-2); text-wrap: pretty; }
 .social { display: flex; gap: 6px; margin-left: -8px; }
-.social a { display: grid; place-items: center; width: 34px; height: 34px; font-size: 18px; color: var(--vp-c-text-2); }
+.social a { display: grid; place-items: center; width: 34px; height: 34px; color: var(--vp-c-text-2); }
 .social a:hover { color: var(--vp-c-text-1); }
-.social svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+.social svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .credits { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: clamp(36px, 4.5cqw, 72px); font-size: 13px; color: var(--vp-c-text-2); }
 .legal { display: flex; flex-wrap: wrap; gap: 8px 20px; }
 .ps-cloud-partner { display: inline-flex; align-items: center; gap: 12px; min-height: 36px; }
