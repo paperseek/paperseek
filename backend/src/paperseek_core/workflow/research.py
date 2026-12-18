@@ -148,15 +148,22 @@ class ResearchWorkflow:
         )
         provenance = selection.provenance_by_identity
         self.cancellation.raise_if_cancelled()
-        documents = selection.documents[:selection.selected_count]
+        labels = None
+
+        def start_labels(items):
+            nonlocal labels
+            # Spend the limited lookup budget in score order while reasons are written.
+            labels = asyncio.create_task(self._annotations(items))
+
         ranking_work = RankingPipeline(
             self.llm,
             self.observer,
             cancellation=self.cancellation,
+            on_scored=start_labels if self.enrichment else None,
         ).run(
             RankingRequest(
                 question=request.question,
-                documents=documents,
+                documents=selection.documents[:selection.selected_count],
                 plan_context=query.search_plan.audit_summary(),
                 provenance_by_identity=provenance,
                 batch_size=request.ranking_batch_size,
@@ -165,13 +172,12 @@ class ResearchWorkflow:
                 completed_batch_ids=resume.ranking_completed_batch_ids,
             )
         )
-        # Labels are keyed by document ID and can be fetched while scoring the same pool.
-        labels = asyncio.create_task(self._annotations(documents))
         try:
             ranking = await ranking_work
-            annotations = await labels
+            # A restored or unscored run may skip the reason writer entirely.
+            annotations = await labels if labels is not None else await self._annotations(ranking.items)
         finally:
-            if not labels.done():
+            if labels is not None and not labels.done():
                 labels.cancel()
                 await asyncio.gather(labels, return_exceptions=True)
         warnings = list(
@@ -235,13 +241,14 @@ class ResearchWorkflow:
         )
         return result
 
-    async def _annotations(self, documents) -> dict[str, dict[str, Any]]:
-        if self.enrichment is None or not documents:
+    async def _annotations(self, items) -> dict[str, dict[str, Any]]:
+        if self.enrichment is None or not items:
             return {}
-        self._event("enrichment.started", {"candidate_count": len(documents)})
+        self._event("enrichment.started", {"candidate_count": len(items)})
         try:
-            annotations = await self.enrichment.annotate(documents)
+            annotations = await self.enrichment.annotate([item.document for item in items])
         except asyncio.CancelledError:
+            self._event("enrichment.cancelled", {})
             raise
         except Exception as exc:  # Labels are optional; the ranked results stand without them.
             self._event("enrichment.failed", {"error": type(exc).__name__})

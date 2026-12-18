@@ -132,40 +132,44 @@ class M2CitationExpansionContractTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual([item.uid for item in selected], ["W16", "W17", "W18", "W19", "W8", "W9", "W0", "W1"])
         self.assertIs(selected[0], candidates[16])
 
-    async def test_enrichment_overlaps_ranking_and_is_cancelled_if_ranking_fails(self) -> None:
-        doc = record("W1")
+    async def test_enrichment_prioritizes_high_scores_and_stops_on_reason_cancellation(self) -> None:
+        docs = [record("W1"), record("W2")]
         query = QueryLoopResult(
             question="question", source="openalex", search_plan=SearchPlan(intent="test"),
-            final_query="test", total=1, retrieval_request=RetrievalRequest(question="question", query="test"),
+            final_query="test", total=2, retrieval_request=RetrievalRequest(question="question", query="test"),
         )
         started, stopped = asyncio.Event(), asyncio.Event()
 
         async def annotate(documents):
-            self.assertEqual(documents, [doc])
             started.set()
             try:
                 await asyncio.Event().wait()
             finally:
                 stopped.set()
 
-        async def rank(request):
+        async def reasons(*args, **kwargs):
             await asyncio.wait_for(started.wait(), 2)
-            raise RuntimeError("ranking failed")
+            raise asyncio.CancelledError
 
-        enrichment = AsyncMock()
+        enrichment, llm = AsyncMock(), AsyncMock()
         enrichment.annotate.side_effect = annotate
+        llm.chat_json.return_value = json.dumps({"scores": [[1, 1], [2, 10]]})
         observer = RecordingObserver()
-        workflow = ResearchWorkflow(llm=AsyncMock(), source=FixtureCitationSource([]),
+        workflow = ResearchWorkflow(llm=llm, source=FixtureCitationSource([]),
                                     observer=observer, enrichment=enrichment)
+        selection = CandidateSelectionResult(documents=docs, selected_count=2, provenance_by_identity={}, input_fingerprint="test")
         with (
             patch("paperseek_core.workflow.research.QueryLoopPipeline.run", return_value=query),
-            patch("paperseek_core.workflow.research.RetrievalPipeline.run", return_value=RetrievalResult(documents=[doc])),
-            patch("paperseek_core.workflow.research.RankingPipeline.run", side_effect=rank),
-            self.assertRaisesRegex(RuntimeError, "ranking failed"),
+            patch("paperseek_core.workflow.research.RetrievalPipeline.run", return_value=RetrievalResult(documents=docs)),
+            patch("paperseek_core.workflow.research.CandidateSelectionPipeline.run", return_value=selection),
+            patch("paperseek_core.ranking.RankingScorer.attach_reasons", side_effect=reasons),
+            self.assertRaises(asyncio.CancelledError),
         ):
             await workflow.run(ResearchWorkflowRequest(question="question", citation_enabled=False))
         self.assertTrue(stopped.is_set())
-        self.assertIn("enrichment.started", [event.event_type for event in observer.events])
+        enrichment.annotate.assert_awaited_once_with(docs[::-1])
+        self.assertEqual([event.event_type for event in observer.events if event.event_type.startswith("enrichment.")],
+                         ["enrichment.started", "enrichment.cancelled"])
 
     async def test_expanded_paper_reaches_full_ranking_pool_and_survives_resume(self) -> None:
         question = "durable research recovery"

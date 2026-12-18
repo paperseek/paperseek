@@ -187,7 +187,10 @@ const rankingSteps = computed<StepRow[]>(() => {
     }
   }
   if (lastPayload("enrichment.started")) {
-    const status = lastPayload("enrichment.failed") ? "degraded" : lastPayload("enrichment.completed") ? "done" : "current";
+    const status: StepStatus = lastPayload("enrichment.completed") ? "done"
+      : lastPayload("enrichment.failed") ? "degraded"
+      : lastPayload("enrichment.cancelled") || lastPayload("run.cancelled") || lastPayload("run.failed") ? "skipped"
+      : "current";
     rows.push({ id: "stepEnrichment", status, detail: "", progress: null });
   }
   return rows;
