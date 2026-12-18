@@ -258,6 +258,17 @@ Web 界面 / CLI / HTTP API / MCP
 
 欢迎提交文档修订、可复现的 Issue、数据源适配改进或功能 PR。本地开发与测试命令参见 [CONTRIBUTING.md](CONTRIBUTING.md)，社区行为准则参见 [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)，安全漏洞私密报告参见 [SECURITY.md](SECURITY.md)。
 
+## 云基础设施合作伙伴
+
+<a href="https://discover.vultr.com/open-source">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/public/vultr-dark.svg">
+    <img src="docs/public/vultr.svg" width="134" alt="Vultr">
+  </picture>
+</a>
+
+感谢 Vultr 通过[开源项目赞助计划](https://discover.vultr.com/open-source-credits)为 PaperSeek 提供云服务额度。
+
 ## 致谢与许可
 
 PaperSeek 基于 Python、FastAPI、httpx、Vue 3 与 Vite 构建，文档站使用 VitePress，界面设计参考 [shadcn/ui](https://ui.shadcn.com/)。

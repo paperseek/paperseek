@@ -48,10 +48,12 @@
 /* Large screens: the home page moves one full page at a time. */
 @media (min-width: 960px) and (min-height: 640px) {
   html.ps-snap { scroll-snap-type: y mandatory; scroll-padding-top: var(--vp-nav-height); }
-  html.ps-snap .ps-hero, html.ps-snap .ps-feature, html.ps-snap .ps-choice-section, html.ps-snap .ps-resources { scroll-snap-align: start; }
+  html.ps-snap .ps-hero, html.ps-snap .ps-feature { scroll-snap-align: start; }
   html.ps-snap .ps-feature { min-height: calc(100svh - var(--vp-nav-height)); padding: 40px 0; align-content: center; }
-  html.ps-snap .ps-choice-section { min-height: calc(100svh - var(--vp-nav-height)); display: flex; align-items: center; }
-  html.ps-snap .ps-choice-section > .ps-container { width: calc(100% - 80px); }
+  /* Leave room for the review demo's caption on shorter screens. */
+  @media (max-height: 740px) {
+    html.ps-snap .ps-feature { padding-block: 12px; row-gap: 36px; }
+  }
 }
 @media (max-width: 959px) {
   .ps-feature, .ps-feature.reverse { grid-template-columns: minmax(0, 1fr); gap: 34px; padding: 48px 0; }

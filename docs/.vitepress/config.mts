@@ -94,8 +94,7 @@ function navigation(zh = false): DefaultTheme.Config {
     lightModeSwitchTitle: zh ? '切换为浅色' : 'Switch to light theme',
     darkModeSwitchTitle: zh ? '切换为深色' : 'Switch to dark theme',
     langMenuLabel: zh ? '语言' : 'Language',
-    skipToContentLabel: zh ? '跳到正文' : 'Skip to content',
-    footer: { message: zh ? '开放源码，自由探索。Apache-2.0 许可。' : 'Open source. Open to exploration. Apache-2.0 licensed.', copyright: '© 2026 PaperSeek contributors' }
+    skipToContentLabel: zh ? '跳到正文' : 'Skip to content'
   }
 }
 

@@ -2,7 +2,7 @@
 // CSS scroll snapping (features.css) still aligns keyboard, scrollbar and resize scrolling; this handles the wheel,
 // which CSS alone snaps to the nearest page and would send a short scroll back where it started.
 const LARGE = '(min-width: 960px) and (min-height: 640px)'
-const SECTIONS = '.ps-hero, .ps-feature, .ps-choice-section, .ps-resources'
+const SECTIONS = '.ps-hero, .ps-feature'
 // A gesture has to travel this far before it turns the page. Trackpads (macOS especially) send stray 1–3 px
 // events from resting fingers and from the end of momentum; those must never move a whole section.
 const INTENT = 24

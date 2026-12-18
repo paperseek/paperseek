@@ -11,6 +11,48 @@ test.beforeEach(async ({ page }) => {
 });
 
 for (const prefix of ['/', '/zh/']) {
+  test(`the footer links to PaperSeek and opens policies in the current language (${prefix})`, async ({ page }) => {
+    await page.goto(prefix);
+    const footer = page.locator('.ps-footer');
+    const partner = footer.getByRole('link', { name: /Vultr/ });
+    await page.keyboard.press('End');
+    await expect(partner).toBeInViewport();
+    await expect(partner).toHaveAttribute('href', 'https://discover.vultr.com/open-source');
+    await expect(footer.getByRole('link', { name: 'GitHub', exact: true })).toHaveAttribute('href', 'https://github.com/paperseek/paperseek');
+    await expect(footer.getByRole('link', { name: 'X (@paperseekapp)' })).toHaveAttribute('href', 'https://x.com/paperseekapp');
+    await expect(footer.getByRole('link', { name: /Email PaperSeek|联系 PaperSeek/ })).toHaveAttribute('href', 'mailto:support@paperseek.app');
+    await footer.locator(`a[href="${prefix}terms"]`).click();
+    await expect(page.locator('.vp-doc h1')).toContainText(prefix === '/' ? 'Terms of Service' : '服务条款');
+    await page.locator('.vp-doc').getByRole('link', { name: prefix === '/' ? 'Privacy Policy' : '隐私政策' }).click();
+    await expect(page.locator('.vp-doc h1')).toContainText(prefix === '/' ? 'Privacy Policy' : '隐私政策');
+    await page.setViewportSize({ width: 320, height: 720 });
+    await expect(footer.locator(`a[href="${prefix}privacy"]`)).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  });
+
+  test(`one scroll from the setup options reveals the whole footer painting (${prefix})`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 640 });
+    await page.goto(prefix);
+    await page.waitForSelector('html.ps-snap');
+    await page.evaluate(() => document.fonts.ready);
+    const features = page.locator('.ps-feature');
+    await expect(features).toHaveCount(4);
+    const setup = features.last();
+    await expect.poll(() => features.evaluateAll(items => new Set(items.map(el => el.offsetHeight)).size)).toBe(1);
+    await setup.evaluate(el => el.scrollIntoView());
+    await expect(setup.locator('.ps-choice-grid')).toBeInViewport({ ratio: 0.99 });
+    await expect(setup.locator('.ps-resource-links')).toBeInViewport({ ratio: 0.99 });
+    const painting = page.locator('.ps-footer .seascape:visible');
+    await page.mouse.move(640, 480);
+    await page.mouse.wheel(0, 120);
+    await page.waitForTimeout(800); // Let the wheel gesture finish before reversing direction.
+    await expect(painting).toBeInViewport({ ratio: 0.99 });
+    await expect.poll(() => painting.evaluate(el => (el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+    await expect(page.locator('.ps-footer .columns')).toBeInViewport({ ratio: 0.99 });
+    await page.mouse.wheel(0, -120);
+    await expect(setup).toBeInViewport({ ratio: 0.99 });
+  });
+
   test(`home sections turn one page per scroll and ignore stray trackpad input (${prefix})`, async ({ page }) => {
     await page.goto(prefix);
     await expect(page.locator('.ps-home')).toBeVisible();

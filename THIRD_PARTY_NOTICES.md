@@ -75,6 +75,10 @@ The documentation is a separate Node project. Its assets are not required by the
 | Geist / Geist Mono | OFL-1.1 | Self-hosted documentation fonts. |
 | [Noto Sans SC](https://github.com/notofonts/noto-cjk) | OFL-1.1 | Self-hosted Chinese documentation font. |
 
+The Vultr logos in the READMEs and documentation footer are from the [official Vultr media kit](https://del1.vultrobjects.com/documents/vultr-media-kit.zip). They remain the property of their owner and are excluded from PaperSeek’s Apache-2.0 license.
+
+中英文 README 和文档站页脚中的 Vultr 标志取自官方媒体包，权利归原权利人所有，不适用 PaperSeek 的 Apache-2.0 许可证。
+
 ## Independent MCP adapter / 独立 MCP 适配器
 
 [The Python MCP SDK](https://github.com/modelcontextprotocol/python-sdk) is used by the separately installed `paperseek-mcp` package under its MIT license.
