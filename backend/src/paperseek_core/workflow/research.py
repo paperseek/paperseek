@@ -148,14 +148,15 @@ class ResearchWorkflow:
         )
         provenance = selection.provenance_by_identity
         self.cancellation.raise_if_cancelled()
-        ranking = await RankingPipeline(
+        documents = selection.documents[:selection.selected_count]
+        ranking_work = RankingPipeline(
             self.llm,
             self.observer,
             cancellation=self.cancellation,
         ).run(
             RankingRequest(
                 question=request.question,
-                documents=selection.documents[:selection.selected_count],
+                documents=documents,
                 plan_context=query.search_plan.audit_summary(),
                 provenance_by_identity=provenance,
                 batch_size=request.ranking_batch_size,
@@ -164,6 +165,15 @@ class ResearchWorkflow:
                 completed_batch_ids=resume.ranking_completed_batch_ids,
             )
         )
+        # Labels are keyed by document ID and can be fetched while scoring the same pool.
+        labels = asyncio.create_task(self._annotations(documents))
+        try:
+            ranking = await ranking_work
+            annotations = await labels
+        finally:
+            if not labels.done():
+                labels.cancel()
+                await asyncio.gather(labels, return_exceptions=True)
         warnings = list(
             dict.fromkeys(
                 [
@@ -175,7 +185,6 @@ class ResearchWorkflow:
                 ]
             )
         )
-        annotations = await self._annotations(ranking.items)
         self.cancellation.raise_if_cancelled()
         result = await asyncio.to_thread(FinalResultAssembler().assemble,
             ResearchAssemblyRequest(
@@ -226,11 +235,12 @@ class ResearchWorkflow:
         )
         return result
 
-    async def _annotations(self, items) -> dict[str, dict[str, Any]]:
-        if self.enrichment is None or not items:
+    async def _annotations(self, documents) -> dict[str, dict[str, Any]]:
+        if self.enrichment is None or not documents:
             return {}
+        self._event("enrichment.started", {"candidate_count": len(documents)})
         try:
-            annotations = await self.enrichment.annotate([item.document for item in items])
+            annotations = await self.enrichment.annotate(documents)
         except asyncio.CancelledError:
             raise
         except Exception as exc:  # Labels are optional; the ranked results stand without them.

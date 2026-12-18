@@ -132,6 +132,41 @@ class M2CitationExpansionContractTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual([item.uid for item in selected], ["W16", "W17", "W18", "W19", "W8", "W9", "W0", "W1"])
         self.assertIs(selected[0], candidates[16])
 
+    async def test_enrichment_overlaps_ranking_and_is_cancelled_if_ranking_fails(self) -> None:
+        doc = record("W1")
+        query = QueryLoopResult(
+            question="question", source="openalex", search_plan=SearchPlan(intent="test"),
+            final_query="test", total=1, retrieval_request=RetrievalRequest(question="question", query="test"),
+        )
+        started, stopped = asyncio.Event(), asyncio.Event()
+
+        async def annotate(documents):
+            self.assertEqual(documents, [doc])
+            started.set()
+            try:
+                await asyncio.Event().wait()
+            finally:
+                stopped.set()
+
+        async def rank(request):
+            await asyncio.wait_for(started.wait(), 2)
+            raise RuntimeError("ranking failed")
+
+        enrichment = AsyncMock()
+        enrichment.annotate.side_effect = annotate
+        observer = RecordingObserver()
+        workflow = ResearchWorkflow(llm=AsyncMock(), source=FixtureCitationSource([]),
+                                    observer=observer, enrichment=enrichment)
+        with (
+            patch("paperseek_core.workflow.research.QueryLoopPipeline.run", return_value=query),
+            patch("paperseek_core.workflow.research.RetrievalPipeline.run", return_value=RetrievalResult(documents=[doc])),
+            patch("paperseek_core.workflow.research.RankingPipeline.run", side_effect=rank),
+            self.assertRaisesRegex(RuntimeError, "ranking failed"),
+        ):
+            await workflow.run(ResearchWorkflowRequest(question="question", citation_enabled=False))
+        self.assertTrue(stopped.is_set())
+        self.assertIn("enrichment.started", [event.event_type for event in observer.events])
+
     async def test_expanded_paper_reaches_full_ranking_pool_and_survives_resume(self) -> None:
         question = "durable research recovery"
         base = [record(f"W{index}", title=f"Unrelated candidate {index}") for index in range(256)]

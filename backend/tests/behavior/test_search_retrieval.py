@@ -97,6 +97,24 @@ class M2MultiLaneRetrievalContractTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(resumed.documents), 5)
         self.assertEqual(len(resumed.bibliometric_corpus.papers), 12)
 
+    async def test_openalex_long_semantic_search_uses_plan_without_changing_other_lanes(self) -> None:
+        for length, intent, expected in [(1500, "plan", "文" * 1500), (1501, "plan", "plan"),
+                                         (9999, "x" * 2000, "x" * 1500)]:
+            with self.subTest(length=length):
+                params = []
+
+                def respond(request: httpx.Request) -> httpx.Response:
+                    params.append(request.url.params)
+                    return httpx.Response(200, json={"meta": {"count": 0}, "results": []})
+
+                async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as client:
+                    source = OpenAlexSource(transport=AsyncHttpTransport(client=client), api_key="fixture")
+                    request = RetrievalRequest(question="文" * length, query="ordinary", search_intent=intent)
+                    await RetrievalPipeline(source, RecordingObserver()).run(request)
+                self.assertEqual([p["search.semantic"] for p in params if "search.semantic" in p], [expected])
+                self.assertEqual([p["search"] for p in params if "search" in p], ["ordinary"] * 3)
+                self.assertEqual(request.question, "文" * length)
+
     async def test_openalex_semantic_reads_one_page_and_keeps_hard_field_restriction(self) -> None:
         for matching_count in (0, 2, 50):
             with self.subTest(matching_count=matching_count):
