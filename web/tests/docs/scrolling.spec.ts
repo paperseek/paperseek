@@ -11,6 +11,22 @@ test.beforeEach(async ({ page }) => {
 });
 
 for (const prefix of ['/', '/zh/']) {
+  test(`the footer opens the online service policies in the current language (${prefix})`, async ({ page }) => {
+    await page.goto(prefix);
+    const footer = page.locator('.ps-footer');
+    const partner = footer.getByRole('link', { name: /Vultr/ });
+    await page.keyboard.press('End');
+    await expect(partner).toBeInViewport();
+    await expect(partner).toHaveAttribute('href', 'https://discover.vultr.com/open-source');
+    await footer.locator(`a[href="${prefix}terms"]`).click();
+    await expect(page.locator('.vp-doc h1')).toContainText(prefix === '/' ? 'Terms of Service' : '服务条款');
+    await page.locator('.vp-doc').getByRole('link', { name: prefix === '/' ? 'Privacy Policy' : '隐私政策' }).click();
+    await expect(page.locator('.vp-doc h1')).toContainText(prefix === '/' ? 'Privacy Policy' : '隐私政策');
+    await page.setViewportSize({ width: 320, height: 720 });
+    await expect(footer.locator(`a[href="${prefix}privacy"]`)).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  });
+
   test(`home sections turn one page per scroll and ignore stray trackpad input (${prefix})`, async ({ page }) => {
     await page.goto(prefix);
     await expect(page.locator('.ps-home')).toBeVisible();

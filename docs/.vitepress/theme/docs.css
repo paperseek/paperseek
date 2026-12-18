@@ -114,7 +114,14 @@
 }
 @media (min-width: 1280px) {
   .ps-docs-layout .VPDoc .aside { max-width: 216px; padding-left: 32px; }
-  .ps-docs-layout .VPDoc .aside-container { width: 184px; padding-top: calc(var(--vp-nav-height) + 52px); }
+  /* Keep the outline inside the article as the site footer scrolls into view. */
+  .ps-docs-layout .VPDoc .aside-container {
+    position: sticky;
+    top: calc(var(--vp-nav-height) + 52px);
+    width: 184px;
+    height: calc(100vh - var(--vp-nav-height) - 52px);
+    padding-top: 0;
+  }
 }
 @media (min-width: 1440px) {
   .ps-docs-layout .VPSidebar { width: max(var(--vp-sidebar-width), calc((100vw - var(--vp-layout-max-width)) / 2 + var(--vp-sidebar-width))); }
