@@ -21,6 +21,10 @@ You can run an exploratory one-off search on `paperseek.app` without creating an
 
 ## Account history
 
-When signed in, searches, bibliometric analyses, and review projects are stored under your account so they can be reopened and exported across devices. To delete all stored records permanently, use **Settings → User → Clear history** (active tasks are stopped first; credit usage logs remain unchanged).
+Searches, bibliometric analyses, and reviews created while signed in are saved to your account so you can reopen and export them across devices. Vultr hosts the backend and stores this work in Tokyo, Japan.
+
+**Export important work promptly and keep your own copies.** We regularly back up user data to a separate server, but we cannot guarantee against data loss or promise a full recovery. Changes made since the last backup may be lost.
+
+Selecting **Settings → User → Clear history** stops active tasks and removes the history and export files from your workspace. Credit usage logs remain unchanged. Clearing history does not immediately erase copies in existing backups. See the [Privacy Policy](../privacy.md) for details.
 
 To keep all queries, database records, and credentials exclusively on your own hardware, deploy the self-hosted [Community edition](../self-hosting/index.md).

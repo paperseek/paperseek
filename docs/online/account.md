@@ -28,8 +28,8 @@ Open **Account & credits** from the bottom-left account menu (or navigate to **S
 - **Credits:** Displays remaining daily credits, the scheduled refill time, and per-task credit rates — see [Service & credits](credits.md).
 - **Sign-in methods:** Link or unlink GitHub, Hugging Face, and ModelScope, or configure a password for an OAuth-created account. Unlinking an OAuth provider retains all saved workspace history.
 - **Data management:**
-  - **Clear keys:** Permanently deletes all model connections and data-source keys saved to your account (enter `clear saved keys` to confirm; tasks already submitted continue unaffected).
-  - **Clear history:** Stops active tasks and permanently deletes all searches, bibliometric analyses, reviews, and export files (enter `clear` to confirm; credit usage logs remain unchanged).
+  - **Clear keys:** Removes all model connections and data-source keys saved to your account. Enter `clear saved keys` to confirm. Tasks already submitted continue unaffected.
+  - **Clear history:** Stops active tasks and removes all searches, bibliometric analyses, reviews, and export files from your workspace. Enter `clear` to confirm. This action cannot be undone. Credit usage logs remain unchanged. See [Data & privacy](privacy.md) for details on backups.
 
 Signing out of the browser leaves any already-running background tasks executing on the server.
 

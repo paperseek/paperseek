@@ -8,7 +8,7 @@ next: false
 
 # PaperSeek Privacy Policy
 
-Updated: October 21, 2026
+Updated: December 18, 2026
 
 This notice explains data handling for the PaperSeek online service at paperseek.app. The responsible operator is the PaperSeek Development Team, an informal group of project maintainers. Contact [support@paperseek.app](mailto:support@paperseek.app) about privacy or your data.
 
@@ -44,7 +44,7 @@ Hosting, authentication, email, and monitoring providers process the data necess
 
 ## 4. Where data is stored
 
-The backend, business database, and private task files are hosted on Oracle infrastructure in Tokyo, Japan. Supabase provides authentication and associated authentication state; research history is stored in our backend database and private files, not in Supabase's business storage.
+Vultr hosts the PaperSeek backend, application database, and private task files in Tokyo, Japan. Supabase handles authentication and maintains sign-in sessions. We store your research history in our backend database and private files. Supabase does not store your research history.
 
 Vercel serves the frontend through its global network. Authentication, email, AI, data-source, and monitoring providers may process information in other countries. Server location alone does not determine which privacy laws apply. Contact us for details of the providers and transfer arrangements relevant to your data. Any safeguards or consent required by applicable law must be addressed for the relevant transfer; reading or accepting this notice is not a substitute.
 
@@ -61,7 +61,8 @@ According to Vercel, neither tool uses tracking cookies. Web Analytics distingui
 - **Saved work and settings:** retained for your account until you remove them or request deletion. History deletion removes the relevant active workspace records and files; running tasks must stop first. Clearing history does not delete your account, saved API connections, or quota records. Saved keys can be removed separately in settings.
 - **Temporary work:** signed-out searches are held in server memory and normally expire about ten minutes after completion; a restart can remove them sooner. They are not saved as account history. Automatic paper-selection drafts remain in the current browser tab until discarded, refreshed, or cleared on sign-out; submitted review tasks are saved to account history.
 - **Account deletion:** currently requested by email, rather than through a dedicated self-service deletion button. We verify ownership, handle the request under applicable law, and explain any records that must remain for security or legal reasons.
-- **Operational records and backups:** logs, quota/security records, support messages, and backups are separate from workspace history. Retention depends on recovery needs, unresolved incidents or requests, and legal obligations. There is no single automatic deletion deadline covering all these systems, and deleting history does not immediately erase backup copies. Contact us for retention information relevant to a specific request.
+- **Backups:** We regularly back up user data to a separate server to help restore the service and recover data after a failure. Deleting workspace history does not immediately erase copies in existing backups.
+- **Retention periods:** Logs, quota and security records, support messages, and backups are separate from workspace history. Retention depends on recovery needs, unresolved incidents or requests, and legal obligations. There is no single automatic deletion deadline covering all these systems. Contact us for retention information relevant to a specific request.
 
 External providers may retain information under their own applicable terms. Deleting local browser storage alone does not delete saved server-side work.
 

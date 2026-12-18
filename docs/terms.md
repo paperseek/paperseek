@@ -8,7 +8,7 @@ next: false
 
 # PaperSeek Terms of Service
 
-Updated: October 21, 2026
+Updated: December 18, 2026
 
 These terms cover the free online service at paperseek.app, operated by the PaperSeek Development Team, an informal group of project maintainers. They do not replace the Apache License 2.0 that governs the [Community Edition](https://github.com/paperseek/paperseek), or apply to independently operated deployments.
 
@@ -22,7 +22,7 @@ You can register by email or an available third-party sign-in provider. Use an a
 
 PaperSeek helps with literature search, paper selection, reviews, and bibliometric analysis. The hosted service is currently free and experimental. Availability, models, data sources, features, and quotas may change as resources and providers change. Credits control access; they are not money or a purchased entitlement.
 
-We do not promise uninterrupted availability or a particular support response time. Export important work. Any future paid offering would require a separate, clear agreement before charging you.
+We do not promise uninterrupted availability or a particular support response time. Any future paid offering would require a separate, clear agreement before charging you.
 
 ## 3. Responsible use
 
@@ -57,7 +57,11 @@ We may restrict access for abuse, security incidents, legal requirements, or los
 
 ## 7. Availability and responsibility
 
-To the extent permitted by law, the service is provided “as is” and “as available,” without guarantees of completeness, accuracy, or fitness for a particular purpose. We do not guarantee that history will never be lost or that every relevant paper will be found.
+PaperSeek provides a free online service for everyday literature searches and research. We regularly back up user data to a separate server to reduce the risk of data loss.
+
+Even with regular backups, we cannot guarantee against data loss or promise a full recovery after a failure. For example, work added or changed since the last backup may be lost. Please export important search results, analyses, and reviews promptly and keep a copy outside your workspace.
+
+To the extent permitted by law, the service is provided “as is” and “as available,” without guarantees of completeness, accuracy, or fitness for a particular purpose. We do not guarantee that every relevant paper will be found.
 
 Nothing in these terms excludes liability or limits consumer, privacy, or other rights that cannot lawfully be excluded. Applicable law and dispute resolution follow the mandatory rules relevant to the circumstances. Please contact us first if something goes wrong.
 
