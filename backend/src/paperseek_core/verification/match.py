@@ -1,0 +1,184 @@
+from __future__ import annotations
+
+import re
+import unicodedata
+from difflib import SequenceMatcher
+from html import unescape
+from urllib.parse import quote, urlsplit
+
+from paperseek_core.models import CoreModel, PaperIdentifiers, PaperRecord, PaperSource
+from .lookup import FieldName
+from .parse import ARXIV, Reference, clean, doi_value
+
+CJK = re.compile(r"[\u3400-\u9fff]")
+
+
+class Evidence(CoreModel):
+    source: str
+    via: FieldName
+    title: str
+    authors: str
+    year: str
+    venue: str
+    doi: str
+    arxiv: str
+    pmid: str
+    volume: str
+    issue: str
+    pages: str
+    link: str
+    similarity: float
+    matches: list[str]
+    differences: list[str]
+    missing: list[str]
+
+
+def normalized(value: str) -> str:
+    text = unicodedata.normalize("NFKD", clean(value).casefold())
+    return "".join(char for char in text if char.isalnum() or char in "+#<>=≠")
+
+
+def distinctive(title: str) -> bool:
+    if CJK.search(title):
+        return len(normalized(title)) >= 8
+    return len(normalized(title)) >= 20 and len(title.split()) >= 4
+
+
+def _authors_agree(cited: str, authors: list[str], style: str) -> bool:
+    names = re.split(r";|&|、|\band\b|\bet al\b|等|(?<=\.),\s+|(?<=[\u3400-\u9fff]),", cited, flags=re.I)
+    if style == "gb":
+        names = re.split(r"[,;、]|\bet al\b|等", cited, flags=re.I)
+    elif style in {"chicago", "mla"} and names[0].count(",") > 1:
+        parts = names[0].split(",")
+        names = [",".join(parts[:2]), *parts[2:], *names[1:]]
+    names = [name.strip(" .,") for name in names if name.strip(" .,")]
+    if not names:
+        return False
+    for supplied, actual in zip(names, authors, strict=False):
+        if normalized(supplied) == normalized(actual):
+            continue
+        if CJK.search(actual):
+            return False
+        family = actual.split(",")[0] if "," in actual else actual.split()[-1]
+        given = actual.split(",", 1)[1].strip() if "," in actual else actual.rsplit(" ", 1)[0]
+        tokens = re.findall(r"[^\W_]+", supplied.casefold())
+        if not tokens:
+            return False
+        if "," in supplied:
+            surname, initials = supplied.split(",", 1)
+        elif normalized(tokens[0]) == normalized(family):
+            surname, initials = tokens[0], "".join(tokens[1:])
+        else:
+            surname, initials = tokens[-1], "".join(tokens[:-1])
+        if normalized(surname) != normalized(family):
+            return False
+        if given != actual and normalized(initials) and normalized(given)[:1] != normalized(initials)[:1]:
+            return False
+    return True
+
+
+def _venue_agrees(cited: str, venue: str) -> bool:
+    def aliases(value: str) -> set[str]:
+        return {normalized(value), normalized("".join(word[0] for word in value.split()))} - {""}
+    return normalized(cited) in aliases(venue) or normalized(venue) in aliases(cited)
+
+
+def _pages(value: object) -> str:
+    if isinstance(value, dict):
+        return "-".join(str(value[key]) for key in ("first_page", "last_page") if value.get(key))
+    return str(value) if isinstance(value, (int, str)) else ""
+
+
+def _page_range(value: str) -> str:
+    compact = re.sub(r"\s*[-–—]+\s*", "-", value)
+    match = re.fullmatch(r"(\d+)-(\d+)", compact)
+    if match and len(match[2]) < len(match[1]):
+        return match[1] + "-" + match[1][:-len(match[2])] + match[2]
+    return compact
+
+
+def _link(record: PaperRecord, identifiers: PaperIdentifiers, via: FieldName) -> str:
+    doi = doi_value(identifiers.doi)
+    if via == "arxiv" and ARXIV.fullmatch(identifiers.arxiv):
+        return "https://arxiv.org/abs/" + identifiers.arxiv
+    if via == "pmid" and identifiers.pmid.isdigit():
+        return f"https://pubmed.ncbi.nlm.nih.gov/{identifiers.pmid}/"
+    if doi:
+        return "https://doi.org/" + quote(doi, safe="/")
+    url = record.links.record if record.links else ""
+    try:
+        parts = urlsplit(url)
+        domains = ("openalex.org", "arxiv.org", "semanticscholar.org", "ncbi.nlm.nih.gov",
+                   "wanfangdata.com.cn", "nssd.cn", "ncpssd.cn")
+        if parts.scheme in {"http", "https"} and any(
+            parts.netloc == domain or parts.netloc.endswith("." + domain) for domain in domains
+        ) and not re.search(r"[\s\\@]", parts.netloc):
+            return url
+    except ValueError:
+        pass
+    return ""
+
+
+def compare(ref: Reference, record: PaperRecord, source: str, via: FieldName) -> Evidence:
+    identifiers = record.identifiers or PaperIdentifiers()
+    publication = record.source or PaperSource()
+    authors = [author.display_name.strip() for author in record.names.authors if author.display_name.strip()] if record.names else []
+    title = clean(unescape(re.sub(r"</?(?:[a-z]+:)?(?:i|b|sub|sup|italic|bold)>", "", record.title, flags=re.I)))
+    if title in {identifiers.doi, identifiers.pmid}:
+        title = ""
+    years = [str(publication.publish_year)] if publication.publish_year else []
+    for key in ("published-online", "published-print", "issued"):
+        date = record.raw.get(key)
+        if isinstance(date, dict) and (parts := date.get("date-parts")) and parts[0]:
+            year = str(parts[0][0])
+            if year.isdigit() and year not in years:
+                years.append(year)
+    cited_title, found_title = normalized(ref.title), normalized(title)
+    similarity = SequenceMatcher(None, cited_title[:512], found_title[:512]).ratio() if cited_title and found_title else 0
+    fields = dict(title=title[:2048], authors="; ".join(authors[:15])[:2048], year=" / ".join(years),
+                  venue=publication.source_title, volume=publication.volume, issue=publication.issue,
+                  pages=_pages(publication.pages), doi=doi_value(identifiers.doi),
+                  arxiv=identifiers.arxiv, pmid=identifiers.pmid)
+    matches, differences, missing = [], [], []
+    for name, observed in fields.items():
+        cited = getattr(ref, name)
+        if not cited:
+            continue
+        if not observed:
+            missing.append(name)
+            continue
+        same = normalized(cited) == normalized(observed)
+        if name == "authors":
+            same = _authors_agree(cited, authors, ref.style)
+        elif name == "year":
+            same = cited in years
+        elif name == "venue":
+            same = _venue_agrees(cited, observed)
+        elif name == "doi":
+            same = doi_value(cited) == observed
+        elif name == "arxiv":
+            same = cited.lower() in (observed.lower(), re.sub(r"v\d+$", "", observed.lower()))
+        elif name == "pages":
+            same = _page_range(cited) == _page_range(observed)
+        (matches if same else differences).append(name)
+    return Evidence(source=source, via=via, similarity=round(similarity, 4), matches=matches, differences=differences,
+                    missing=missing, link=_link(record, identifiers, via), **fields)
+
+
+def strong_match(item: Evidence) -> bool:
+    matches = set(item.matches)
+    if item.via != "title":
+        return "title" in matches or (
+            item.similarity >= 0.8 and "authors" in matches and bool(matches & {"year", "venue"})
+        )
+    if {"title", "authors", "year", "venue"} <= matches and {"volume", "pages"} & matches:
+        return True
+    return (
+        distinctive(item.title) and item.similarity >= 0.95 and "authors" in matches
+        and ("year" in matches or "venue" in matches)
+    )
+
+
+def ambiguous(records: list[Evidence]) -> bool:
+    dois = {item.doi for item in records if item.doi}
+    return len(dois) > 1 or len({normalized(item.title) for item in records}) > 1

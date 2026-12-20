@@ -49,20 +49,23 @@ class DataCiteSource:
         )
         self.last_response_info: dict[str, Any] = {}
 
+    def _user_agent(self) -> str:
+        agent = "paperseek/1.0"
+        if self.email.isascii() and re.fullmatch(r"[^\s@()]+@[^\s@()]+", self.email):
+            agent += f" (mailto:{self.email})"
+        return agent
+
     async def search(self, request: SourceSearchRequest) -> SourceSearchResult:
         query = request.query.strip()
         if not query:
             raise SourceError(self.name, "DataCite search query is empty.")
         limit = max(1, min(request.limit, self.capabilities.max_page_size))
         page = max(1, request.page)
-        agent = "paperseek/1.0"
-        if self.email.isascii() and re.fullmatch(r"[^\s@()]+@[^\s@()]+", self.email):
-            agent += f" (mailto:{self.email})"
         response, self.last_response_info = await self.transport.request(
             self.name, "GET", self.BASE_URL, query=query,
             params={"query": query, "page[size]": limit, "page[number]": page,
                     "sort": self.SORTS.get(request.lane, "relevance")},
-            headers={"Accept": "application/vnd.api+json", "User-Agent": agent},
+            headers={"Accept": "application/vnd.api+json", "User-Agent": self._user_agent()},
         )
         if response.status_code >= 400:
             raise SourceError(self.name, f"DataCite returned HTTP {response.status_code}.",

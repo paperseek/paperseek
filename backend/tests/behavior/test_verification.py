@@ -1,0 +1,224 @@
+from __future__ import annotations
+
+import asyncio
+from io import BytesIO
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import AsyncMock, patch
+
+import httpx
+from openpyxl import Workbook
+from starlette.testclient import TestClient
+
+from paperseek_community.api import create_app
+from paperseek_core.models import PaperAuthor, PaperIdentifiers, PaperNames, PaperRecord, PaperSource
+from paperseek_core.sources.arxiv import ArxivSource
+from paperseek_core.sources.crossref import CrossrefSource
+from paperseek_core.sources.datacite import DataCiteSource
+from paperseek_core.sources.http import AsyncHttpTransport
+from paperseek_core.sources.pubmed import PubMedSource
+from paperseek_core.verification.engine import title_sources, verify
+from paperseek_core.verification.imports import MAX_BYTES, preview
+from paperseek_core.verification.lookup import create_lookup
+from paperseek_core.verification.parse import Reference, assist, parse_line
+
+TITLE = "The evolution of life on earth"
+APA = f"Smith, J. (2020). {TITLE}. Science, 12(1), 19–24."
+DOI = "10.1234/example"
+
+
+def paper(title=TITLE, doi=DOI, year=2020, author="John Smith", **fields):
+    return PaperRecord(
+        uid=doi, title=title, identifiers=PaperIdentifiers(doi=doi),
+        names=PaperNames(authors=[PaperAuthor(display_name=author)]),
+        source=PaperSource(source_title="Science", publish_year=year, volume="12", issue="1", pages="19-24"),
+        **fields,
+    )
+
+
+class ImportTests(unittest.TestCase):
+    def test_mixed_styles(self):
+        lines = [APA, f'Smith, John. “{TITLE}.” Science, vol. 12, no. 1, 2020, pp. 19–24.',
+                 f'Smith, John. 2020. "{TITLE}." Science 12, no. 1 (2020): 19–24.',
+                 "[4] 张三, 李四. 计算机视觉研究综述[J]. 计算机学报, 2020, 12(1): 19–24."]
+        refs = preview("\n".join(lines).encode(), "txt").references
+        self.assertEqual([ref.style for ref in refs], ["apa", "mla", "chicago", "gb"])
+        self.assertEqual([ref.title for ref in refs], [TITLE] * 3 + ["计算机视觉研究综述"])
+        self.assertEqual([ref.raw for ref in refs], lines)
+        for ref in refs:
+            self.assertEqual((ref.year, ref.volume, ref.issue, ref.pages), ("2020", "12", "1", "19–24"))
+
+    def test_bare_and_linked_identifiers(self):
+        for raw, field, token in [
+            (DOI, "doi", DOI), ("1. https://doi.org/10.1234/Ab(C).", "doi", "10.1234/ab(c)"),
+            ("[5] https://arxiv.org/pdf/hep-th/9901001v2.pdf", "arxiv", "hep-th/9901001v2"),
+            ("https://pubmed.ncbi.nlm.nih.gov/12345/", "pmid", "12345"),
+        ]:
+            ref = parse_line(raw, 1)
+            self.assertEqual((ref.style, getattr(ref, field)), ("identifier", token))
+
+    def test_bibtex_and_ris(self):
+        raw = b'@string{j = "Nature"}\n@article{key,\n title = {An {AI} result}, author = "A and B", journal=j, year=2019}\n@misc{two,eprint={1706.03762}}'
+        first, second = preview(raw, "txt").references
+        self.assertEqual((first.title, first.venue, first.authors, first.key), ("An AI result", "Nature", "A; B", "key"))
+        self.assertEqual((first.row, second.row, second.arxiv), (2, 4, "1706.03762"))
+        ris = preview(b"TY  - JOUR\nAU  - Smith\nAU  - Jones\nTI  - Study\nDO  - 10.1234/Name\nER  -", "ris")
+        self.assertEqual((ris.references[0].doi, ris.references[0].authors), ("10.1234/name", "Smith; Jones"))
+
+    def test_spreadsheet(self):
+        workbook = Workbook()
+        workbook.active.append(["=123"])
+        workbook.create_sheet("Data").append(["ID", "引文"])
+        workbook["Data"].append(["X", APA])
+        output = BytesIO()
+        workbook.save(output)
+        result = preview(output.getvalue(), "xlsx", sheet=1, column=1)
+        self.assertEqual(result.sheets[1], "Data")
+        self.assertEqual(result.references[0].title, TITLE)
+        with self.assertRaisesRegex(ValueError, "formula_cell"):
+            preview(output.getvalue(), "xlsx")
+
+    def test_csv_and_limits(self):
+        result = preview('题名,作者,年份,DOI\n"文章,题名",王某,2020,10.1234/XYZ'.encode("gb18030"), "csv")
+        self.assertEqual(result.references[0].title, "文章,题名")
+        self.assertEqual(result.references[0].doi, "10.1234/xyz")
+        self.assertEqual(preview(b"other\tcitation\nx\tPMID:42\n", "tsv").references[0].pmid, "42")
+        for data in [b"", b"a\n" * 501, b"x" * (MAX_BYTES + 1)]:
+            with self.assertRaises(ValueError):
+                preview(data, "txt")
+
+
+class VerificationTests(unittest.IsolatedAsyncioTestCase):
+    async def test_short_titles_require_extra_coordinates_and_respect_style(self):
+        record = PaperRecord(
+            uid="test", title="Deep learning", identifiers=PaperIdentifiers(doi=DOI),
+            names=PaperNames(authors=[PaperAuthor(display_name=name) for name in
+                                     ["Yann LeCun", "Yoshua Bengio", "Geoffrey Hinton"]]),
+            source=PaperSource(source_title="Nature", publish_year=2015, volume="521", issue="7553",
+                               pages={"first_page": "436", "last_page": "444"}),
+        )
+        for raw in [
+            "LECUN Y, BENGIO Y, HINTON G. Deep learning[J]. Nature, 2015, 521(7553):436-444.",
+            'LeCun, Yann, Yoshua Bengio, and Geoffrey Hinton. "Deep Learning." Nature 521, no. 7553 (May 28, 2015): 436–44.',
+            "LeCun, Y., Bengio, Y., & Hinton, G. (2015). Deep learning. Nature, 521, 436–444.",
+            'LeCun, Yann, et al. “Deep Learning.” Nature, vol. 521, no. 7553, 2015, pp. 436–44.',
+        ]:
+            result = await verify(parse_line(raw, 1), AsyncMock(return_value=[record]))
+            self.assertEqual(result.verdict, "verified", result)
+        bare = await verify(parse_line("Deep learning", 1), AsyncMock(return_value=[record]))
+        self.assertEqual(bare.verdict, "inconclusive")
+
+    async def test_untrusted_input_does_not_set_lookup_urls_or_leak_failures(self):
+        ref = Reference(row=1, raw="arbitrary", doi="10.1234/../../untrusted")
+        lookup = AsyncMock()
+        invalid = await verify(ref, lookup)
+        lookup.assert_not_called()
+        self.assertIn("invalid_doi", invalid.issues)
+        rejected = await verify(parse_line(APA, 1), AsyncMock(side_effect=ValueError("secret input")))
+        self.assertNotIn("secret input", rejected.model_dump_json())
+        self.assertEqual(rejected.verdict, "inconclusive")
+
+    async def test_model_only_accepts_spans_and_cannot_supply_evidence(self):
+        ref = parse_line("Smith — the long title — 2020", 1)
+        llm = AsyncMock()
+        for output in [{"title": "Invented work"}, {"title": "the long title", "doi": DOI}, {"verdict": "verified"}]:
+            llm.chat_json.return_value = json.dumps(output)
+            self.assertEqual(await assist(ref, llm), ref)
+        llm.chat_json.return_value = json.dumps({"title": "the long title", "authors": "Smith"})
+        result = await verify(ref, AsyncMock(return_value=[]), use_model=True, llm=llm)
+        self.assertEqual((result.verdict, result.model, result.reference.title), ("inconclusive", "assisted", "the long title"))
+
+    async def test_id_and_title_consistency(self):
+        lookup = AsyncMock(return_value=[paper()])
+        result = await verify(parse_line(APA + " " + DOI, 1), lookup)
+        self.assertEqual(result.verdict, "verified")
+        lookup.assert_awaited_once_with("crossref", "doi", DOI)
+        self.assertEqual((await verify(parse_line(DOI, 1), lookup)).verdict, "identifier_only")
+        wrong = await verify(parse_line(APA.replace("2020", "2019") + " " + DOI, 1), lookup)
+        self.assertEqual(wrong.verdict, "metadata_mismatch")
+        self.assertIn("year", wrong.candidates[0].differences)
+        lookup.return_value = [paper(raw={"published-online": {"date-parts": [[2019]]}})]
+        result = await verify(parse_line(APA.replace("2020", "2019") + " " + DOI, 1), lookup)
+        self.assertEqual(result.verdict, "verified")
+
+    async def test_conflicting_doi_preserves_both_papers(self):
+        async def lookup(source, field, value):
+            return [paper("Some entirely unrelated article", author="Other")] if field == "doi" else [paper(doi="10.1234/correct")]
+        result = await verify(parse_line(APA + " " + DOI, 1), lookup)
+        self.assertEqual(result.verdict, "identifier_conflict")
+        self.assertEqual([item.doi for item in result.candidates[:2]], [DOI, "10.1234/correct"])
+
+    async def test_miss_recovery_and_ambiguity(self):
+        async def lookup(source, field, value):
+            return [] if field == "doi" else [paper(doi="10.1234/real")]
+        recovered = await verify(parse_line(APA + " " + DOI, 1), lookup)
+        self.assertEqual(recovered.verdict, "metadata_mismatch")
+        self.assertIn("unresolved_doi", recovered.issues)
+        ambiguous = await verify(parse_line(APA, 1), AsyncMock(return_value=[paper(), paper(doi="10.1234/other")]))
+        self.assertEqual(ambiguous.verdict, "inconclusive")
+        lookup = AsyncMock(return_value=[paper(author="Jane Doe")])
+        self.assertEqual((await verify(parse_line(APA, 1), lookup)).verdict, "inconclusive")
+        self.assertEqual((await verify(parse_line(APA, 1), AsyncMock(return_value=[paper()]))).verdict, "verified")
+
+    async def test_miss_needs_successful_coverage(self):
+        ref = parse_line(APA, 1)
+        self.assertEqual((await verify(ref, AsyncMock(return_value=[]))).verdict, "suspected_not_found")
+        for changes in [{"kind": "[M]"}, {"year": "2029"}, {"authors": ""}, {"doi": DOI}, {"uncertain": True}]:
+            result = await verify(ref.model_copy(update=changes), AsyncMock(return_value=[]))
+            self.assertEqual(result.verdict, "inconclusive")
+        result = await verify(ref, AsyncMock(side_effect=[[], TimeoutError(), []]))
+        self.assertEqual(result.verdict, "inconclusive")
+        self.assertEqual(result.checks[1].status, "unavailable")
+        with self.assertRaises(asyncio.CancelledError):
+            await verify(ref, AsyncMock(side_effect=asyncio.CancelledError()))
+
+    async def test_routing_and_empty_input(self):
+        self.assertEqual(title_sources(parse_line(APA, 1)), ("crossref", "openalex", "semanticscholar"))
+        for fields, provider in [({"kind": "dataset"}, "datacite"), ({"venue": "ICML"}, "arxiv"),
+                                 ({"title": "中文期刊"}, "nssd"), ({"pmid": "123"}, "pubmed")]:
+            self.assertEqual(title_sources(Reference(row=1, raw="x", **fields))[0], provider)
+        lookup = AsyncMock()
+        self.assertEqual((await verify(parse_line("!!!", 1), lookup)).verdict, "parse_failed")
+        lookup.assert_not_called()
+
+    async def test_identifiers_use_the_provider_apis(self):
+        calls = []
+        def respond(request):
+            calls.append(request)
+            if request.url.host == "api.crossref.org":
+                return httpx.Response(404)
+            if request.url.host == "api.datacite.org":
+                return httpx.Response(200, json={"data": {"id": DOI, "attributes": {"titles": [{"title": TITLE}]}}})
+            if request.url.host == "export.arxiv.org":
+                return httpx.Response(200, text='<feed xmlns="http://www.w3.org/2005/Atom"><entry>'
+                                      '<id>http://arxiv.org/abs/hep-th/9901001v2</id><title>Paper</title></entry></feed>')
+            return httpx.Response(200, json={"result": {"uids": ["42"], "42": {"uid": "42", "title": TITLE}}})
+
+        async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as client:
+            transport = AsyncHttpTransport(client=client)
+            sources = {"crossref": CrossrefSource(transport=transport), "datacite": DataCiteSource(transport=transport),
+                       "arxiv": ArxivSource(transport=transport, throttle_seconds=0), "pubmed": PubMedSource(transport=transport)}
+            for raw in [DOI, "arXiv:hep-th/9901001v2", "PMID:42"]:
+                result = await verify(parse_line(raw, 1), create_lookup(sources.get))
+                self.assertEqual(result.verdict, "identifier_only", result)
+        self.assertEqual(calls[0].url.path, "/works/" + DOI)
+        self.assertEqual(calls[1].url.path, "/dois/" + DOI)
+        self.assertEqual(calls[2].url.params.get("id_list"), "hep-th/9901001v2")
+        self.assertEqual(calls[3].url.params["id"], "42")
+
+
+class ApiTests(unittest.TestCase):
+    def test_preview_then_check(self):
+        with TemporaryDirectory() as temp, TestClient(create_app(Path(temp) / "test.db"), base_url="http://localhost") as client:
+            with patch("paperseek_community.api_routes.verification.create_lookup", return_value=AsyncMock(return_value=[paper()])) as lookup:
+                response = client.post("/api/v1/verification/preview?format=txt", content=APA.encode())
+                self.assertEqual(response.status_code, 200)
+                lookup.assert_not_called()
+                payload = {"reference": response.json()["references"][0]}
+                result = client.post("/api/v1/verification/check", json=payload)
+                self.assertEqual(result.json()["verdict"], "verified")
+                self.assertNotIn("raw", result.json()["candidates"][0])
+            self.assertEqual(client.post("/api/v1/verification/preview?format=xlsx", content=b"broken").status_code, 422)
+            self.assertEqual(client.post("/api/v1/verification/preview", content=b"." * (MAX_BYTES + 1)).status_code, 413)

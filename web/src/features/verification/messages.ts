@@ -1,0 +1,41 @@
+const labels: Record<string, [string, string]> = {
+  title: ["题名", "Title"], authors: ["作者", "Authors"], year: ["年份", "Year"], venue: ["出处", "Venue"],
+  doi: ["DOI", "DOI"], pmid: ["PMID", "PMID"], arxiv: ["arXiv", "arXiv"],
+  volume: ["卷", "Volume"], issue: ["期", "Issue"], pages: ["页码", "Pages"],
+  verified: ["已核实", "Verified"], metadata_mismatch: ["引文信息有出入", "Citation details differ"],
+  identifier_conflict: ["标识符冲突", "Identifier conflict"], identifier_only: ["仅确认标识符", "Identifier only"],
+  suspected_not_found: ["多源未找到 · 疑似虚构", "Not found across sources · Possibly fabricated"],
+  inconclusive: ["证据不足", "Inconclusive"], parse_failed: ["解析失败", "Could not parse"],
+  pending: ["待核验", "Pending"], checking: ["核验中", "Checking"], error: ["核验失败", "Check failed"],
+  found: ["找到记录", "Record found"], no_match: ["未匹配", "No match"], partial: ["待复核", "Partial match"],
+  unavailable: ["不可用", "Unavailable"], no_key: ["未配置密钥", "No key configured"], invalid: ["格式有误", "Invalid format"],
+  insufficient_fields: ["请核对题名，或补充作者、年份或 DOI。", "Check the title or add the authors, year or DOI."],
+  no_evidence: ["请核对原文出处、题名和 DOI。", "Check the publication, title and DOI against the original."],
+  different_records: ["标识符与题名或其他标识符指向不同记录", "The identifier and title or other identifiers suggest different records"],
+  fields_differ: ["请核对下方差异", "Review the differences below"],
+  incomplete: ["部分来源未完成查询", "Some lookups could not be completed"],
+  missing_metadata: ["来源记录不完整", "The source record is incomplete"],
+  ambiguous: ["无法唯一确认该文献", "The evidence does not uniquely identify a work"],
+  invalid_doi: ["DOI 格式有误", "Invalid DOI"], invalid_pmid: ["PMID 格式有误", "Invalid PMID"],
+  invalid_arxiv: ["arXiv 格式有误", "Invalid arXiv ID"],
+  unresolved_doi: ["DOI 未确认", "Unresolved DOI"], unresolved_pmid: ["PMID 未确认", "Unresolved PMID"],
+  unresolved_arxiv: ["arXiv 编号未确认", "Unresolved arXiv ID"],
+  model_assisted: ["AI 辅助识别", "Parsed with AI assistance"],
+  model_unavailable: ["如需 AI 辅助，请先在设置中添加模型。", "Add a model in Settings to use AI assistance."],
+  model_fallback: ["AI 未能识别这条引文，请核对题名和作者。", "AI could not read this citation. Check its title and authors."],
+  invalid_size: ["请提供不超过 5 MiB 的非空文件。", "Choose a non-empty file up to 5 MiB."],
+  invalid_count: ["每批请导入 1–500 条引文。", "Import 1–500 references at a time."],
+  formula_cell: ["请把 Excel 公式粘贴为值后再导入。", "Paste spreadsheet formulas as values before importing."],
+  long_field: ["单条引文过长，请缩短后重试。", "Shorten the long reference before importing."],
+  oversized_table: ["表格过大，请限制在 64 列、10,000 行以内。", "Limit the sheet to 64 columns and 10,000 rows."],
+  external_workbook: ["请移除宏和外部引用。", "Remove macros and external links."],
+  network: ["无法连接，请重试。", "Connection failed. Try again."],
+  invalid_references: ["导入失败，请检查文件格式、内容和列选择。", "Check the file format, contents and column selection."],
+};
+export function label(key: string, zh: boolean) {
+  return (labels[key] || labels.invalid_references)[zh ? 0 : 1];
+}
+export const sources: Record<string, string> = {
+  crossref: "Crossref", datacite: "DataCite", arxiv: "arXiv", pubmed: "PubMed", nssd: "NSSD",
+  wanfang: "Wanfang", openalex: "OpenAlex", semanticscholar: "Semantic Scholar",
+};

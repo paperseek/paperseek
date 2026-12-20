@@ -35,6 +35,12 @@ export interface components {
         "source_run_id" : string;
         "title" : string;
       };
+    "Check": {
+        "count" : number;
+        "source" : string;
+        "status" : "found" | "no_match" | "unavailable" | "no_key" | "invalid" | "partial";
+        "via" : "doi" | "arxiv" | "pmid" | "title";
+      };
     "CitationEdgeOutput": {
         "source" : string;
         "target" : string;
@@ -203,6 +209,25 @@ export interface components {
       };
     "ErrorResponse": {
         "error" : components["schemas"]["ErrorOutput"];
+      };
+    "Evidence": {
+        "arxiv" : string;
+        "authors" : string;
+        "differences" : Array<string>;
+        "doi" : string;
+        "issue" : string;
+        "link" : string;
+        "matches" : Array<string>;
+        "missing" : Array<string>;
+        "pages" : string;
+        "pmid" : string;
+        "similarity" : number;
+        "source" : string;
+        "title" : string;
+        "venue" : string;
+        "via" : "doi" | "arxiv" | "pmid" | "title";
+        "volume" : string;
+        "year" : string;
       };
     "EvidenceCard": {
         "evidence" : Array<components["schemas"]["ReviewEvidence"]>;
@@ -411,6 +436,24 @@ export interface components {
       };
     "RecordRename": {
         "title" : string;
+      };
+    "Reference": {
+        "arxiv"?: string;
+        "authors"?: string;
+        "doi"?: string;
+        "issue"?: string;
+        "key"?: string;
+        "kind"?: string;
+        "pages"?: string;
+        "pmid"?: string;
+        "raw" : string;
+        "row" : number;
+        "style"?: "auto" | "apa" | "mla" | "chicago" | "gb" | "structured" | "identifier";
+        "title"?: string;
+        "uncertain"?: boolean;
+        "venue"?: string;
+        "volume"?: string;
+        "year"?: string;
       };
     "RenderedReview": {
         "citation_style"?: "numeric" | "harvard";
@@ -840,6 +883,23 @@ export interface components {
         "status" : "untested" | "ok" | "failed";
         "tested_at"?: string | null;
       };
+    "VerificationPreview": {
+        "columns" : Array<string>;
+        "references" : Array<components["schemas"]["Reference"]>;
+        "sheets" : Array<string>;
+      };
+    "VerificationRequest": {
+        "reference" : components["schemas"]["Reference"];
+        "use_model"?: boolean;
+      };
+    "VerificationResult": {
+        "candidates" : Array<components["schemas"]["Evidence"]>;
+        "checks" : Array<components["schemas"]["Check"]>;
+        "issues" : Array<string>;
+        "model" : "off" | "unavailable" | "assisted" | "fallback";
+        "reference" : components["schemas"]["Reference"];
+        "verdict" : "verified" | "identifier_only" | "metadata_mismatch" | "identifier_conflict" | "suspected_not_found" | "inconclusive" | "parse_failed";
+      };
     "WorkspaceSettingsOutput": {
         "connections" : Array<components["schemas"]["ConnectionOutput"]>;
         "defaults" : components["schemas"]["DefaultsOutput"];
@@ -873,6 +933,7 @@ export type AnalysisDetail = components["schemas"]["AnalysisDetail"];
 export type AnalysisPage = components["schemas"]["AnalysisPage"];
 export type AnalysisRename = components["schemas"]["AnalysisRename"];
 export type AnalysisSummary = components["schemas"]["AnalysisSummary"];
+export type Check = components["schemas"]["Check"];
 export type CitationEdgeOutput = components["schemas"]["CitationEdgeOutput"];
 export type CitationMapOutput = components["schemas"]["CitationMapOutput"];
 export type CitationNodeOutput = components["schemas"]["CitationNodeOutput"];
@@ -897,6 +958,7 @@ export type EmbeddingRouteInput = components["schemas"]["EmbeddingRouteInput"];
 export type ErrorDetails = components["schemas"]["ErrorDetails"];
 export type ErrorOutput = components["schemas"]["ErrorOutput"];
 export type ErrorResponse = components["schemas"]["ErrorResponse"];
+export type Evidence = components["schemas"]["Evidence"];
 export type EvidenceCard = components["schemas"]["EvidenceCard"];
 export type HistoryClearResult = components["schemas"]["HistoryClearResult"];
 export type HistoryItem = components["schemas"]["HistoryItem"];
@@ -924,6 +986,7 @@ export type ProxySettingsOutput = components["schemas"]["ProxySettingsOutput"];
 export type QueueStatus = components["schemas"]["QueueStatus"];
 export type RankedVenue = components["schemas"]["RankedVenue"];
 export type RecordRename = components["schemas"]["RecordRename"];
+export type Reference = components["schemas"]["Reference"];
 export type RenderedReview = components["schemas"]["RenderedReview"];
 export type RenderedSection = components["schemas"]["RenderedSection"];
 export type RerankerRouteInput = components["schemas"]["RerankerRouteInput"];
@@ -971,6 +1034,9 @@ export type SourceSettingOutput = components["schemas"]["SourceSettingOutput"];
 export type SourceSettingsInput = components["schemas"]["SourceSettingsInput"];
 export type SupportFinding = components["schemas"]["SupportFinding"];
 export type TestOutput = components["schemas"]["TestOutput"];
+export type VerificationPreview = components["schemas"]["VerificationPreview"];
+export type VerificationRequest = components["schemas"]["VerificationRequest"];
+export type VerificationResult = components["schemas"]["VerificationResult"];
 export type WorkspaceSettingsOutput = components["schemas"]["WorkspaceSettingsOutput"];
 export type WorkspaceSummary = components["schemas"]["WorkspaceSummary"];
 export type WrittenSection = components["schemas"]["WrittenSection"];

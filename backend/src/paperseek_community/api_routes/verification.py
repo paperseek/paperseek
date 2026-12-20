@@ -1,0 +1,55 @@
+from __future__ import annotations
+
+from fastapi import FastAPI
+from fastapi.concurrency import run_in_threadpool
+
+from paperseek_app.settings import requires_key
+from paperseek_app.verification import VerificationRequest, register_verification_routes
+from paperseek_community.composition import build_source, deployment_source_key
+from paperseek_community.model_transport import create_http_client
+from paperseek_community.settings import CommunityDeploymentSettings
+from paperseek_community.workspace_settings import WorkspaceSettingsStore
+from paperseek_core.execution import NEVER_CANCELLED
+from paperseek_core.llm import HttpLLMAdapter
+from paperseek_core.sources import AsyncHttpTransport
+from paperseek_core.verification.engine import VerificationResult, title_sources, verify
+from paperseek_core.verification.lookup import create_lookup
+
+
+def register_community_verification(app: FastAPI, settings: CommunityDeploymentSettings,
+                                    workspace: WorkspaceSettingsStore) -> None:
+    def configuration(payload: VerificationRequest):
+        route, model_key = {}, ""
+        if payload.use_model and payload.reference.uncertain:
+            connection = workspace.defaults(settings)["search_llm"]
+            if connection:
+                route, model_key = workspace.connection_secret(connection, "llm")
+            elif settings.llm_api_key:
+                route = {"base_url": settings.llm_base_url, "api_type": settings.llm_api_type,
+                         "model": settings.llm_model, "provider": "deployment"}
+                model_key = settings.llm_api_key
+        names = {"crossref", "pubmed", *title_sources(payload.reference)}
+        if route:
+            names.update({"wanfang", "openalex", "semanticscholar"})
+        sources = {name: workspace.source_secret(name) for name in names if name not in {"nssd", "arxiv", "datacite"}}
+        return workspace.proxy_policy(settings), sources, route, model_key
+
+    async def check(_: WorkspaceSettingsStore, payload: VerificationRequest) -> VerificationResult:
+        proxy, sources, route, model_key = await run_in_threadpool(configuration, payload)
+        async with create_http_client([route], proxy) as client:
+            transport = AsyncHttpTransport(client=client)
+
+            def source(name: str):
+                key, contacts = sources.get(name, ("", {}))
+                if name == "wanfang" and not (key or deployment_source_key(name, settings)):
+                    return None
+                return build_source(name, transport, key, wos_db="", contacts=contacts, settings=settings)
+
+            llm = HttpLLMAdapter(
+                client=client, cancellation=NEVER_CANCELLED, api_type=route["api_type"],
+                base_url=route["base_url"], model=route["model"], api_key=model_key,
+                require_api_key=requires_key("llm", route["provider"]),
+            ) if route else None
+            return await verify(payload.reference, create_lookup(source), use_model=payload.use_model, llm=llm)
+
+    register_verification_routes(app, lambda: workspace, check)

@@ -32,6 +32,7 @@ PaperSeek 是一款面向学术调研场景的开源文献研究工作区。输�
 - [检索流程](#检索流程)
 - [支持的数据源](#支持的数据源)
 - [模型与排序](#模型与排序)
+- [文献核验](#文献核验)
 - [文献计量与综述](#文献计量与综述)
 - [CLI、MCP、HTTP API 与 Agent Skill](#climcphttp-api-与-agent-skill)
 - [社区版与在线版对比](#社区版与在线版对比)
@@ -163,6 +164,14 @@ Python 包位于 `backend/` 目录；如需修改 `web/` 目录下的前端源�
 
 详细配置说明参见[模型与排序指南](https://docs.paperseek.app/zh/guide/models)。
 
+## 文献核验
+
+从侧栏打开**文献核验**（`/verification`）。可逐行粘贴 APA、MLA、Chicago 或 GB/T 7714 引文，粘贴 BibTeX，或导入 TXT、BibTeX、RIS、CSV、TSV 和 Excel（.xlsx）文件。每批最多 500 条、5 MiB。表格一行一条，可使用完整引文列，也可将题名、作者、年份、DOI 等分列填写。选择工作表或引文列后，先预览并修正解析结果，再开始核验。
+
+DOI 由 Crossref 和 DataCite 查询，arXiv 编号和 PMID 分别由 arXiv、PubMed 查询。按题名检索时，还会根据语种和文献类型选择 OpenAlex、Semantic Scholar、NSSD 和万方（需配置密钥）。展开每条结果可比较原引文与各来源记录，并查看证据链接。即使通过题名找回正确文献，系统也会保留错误标识符指向的记录。
+
+可选择将难以识别的引文原文交给默认模型解析。核验期间可暂停、继续或重试。离开页面前，请将结果导出为 CSV 或 JSON。
+
 ## 文献计量与综述
 
 - **文献计量**：基于已完成检索实际获取并去重的完整候选集，统计发表年份趋势、期刊分区分布（中科院 / JCR / CCF）、高频作者、机构与国家/地区，支持按需计算关键词共现网络与文献耦合网络，无需额外调用语言模型。详见[文献计量](https://docs.paperseek.app/zh/guide/bibliometrics)。
@@ -282,6 +291,13 @@ PaperSeek 基于 Python、FastAPI、httpx、Vue 3 与 Vite 构建，文档站使
 - [paper-search-cli](https://github.com/dr-dumpling/paper-search-cli)：启发了命令行交互与文献检索工作流设计。
 - [openclaw-paper-search](https://github.com/Lloyd-Jahn/openclaw-paper-search)：启发了文献检索工具的组织方式。
 - [wosstarter_python_client](https://github.com/clarivate/wosstarter_python_client)：参考了 Web of Science Starter API 的调用方式。
+
+感谢以下项目公开源码与文献处理方法，为文献核验提供了设计参考。
+
+- [RefChecker](https://github.com/markrussinovich/refchecker) 启发了模型辅助提取与来源证据核验的分工。
+- [paper-preflight](https://github.com/Fanglei-Liu/paper-preflight) 为标识符直查、题名补查和同名文献消歧提供了参考。
+- [refaudit](https://github.com/uw-share-lab/refaudit) 启发了对未找到记录和服务不可用的区分，以及标识符冲突证据的保留。
+- [AnyStyle](https://github.com/inukshuk/anystyle) 为引文字段解析与规范化分步处理提供了参考。
 
 第三方依赖与署名说明参见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 

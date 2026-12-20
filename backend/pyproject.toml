@@ -29,9 +29,12 @@ classifiers = [
 ]
 dependencies = [
     "alembic==1.19.1",
+    "bibtexparser==2.1.0",
     "cryptography==50.0.2",
+    "defusedxml==0.7.1",
     "fastapi==0.141.1",
     "httpx==0.28.1",
+    "openpyxl==3.1.5",
     "pydantic==2.14.4",
     "python-docx==1.2.0",
     "sqlalchemy==2.0.51",

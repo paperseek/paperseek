@@ -192,7 +192,6 @@ function tabLabel(step: Tab) {
           </template>
           <span v-else-if="tab === 'evidence'" class="sm muted row" style="gap: 4px">
             <RouterLink class="link" :to="`/runs/${review.source_run_id}/results`">{{ u("sourceSearch") }}</RouterLink>
-            <button class="btn btn-ghost btn-icon btn-xs" type="button" :aria-label="u('explain')" :title="u('relationNote')" style="width: 24px; height: 24px"><Icon name="info" size="sm" /></button>
           </span>
         </div>
       </div>
