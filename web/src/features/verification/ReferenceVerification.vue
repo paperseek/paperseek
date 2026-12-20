@@ -37,7 +37,9 @@ watch(lastPage, limit => { page.value = Math.min(page.value, limit); });
 watch(counts, totals => { if (!totals[filter.value]) filter.value = ""; });
 
 function chooseFile(event: Event) {
-  file.value = (event.target as HTMLInputElement).files?.[0];
+  const picker = event.target as HTMLInputElement;
+  file.value = picker.files?.[0];
+  picker.value = "";  // Lets the same file be chosen again after it is removed.
   reset();
 }
 function clear() {

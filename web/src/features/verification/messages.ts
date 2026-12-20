@@ -28,6 +28,7 @@ const labels: Record<string, [string, string]> = {
   formula_cell: ["请把 Excel 公式粘贴为值后再导入。", "Paste spreadsheet formulas as values before importing."],
   long_field: ["单条引文过长，请缩短后重试。", "Shorten the long reference before importing."],
   oversized_table: ["表格过大，请限制在 64 列、10,000 行以内。", "Limit the sheet to 64 columns and 10,000 rows."],
+  oversized_workbook: ["工作簿过大，请删减工作表或内容后重试。", "The workbook is too large. Remove sheets or content and try again."],
   external_workbook: ["请移除宏和外部引用。", "Remove macros and external links."],
   network: ["无法连接，请重试。", "Connection failed. Try again."],
   invalid_references: ["导入失败，请检查文件格式、内容和列选择。", "Check the file format, contents and column selection."],

@@ -47,6 +47,7 @@ test("sheet and column selection re-preview the original file in English", async
     return route.fulfill({ json: { references: [{ row: 2, raw: "sample" }], sheets: ["A", "B"], columns: ["ID", "Ref"] } });
   });
   await page.locator('input[type="file"]').setInputFiles({ name: "input.xlsx", mimeType: "application/octet-stream", buffer: Buffer.from("fixture") });
+  await expect(page.locator('input[type="file"]')).toHaveValue("");  // The same file can be chosen again after Remove.
   await page.getByRole("button", { name: "Preview references" }).click();
   await page.getByRole("combobox", { name: /Sheet/ }).selectOption("1");
   await page.getByRole("combobox", { name: /Citation column/ }).selectOption("1");
