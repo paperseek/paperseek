@@ -22,7 +22,7 @@ PaperSeek integrates **12 scholarly databases** covering international and Chine
 ### Access requirements by edition
 
 - **Community edition:** **arXiv**, **Crossref**, **DataCite**, **PaperHub**, **NSSD**, and **Chinese Medical Journals** require no API key; **OpenAlex**, **PubMed**, and **Semantic Scholar** also operate without a key, though configuring a free OpenAlex or NCBI key is recommended for frequent searches to avoid shared public rate limits.
-- **PaperSeek online (`PaperSeek Service`):** Standard sources are managed automatically; to query **Web of Science** or **Wanfang Data**, save your own API key under **Settings → Model service**.
+- **PaperSeek online (`PaperSeek Service`):** Standard sources are managed automatically; to query **Web of Science** or **Wanfang Data**, save your own API key under **Settings → Data sources**.
 - **PaperSeek online (`Your own key`):** Save your own key under **Settings → Data sources** for every key-capable database you use (arXiv, Crossref, DataCite, and PaperHub require no key).
 
 ## Source selection guide

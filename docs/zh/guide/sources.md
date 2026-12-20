@@ -22,7 +22,7 @@ PaperSeek 集成了 **12 个中英文学术数据库**。不同数据源在学�
 ### 各版本密钥规则
 
 - **社区版（本地 / 自部署）**：**arXiv**、**Crossref**、**DataCite**、**PaperHub**、**国家哲社科**与**中华医学期刊库**无需配置密钥；**OpenAlex**、**PubMed** 与 **Semantic Scholar** 支持匿名访问，高频检索时建议配置免费申请的 API Key，以避免公共匿名限流。
-- **在线版（PaperSeek 服务）**：常规数据源访问由平台统一提供；如需检索 **Web of Science** 或**万方数据**，需在 **设置 → 模型服务** 中保存个人密钥。
+- **在线版（PaperSeek 服务）**：常规数据源访问由平台统一提供；如需检索 **Web of Science** 或**万方数据**，需在 **设置 → 数据源** 中保存个人密钥。
 - **在线版（自带密钥）**：除 arXiv、Crossref、DataCite、PaperHub 外，凡支持密钥的数据源（包括 OpenAlex、PubMed、Semantic Scholar）均需在 **设置 → 数据源** 中配置自有密钥。
 
 ## 数据源选型建议
