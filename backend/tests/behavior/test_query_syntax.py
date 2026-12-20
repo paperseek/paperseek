@@ -101,10 +101,11 @@ class QueryValidationCompilerContract(unittest.TestCase):
         )
         assert cls.plan is not None
 
-    def test_eight_source_compilers_remain_exact(self) -> None:
+    def test_source_compilers_remain_exact(self) -> None:
         expected = {
             "arxiv": '(all:"AI decision systems" OR all:"automated decision systems") AND (all:accountability OR all:"algorithmic accountability")',
             "crossref": "AI decision systems automated decision systems accountability algorithmic accountability",
+            "datacite": "AI decision systems automated decision systems accountability algorithmic accountability",
             "googlescholar": '("AI decision systems" OR "automated decision systems") (accountability OR "algorithmic accountability")',
             "openalex": '("AI decision systems" OR "automated decision systems") AND (accountability OR "algorithmic accountability")',
             "paperhub": '"AI decision systems" OR "automated decision systems" accountability OR "algorithmic accountability"',

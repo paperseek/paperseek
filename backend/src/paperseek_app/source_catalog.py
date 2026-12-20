@@ -61,6 +61,7 @@ SOURCES = (
     ),
     SourceDefinition("arxiv", "arXiv", "not_required"),
     SourceDefinition("crossref", "Crossref", "not_required"),
+    SourceDefinition("datacite", "DataCite", "not_required"),
     SourceDefinition(
         "semanticscholar",
         "Semantic Scholar",

@@ -9,7 +9,7 @@ All searches execute in your local PaperSeek Community installation without requ
 The Skill directory is located at [integrations/skills/paperseek](https://github.com/paperseek/paperseek/tree/main/integrations/skills/paperseek) in the repository:
 
 1. Add that directory via your agent client's Skill installer, or copy the complete `paperseek/` folder into your client's user-level or project-level Skills directory.
-2. Keep `SKILL.md` and the `references/` subfolder together — `references/` documents virtual-environment installation commands, CLI flags, and routing rules across the 11 databases.
+2. Keep `SKILL.md` and the `references/` subfolder together — `references/` documents virtual-environment installation commands, CLI flags, and routing rules across the 12 databases.
 3. Reload Skills in your client if required and verify that **`paperseek`** is registered.
 
 *(The Skill can be installed before PaperSeek itself; first-use instructions guide the agent through setting up an isolated Python 3.12+ virtual environment.)*

@@ -24,7 +24,7 @@ Each search run executes against **one selected data source**:
 - **Field text hints:** Other data sources accept a free-text **Research field** hint that guides query formulation without applying a database-level category filter.
 - **Citation expansion (OpenAlex only):** Under **More options**, **Citation expansion** (enabled by default on OpenAlex) retrieves references and citing works from high-scoring seed papers to include foundational or follow-up studies.
 
-For interdisciplinary questions, leave **Research field** set to **Any** on the initial run so relevant cross-domain records are not excluded early. See [Data sources](sources.md) for a comparison of all 11 databases.
+For interdisciplinary questions, leave **Research field** set to **Any** on the initial run so relevant cross-domain records are not excluded early. See [Data sources](sources.md) for a comparison of all 12 databases.
 
 ## Search budgets
 

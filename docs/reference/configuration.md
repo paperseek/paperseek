@@ -26,7 +26,7 @@ The repository's [.env.example](https://github.com/paperseek/paperseek/blob/main
 | `PAPERSEEK_WOS_API_KEY` | *(required for WoS)* | Clarivate Web of Science Starter API key |
 | `PAPERSEEK_WOS_DB` | `WOS` | Web of Science database code |
 | `PAPERSEEK_WANFANG_API_KEY` | *(required for Wanfang)* | Wanfang Data AppKey |
-| `PAPERSEEK_CONTACT_EMAIL` | *(optional)* | Contact email sent to scholarly APIs with polite pools (such as OpenAlex, Crossref, and PubMed) |
+| `PAPERSEEK_CONTACT_EMAIL` | *(optional)* | Contact email sent to scholarly APIs with polite pools (such as OpenAlex, Crossref, DataCite, and PubMed) |
 | `PAPERSEEK_UNPAYWALL_EMAIL` | *(optional)* | Contact email enabling Unpaywall open-access PDF lookups by DOI (an email saved in Web Settings takes precedence; empty disables lookups) |
 | `PAPERSEEK_PROXY_URLS` | *(optional)* | HTTP(S) proxy pool (comma- or newline-separated); overrides proxies saved in Web Settings |
 | `PAPERSEEK_PROXY_SCOPE` | `models,ip_limited_sources,other_sources` | Outbound request categories routed through `PAPERSEEK_PROXY_URLS` |
@@ -83,7 +83,7 @@ $env:PAPERSEEK_PROXY_SCOPE = "models,ip_limited_sources"
 | Scope value | Traffic routed through the proxy | Applicable scenario |
 | --- | --- | --- |
 | `models` | LLM, Embedding, Reranker, and System One requests *(localhost and private LAN addresses always connect directly)* | Cloud model provider cannot be reached directly from the host network |
-| `ip_limited_sources` | arXiv, Crossref, PaperHub, OpenReview, NSSD, Chinese Medical Journals, ShowJCR / PKU Core / CSSCI table downloads from GitHub, plus anonymous OpenAlex and PubMed | GitHub or external databases are blocked, or a shared campus/office IP has been throttled |
+| `ip_limited_sources` | arXiv, Crossref, DataCite, PaperHub, OpenReview, NSSD, Chinese Medical Journals, ShowJCR / PKU Core / CSSCI table downloads from GitHub, plus anonymous OpenAlex and PubMed | GitHub or external databases are blocked, or a shared campus/office IP has been throttled |
 | `other_sources` | Semantic Scholar, Web of Science, Google Scholar (Serper), Wanfang Data, and OpenAlex / PubMed when a key is configured | Required only when direct network connectivity to those APIs is unavailable (quotas are tracked per API key) |
 
 - **Routing behavior:** Unselected scopes follow system proxy environment variables (`HTTPS_PROXY`, `NO_PROXY`). Multiple proxy URLs rotate per request while preserving global source request intervals and `Retry-After` cooldowns. If a configured proxy fails, requests return an error rather than falling back to a direct connection (HTTP `407` indicates proxy authentication failure; percent-encode reserved characters in `user:password@`).

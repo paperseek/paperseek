@@ -46,7 +46,7 @@ paperseek serve
 
 点击左侧栏的 **文献检索**：
 
-1. **选择数据源**：**OpenAlex**、**arXiv**、**Crossref**、**PaperHub（计算机顶会）**、**国家哲学社会科学学术期刊数据库**和**中华医学期刊库**无需配置数据源密钥即可直接使用。
+1. **选择数据源**：**OpenAlex**、**arXiv**、**Crossref**、**DataCite**、**PaperHub（计算机顶会）**、**国家哲学社会科学学术期刊数据库**和**中华医学期刊库**无需配置数据源密钥即可直接使用。
 2. **选择检索预算**：首次检索可保持默认的 **自动** 档位，系统会根据问题复杂度选择检索规模。
 3. **输入研究问题**，例如：
 
@@ -81,5 +81,5 @@ paperseek doctor --json
 ## 下一步
 
 - [模型与排序](../guide/models.md) — 接口协议说明、连接本地 Ollama，以及配置 Embedding + Rerank 或 Jev 决策模型初排序。
-- [数据源](../guide/sources.md) — 11 个学术数据库对比、API Key 申请地址与网络代理配置。
+- [数据源](../guide/sources.md) — 12 个学术数据库对比、API Key 申请地址与网络代理配置。
 - [部署与运维](../self-hosting/index.md) — Docker Compose 部署、局域网与反向代理访问、数据目录备份。

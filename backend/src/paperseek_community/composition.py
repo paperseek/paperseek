@@ -32,6 +32,7 @@ from paperseek_core.ports import CancellationToken
 from paperseek_core.sources import AsyncHttpTransport
 from paperseek_core.sources.arxiv import ArxivSource
 from paperseek_core.sources.crossref import CrossrefSource
+from paperseek_core.sources.datacite import DataCiteSource
 from paperseek_core.sources.google_scholar import GoogleScholarSource
 from paperseek_core.sources.openalex import OpenAlexSource
 from paperseek_core.enrichment import OpenAlexVenueMetrics, ResultEnricher
@@ -223,6 +224,7 @@ def build_source(
             transport=transport,
             email=contacts.get("crossref_email") or settings.contact_email,
         ),
+        "datacite": lambda: DataCiteSource(transport=transport, email=settings.contact_email),
         "semanticscholar": lambda: SemanticScholarSource(transport=transport, api_key=key),
         "pubmed": lambda: PubMedSource(
             transport=transport,

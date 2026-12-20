@@ -23,7 +23,7 @@ paperseek search "QUESTION" \
   --output json
 ```
 
-- **`--source`:** `openalex`, `arxiv`, `semanticscholar`, `pubmed`, `googlescholar`, `paperhub`, `crossref`, `wos`, `wanfang`, `nssd`, or `yiigle`.
+- **`--source`:** `openalex`, `arxiv`, `semanticscholar`, `pubmed`, `googlescholar`, `paperhub`, `crossref`, `datacite`, `wos`, `wanfang`, `nssd`, or `yiigle`.
 - **`--search-budget`:** `fast`, `medium`, `high`, or `max`.
 - **Scope & citations:** `--field-id` (repeatable; supported by `openalex`, `arxiv`, and `wos`), `--field-hint "TEXT"` (for all other sources), `--wos-db`, and `--citation-enabled` / `--no-citation-enabled` (`openalex` only).
 - **Model overrides:** `--llm-provider`, `--llm-api-type`, `--llm-model`, `--llm-base-url`. API keys are always read from `PAPERSEEK_*` environment variables so secrets stay out of shell history.

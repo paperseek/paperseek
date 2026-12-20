@@ -62,7 +62,7 @@ class ProxyConfigurationTest(unittest.TestCase):
             return traffic_kind(request)
         self.assertEqual(kind(None), "models")
         self.assertEqual(kind("systemone"), "models")
-        for source in ("arxiv", "crossref", "paperhub", "pubmed", "openalex"):
+        for source in ("arxiv", "crossref", "datacite", "paperhub", "pubmed", "openalex"):
             self.assertEqual(kind(source), "ip_limited_sources", source)
         self.assertEqual(kind("pubmed", "https://source.example/search?api_key=fixture"), "other_sources")
         self.assertEqual(kind("openalex", "https://source.example/works?api_key=fixture"), "other_sources")

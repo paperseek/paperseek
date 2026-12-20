@@ -249,6 +249,8 @@ class SourceContactsContract(unittest.TestCase):
                 return httpx.Response(200, json={"meta": {"count": 0}, "results": []})
             if request.url.host == "api.crossref.org":
                 return httpx.Response(200, json={"message": {"items": [], "total-results": 0}})
+            if request.url.host == "api.datacite.org":
+                return httpx.Response(200, json={"data": [], "meta": {"total": 0}})
             return httpx.Response(200, json={"esearchresult": {"count": "0", "idlist": []}})
 
         real_client = httpx.AsyncClient
@@ -256,7 +258,7 @@ class SourceContactsContract(unittest.TestCase):
             return real_client(*args, **kwargs, transport=httpx.MockTransport(handle))
 
         async def exercise():
-            for source in ("openalex", "crossref", "pubmed"):
+            for source in ("openalex", "crossref", "pubmed", "datacite"):
                 prepared = prepare_run_submission(RunSubmission(question="source metadata", source=source,
                     source_contacts=CONTACTS), self.settings)
                 run = SimpleNamespace(id=source, source=source, question=prepared.question,
@@ -270,11 +272,12 @@ class SourceContactsContract(unittest.TestCase):
                     await execution.close()
 
         asyncio.run(exercise())
-        self.assertEqual(len(requests), 3)
+        self.assertEqual(len(requests), 4)
         self.assertEqual(requests[0].url.params["mailto"], CONTACTS["openalex_email"])
         self.assertEqual(requests[1].url.params["mailto"], CONTACTS["crossref_email"])
         self.assertEqual(requests[2].url.params["email"], CONTACTS["pubmed_email"])
         self.assertEqual(requests[2].url.params["tool"], CONTACTS["pubmed_tool"])
+        self.assertEqual(requests[3].headers["User-Agent"], "paperseek/1.0 (mailto:deployment@example.test)")
 
 
 def _settings(*, wos_db: str = "WOS") -> CommunityDeploymentSettings:

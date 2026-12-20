@@ -49,7 +49,7 @@ Deploy the Community edition locally or on your own server with your preferred L
 
 - **Natural-language query planning:** Describe the subject, method, population, or research gap in English or Chinese. PaperSeek generates source-specific queries and refines them across multiple rounds using retrieval feedback.
 - **Observable execution:** Inspect every query iteration, hit count, citation-expansion step, and scoring batch in real time or later from saved local history.
-- **Eleven scholarly databases:** Search OpenAlex, arXiv, Crossref, Semantic Scholar, PubMed, Google Scholar (via Serper), top computer-science conferences (PaperHub + OpenReview), Web of Science Starter, Wanfang Data, NSSD, and Chinese Medical Journals.
+- **Twelve scholarly databases:** Search OpenAlex, arXiv, Crossref, DataCite, Semantic Scholar, PubMed, Google Scholar (via Serper), top computer-science conferences (PaperHub + OpenReview), Web of Science Starter, Wanfang Data, NSSD, and Chinese Medical Journals.
 - **Broad model compatibility:** Built-in presets support OpenAI, Anthropic, Google Gemini, DeepSeek, OpenRouter, DashScope, SiliconFlow, Moonshot, Zhipu, NVIDIA NIM, local Ollama, and any OpenAI-compatible endpoint.
 - **Venue rankings, conference acceptance, and open-access links:** Results annotate CAS tiers, JCR quartiles and Impact Factor, CCF classes, PKU Core / CSSCI Chinese core journals, and Oral / Spotlight / Poster conference status, with optional Unpaywall open-access PDF lookup.
 - **Reference-manager exports:** Filter and export full or selected results as BibTeX, RIS, CSV, or JSON for Zotero, EndNote, JabRef, or downstream analysis pipelines.
@@ -136,6 +136,7 @@ Each search executes against **one selected data source** across four stages:
 | OpenAlex | Cross-disciplinary discovery and forward/backward citation expansion | Recommended (free key avoids shared anonymous rate limits) |
 | arXiv | Preprints in computer science, physics, mathematics, statistics, q-bio, and economics | None |
 | Crossref | Publisher bibliographic metadata and DOI verification | None |
+| DataCite | Datasets, software and other research outputs with DOIs | None |
 | Semantic Scholar | Cross-disciplinary papers and citation graph metadata | Optional (recommended for sustained use) |
 | PubMed | Biomedicine and life sciences | Optional NCBI API key |
 | Google Scholar (via Serper) | Google Scholar results via the Serper API | Serper API key required |

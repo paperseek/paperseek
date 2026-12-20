@@ -335,6 +335,7 @@ class M4SubmissionProductEntryContractTest(unittest.TestCase):
                     "openalex",
                     "arxiv",
                     "crossref",
+                    "datacite",
                     "semanticscholar",
                     "pubmed",
                     "wos",
@@ -346,6 +347,7 @@ class M4SubmissionProductEntryContractTest(unittest.TestCase):
                 ],
             )
             self.assertTrue(sources["openalex"]["default"])
+            self.assertEqual(sources["datacite"]["api_key"], "not_required")
             self.assertEqual(sources["wos"]["api_key"], "required")
 
             openalex = sources["openalex"]["capabilities"]

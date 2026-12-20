@@ -40,7 +40,7 @@ python -m pip install "paperseek-mcp==1.0.0"
 
 | 工具名称 | 说明 |
 | --- | --- |
-| `list_sources` | 列出全部 11 个学术数据源及其当前可用状态 |
+| `list_sources` | 列出全部 12 个学术数据源及其当前可用状态 |
 | `get_source_capabilities` | 查询指定数据源支持的学科分类 ID、引用扩展能力与专用选项 |
 | `start_search` | 提交持久化检索任务（`question`、`source`、`search_budget`），立即返回 `run_id` |
 | `get_search_status` | 查询任务当前阶段与状态（`queued`、`running`、`completed`、`completed_with_warnings`、`failed`、`cancelled`） |

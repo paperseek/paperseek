@@ -7,7 +7,7 @@
 1. 点击左侧栏左下角的账户菜单，将运行模式切换为 **自带密钥**。
 2. 进入 **设置 → 模型服务 → 添加连接**，选择模型服务商（内置 DeepSeek、硅基流动、阿里云百炼、OpenAI、Anthropic、OpenRouter 等预设），填写 API Key 并点击 **保存**（协议类型对照详见[模型与排序](../guide/models.md)）。
 3. 进入 **设置 → 数据源**，点击目标数据源右侧的 **配置** 保存密钥：
-   - **无需配置密钥**：**arXiv**、**Crossref** 与 **PaperHub（计算机顶会）** 无需数据源密钥即可使用。
+   - **无需配置密钥**：**arXiv**、**Crossref**、**DataCite** 与 **PaperHub（计算机顶会）** 无需数据源密钥即可使用。
    - **需配置自有密钥**：在线自带密钥模式下检索 **OpenAlex**（[免费获取](https://openalex.org/settings/api)）、**PubMed**（[免费获取 NCBI Key](https://www.ncbi.nlm.nih.gov/books/NBK25497/)）、**Semantic Scholar**、**Google Scholar（Serper）**、**Web of Science** 或**万方数据**时，需填写对应平台的 API Key。
 
 ::: info 凭据分类说明

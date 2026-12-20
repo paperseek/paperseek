@@ -204,6 +204,11 @@ Output contract:
 
 Output ONLY the JSON object."""
 
+SYSTEM_DATACITE_QUERY = """Search DataCite DOI metadata, including datasets, software and publications.
+Use concise English topic terms, adding a method, resource type, place or discipline only when relevant.
+Use plain text, not Boolean operators, field tags, wildcards, URLs or API parameters.
+Return only a JSON object with a query string and a short rationale."""
+
 SYSTEM_CROSSREF_QUERY_GENERATION = """\
 You are an expert in Crossref metadata search. Given a research question, generate a concise query for Crossref's query.bibliographic parameter.
 

@@ -13,6 +13,7 @@ SUPPORTED_QUERY_SOURCES = {
     "openalex",
     "arxiv",
     "crossref",
+    "datacite",
     "semanticscholar",
     "pubmed",
     "googlescholar",
@@ -24,7 +25,7 @@ SUPPORTED_QUERY_SOURCES = {
 }
 # Chinese databases: planning and queries use Chinese terminology and Chinese prompts.
 CHINESE_QUERY_SOURCES = {"wanfang", "nssd", "yiigle"}
-PLAIN_TEXT_QUERY_SOURCES = {"crossref", "semanticscholar"}
+PLAIN_TEXT_QUERY_SOURCES = {"crossref", "datacite", "semanticscholar"}
 MINIMAL_BOOLEAN_QUERY_SOURCES = {"googlescholar", "paperhub"}
 OPENALEX_MAX_ENCODED_SEARCH_BYTES = 3200
 
@@ -367,7 +368,7 @@ def compile_query_view(source: str, view: QueryView) -> CompiledQuery:
     if source_id not in SUPPORTED_QUERY_SOURCES:
         raise ValueError(f"No structured query compiler is available for source={source_id}")
     groups = _selected_groups(view)
-    if source_id in {"crossref", "semanticscholar"}:
+    if source_id in PLAIN_TEXT_QUERY_SOURCES:
         terms = _unique_terms(
             groups,
             per_group=3 if source_id == "semanticscholar" else 4,
