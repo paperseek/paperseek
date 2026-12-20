@@ -127,10 +127,11 @@ async def verify(ref: Reference, lookup: Lookup, *, use_model: bool = False, llm
             return finish("inconclusive", "different_records")
         return finish("inconclusive" if unresolved else "identifier_only", "identifier_only")
 
-    conflict = any(
+    # An uncertain parse may have put the fields in the wrong places, so it cannot show a conflict.
+    conflict = not ref.uncertain and any(
         item.title and item.similarity < 0.55 and (distinctive(ref.title) or ref.authors and ref.year)
         and bool(CJK.search(ref.title)) == bool(CJK.search(item.title))
-        and ("authors" in item.differences or "authors" not in item.matches and not ref.uncertain)
+        and "authors" not in item.matches
         for item in identifiers
     )
     if conflict:

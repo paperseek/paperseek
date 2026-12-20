@@ -44,7 +44,7 @@ def register_verification_routes(
                 return await run_in_threadpool(preview, bytes(data), format, style, sheet, column)
             except Exception as exc:
                 allowed = {"invalid_size", "formula_cell", "invalid_count", "oversized_table", "oversized_workbook",
-                           "external_workbook", "long_field", "too_many_columns"}
+                           "external_workbook", "long_field"}
                 code = str(exc) if isinstance(exc, ValueError) and str(exc) in allowed else "invalid_references"
                 return JSONResponse({"error": {"code": code}}, status_code=422)
 

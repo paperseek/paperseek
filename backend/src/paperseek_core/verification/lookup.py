@@ -46,7 +46,9 @@ async def _pmid(source: PubMedSource, value: str) -> list[PaperRecord]:
     if result.get("uids") == []:
         return []
     item = result[value]
-    if item.get("error") or str(item["uid"]) != value or not item.get("title"):
+    if item.get("error"):  # PubMed answers an unknown PMID with a per-record error, not an empty list.
+        return []
+    if str(item["uid"]) != value or not item.get("title"):
         raise ValueError("Invalid PubMed response")
     return [source._to_record(value, item, "")]
 

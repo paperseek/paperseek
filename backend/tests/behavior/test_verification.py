@@ -89,6 +89,15 @@ class ImportTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 preview(data, "txt")
 
+    def test_reference_manager_exports_keep_pages_and_et_al(self):
+        ris = preview(b"TY  - JOUR\nTI  - Study\nSP  - 436\nEP  - 444\nER  -", "ris").references[0]
+        bib = preview(b"@article{k, title={Study}, author={Smith, John and others}}", "bib").references[0]
+        self.assertEqual((ris.pages, bib.authors), ("436-444", "Smith, John et al"))
+        for data, format, code in [(b"@misc{k, title={T}}\n" * 800, "bib", "invalid_count"),
+                                   (b"x," * 64 + b"x", "csv", "oversized_table")]:
+            with self.assertRaisesRegex(ValueError, code):
+                preview(data, format)
+
 
 class VerificationTests(unittest.IsolatedAsyncioTestCase):
     async def test_short_titles_require_extra_coordinates_and_respect_style(self):
@@ -109,6 +118,30 @@ class VerificationTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(result.verdict, "verified", result)
         bare = await verify(parse_line("Deep learning", 1), AsyncMock(return_value=[record]))
         self.assertEqual(bare.verdict, "inconclusive")
+
+    async def test_citation_conventions_agree_with_source_records(self):
+        def record(authors, venue="Nature", **identifiers):
+            return PaperRecord(
+                uid="test", title="Deep learning", identifiers=PaperIdentifiers(**identifiers),
+                names=PaperNames(authors=[PaperAuthor(display_name=name) for name in authors]),
+                source=PaperSource(source_title=venue, publish_year=2015, volume="521", issue="7553",
+                                   pages={"first_page": "436", "last_page": "444"}),
+            )
+        full = ["Yann LeCun", "Yoshua Bengio", "Geoffrey Hinton"]
+        chicago = 'LeCun, Yann, Yoshua Bengio, and Geoffrey Hinton. "Deep Learning." Nature 521, no. 7553 (2015): 436–44.'
+        for ref, found in [
+            (parse_line('Y. LeCun, Y. Bengio, and G. Hinton, "Deep learning," Nature, vol. 521, no. 7553, pp. 436-444, 2015.', 1),
+             record(full)),
+            (parse_line(chicago + " PMID: 26017442", 1), record(["LeCun Y", "Bengio Y", "Hinton G"], pmid="26017442")),
+            (Reference(row=1, raw="x", title="Deep learning", authors="LeCun, Y.; Bengio, Y.", year="2015",
+                       venue="Phys. Rev. Lett.", volume="521", pages="436"), record(full, "Physical Review Letters")),
+        ]:
+            result = await verify(ref, AsyncMock(return_value=[found]))
+            self.assertEqual((result.verdict, result.candidates[0].differences), ("verified", []), result)
+        # A citation the parser could not read must not turn a correct PMID into a conflict.
+        unread = parse_line("LeCun Y, Bengio Y, Hinton G. Deep learning. Nature. 2015;521(7553):436-44. PMID: 26017442", 1)
+        result = await verify(unread, AsyncMock(return_value=[record(["LeCun Y"], pmid="26017442")]))
+        self.assertEqual((unread.uncertain, result.verdict), (True, "inconclusive"))
 
     async def test_untrusted_input_does_not_set_lookup_urls_or_leak_failures(self):
         ref = Reference(row=1, raw="arbitrary", doi="10.1234/../../untrusted")
@@ -207,6 +240,13 @@ class VerificationTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(calls[1].url.path, "/dois/" + DOI)
         self.assertEqual(calls[2].url.params.get("id_list"), "hep-th/9901001v2")
         self.assertEqual(calls[3].url.params["id"], "42")
+
+    async def test_unknown_pmid_is_a_miss_not_an_outage(self):
+        missing = {"result": {"uids": ["99999999"], "99999999": {"uid": "99999999", "error": "cannot get document summary"}}}
+        async with httpx.AsyncClient(transport=httpx.MockTransport(lambda request: httpx.Response(200, json=missing))) as client:
+            sources = {"pubmed": PubMedSource(transport=AsyncHttpTransport(client=client))}
+            result = await verify(parse_line("PMID: 99999999", 1), create_lookup(sources.get))
+        self.assertEqual((result.checks[0].status, result.issues[0]), ("no_match", "unresolved_pmid"))
 
 
 class ApiTests(unittest.TestCase):

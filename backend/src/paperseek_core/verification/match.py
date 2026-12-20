@@ -48,6 +48,9 @@ def _authors_agree(cited: str, authors: list[str], style: str) -> bool:
     names = re.split(r";|&|、|\band\b|\bet al\b|等|(?<=\.),\s+|(?<=[\u3400-\u9fff]),", cited, flags=re.I)
     if style == "gb":
         names = re.split(r"[,;、]|\bet al\b|等", cited, flags=re.I)
+    elif re.match(r"(?:[^\W\d_]\.[\s-]*)+[^\W\d_]{2,}", names[0].strip()):
+        # IEEE puts initials first for every author: "Y. LeCun, Y. Bengio, and G. Hinton".
+        names = [part for name in names for part in name.split(",")]
     elif style in {"chicago", "mla"} and names[0].count(",") > 1:
         parts = names[0].split(",")
         names = [",".join(parts[:2]), *parts[2:], *names[1:]]
@@ -80,7 +83,15 @@ def _authors_agree(cited: str, authors: list[str], style: str) -> bool:
 def _venue_agrees(cited: str, venue: str) -> bool:
     def aliases(value: str) -> set[str]:
         return {normalized(value), normalized("".join(word[0] for word in value.split()))} - {""}
-    return normalized(cited) in aliases(venue) or normalized(venue) in aliases(cited)
+
+    def words(value: str) -> list[str]:
+        return [word for word in re.findall(r"[^\W\d_]+", value.casefold())
+                if word not in {"of", "the", "and", "in", "on", "for"}]
+    if normalized(cited) in aliases(venue) or normalized(venue) in aliases(cited):
+        return True
+    # Abbreviated titles shorten each word: "Phys. Rev. Lett." is "Physical Review Letters".
+    short, full = sorted((words(cited), words(venue)), key=lambda value: sum(map(len, value)))
+    return len(short) == len(full) > 1 and all(word.startswith(part) for part, word in zip(short, full, strict=True))
 
 
 def _pages(value: object) -> str:
@@ -149,7 +160,9 @@ def compare(ref: Reference, record: PaperRecord, source: str, via: FieldName) ->
             continue
         same = normalized(cited) == normalized(observed)
         if name == "authors":
-            same = _authors_agree(cited, authors, ref.style)
+            # PubMed lists each author as family name and initials: "LeCun Y".
+            listed = [re.sub(r"\s+([A-Z]{1,3})$", r", \1", author) for author in authors] if source == "pubmed" else authors
+            same = _authors_agree(cited, listed, ref.style)
         elif name == "year":
             same = cited in years
         elif name == "venue":
@@ -159,7 +172,8 @@ def compare(ref: Reference, record: PaperRecord, source: str, via: FieldName) ->
         elif name == "arxiv":
             same = cited.lower() in (observed.lower(), re.sub(r"v\d+$", "", observed.lower()))
         elif name == "pages":
-            same = _page_range(cited) == _page_range(observed)
+            found = _page_range(observed)
+            same = _page_range(cited) in (found, found.split("-")[0])  # Some styles cite only the first page.
         (matches if same else differences).append(name)
     return Evidence(source=source, via=via, similarity=round(similarity, 4), matches=matches, differences=differences,
                     missing=missing, link=_link(record, identifiers, via), **fields)

@@ -62,8 +62,10 @@ def structured(fields: dict[str, str], raw: str, row: int, style: Style) -> Refe
 
 def _bibtex(text: str) -> Iterable[Reference]:
     blocks = list(re.finditer(r"(?im)^[ \t]*@([a-z]+)\s*[{(]", text))
-    if len(blocks) > MAX_ROWS + 200 or not blocks:
+    if not blocks:
         raise ValueError("invalid_bibtex")
+    if len(blocks) > MAX_ROWS + 200:
+        raise ValueError("invalid_count")
     macros: dict[str, str] = {}
 
     stack = [NormalizeFieldKeys(), RemoveEnclosingMiddleware(), LatexDecodingMiddleware()]
@@ -99,7 +101,9 @@ def _bibtex(text: str) -> Iterable[Reference]:
                 values[field.key] = clean(token)
             values["key"] = block.key
             values["kind"] = block.entry_type
-            values["authors"] = re.sub(r"\s+and\s+", "; ", values.get("author", ""), flags=re.I)
+            # A final "and others" is how BibTeX writes et al.
+            authors = re.sub(r"\s+and\s+others$", " et al", values.get("author", ""), flags=re.I)
+            values["authors"] = re.sub(r"\s+and\s+", "; ", authors, flags=re.I)
             values["year"] = values.get("year") or values.get("date", "")
             values["venue"] = values.get("journal") or values.get("journaltitle") or values.get("booktitle", "")
             values["issue"] = values.get("number", "")
@@ -127,6 +131,9 @@ def _ris(text: str) -> Iterable[Reference]:
         if tag == "ER":
             yield structured(fields, "\n".join(lines), start, "structured")
             lines, fields = [], {}
+        elif tag == "EP":
+            if value and fields.get("pages") and "-" not in fields["pages"]:
+                fields["pages"] += "-" + value
         elif tag in mapping:
             key = mapping[tag]
             fields[key] = fields[key] + "; " + value if key == "authors" and key in fields else value
@@ -138,7 +145,7 @@ def _table(rows: Iterable, style: Style, column: int, columns: list[str]) -> Ite
     records = iter(rows)
     first = next(records, ())
     if len(first) > MAX_COLUMNS:
-        raise ValueError("too_many_columns")
+        raise ValueError("oversized_table")
     headers = [HEADERS.get(clean(str(value)).lower().replace(" ", "_"), "") for value in first]
     has_header = any(key in {"citation", "title", "doi", "arxiv", "pmid", "url"} for key in headers)
     columns.extend(str(value or "")[:80] if has_header else str(index + 1) for index, value in enumerate(first))
