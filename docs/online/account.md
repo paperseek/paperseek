@@ -5,7 +5,7 @@ An account on [paperseek.app](https://paperseek.app/) stores your search history
 ## Register an account
 
 1. Click **Not signed in** at the bottom-left of the sidebar and select **Create account**.
-2. Enter your email address and request a eight-digit verification code.
+2. Enter your email address and request an eight-digit verification code.
 3. Enter the verification code received by email and set a password (minimum 8 characters, following any validation rules displayed in the form).
 
 ## Sign in and link providers
