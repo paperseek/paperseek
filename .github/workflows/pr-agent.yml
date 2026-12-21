@@ -43,6 +43,13 @@ jobs:
           # DeepSeek maps medium effort to high. Leave room for review findings on large diffs.
           CONFIG__REASONING_EFFORT: "low"
           CONFIG__MAX_OUTPUT_TOKENS: "16384"
+          # Split oversized reviews by file and keep the coverage footer visible.
+          PR_REVIEWER__ENABLE_LARGE_PR_CHUNKING: "true"
+          PR_REVIEWER__MAX_NUMBER_OF_CALLS: "3"
+          PR_REVIEWER__EXTRA_INSTRUCTIONS: >-
+            Review each supplied patch in one pass. Keep the required review fields concise.
+            Prioritize reproducible regressions and security issues. For each finding, identify
+            the affected code, the triggering input and the observed consequence.
           # The Web job rebuilds Vite chunks and checks them against the committed files.
           # Review the underlying Vue, TypeScript and styles, plus the bundle entry point.
           IGNORE__GLOB: '["vendor/**", "backend/src/paperseek_community/static/assets/*.js", "backend/src/paperseek_community/static/assets/*.css"]'
