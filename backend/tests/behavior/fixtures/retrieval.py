@@ -1,8 +1,17 @@
 from __future__ import annotations
 
+import asyncio
+
 from paperseek_core.models import (
     PaperIdentifiers,
     PaperRecord,
+)
+from paperseek_core.retrieval_fusion import RetrievalLane
+from paperseek_core.sources.contracts import (
+    SourceCapabilities,
+    SourceSearchMetadata,
+    SourceSearchRequest,
+    SourceSearchResult,
 )
 
 
@@ -25,16 +34,6 @@ class RecordingObserver:
 
     def on_checkpoint(self, checkpoint) -> None:
         self.checkpoints.append(checkpoint)
-
-import asyncio
-
-from paperseek_core.retrieval_fusion import RetrievalLane
-from paperseek_core.sources.contracts import (
-    SourceCapabilities,
-    SourceSearchMetadata,
-    SourceSearchRequest,
-    SourceSearchResult,
-)
 
 
 class FixtureSource:

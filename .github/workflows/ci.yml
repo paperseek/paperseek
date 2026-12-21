@@ -81,7 +81,7 @@ jobs:
 
       - name: Lint Python
         if: matrix.os == 'ubuntu-latest'
-        run: uv run --locked ruff check --config pyproject.toml src ../integrations/mcp/src
+        run: uv run --locked ruff check --config pyproject.toml src tests scripts setup.py ../integrations/mcp/src ../integrations/mcp/tests ../.github/scripts
 
       - name: Check shared transport and credential types
         if: matrix.os == 'ubuntu-latest'

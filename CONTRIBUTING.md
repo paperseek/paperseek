@@ -28,7 +28,7 @@ On Windows PowerShell, activate with `./.venv/Scripts/Activate.ps1`.
 ## Running checks
 
 ```bash
-uv run --directory backend --locked ruff check --config pyproject.toml src ../integrations/mcp/src
+uv run --directory backend --locked ruff check --config pyproject.toml src tests scripts setup.py ../integrations/mcp/src ../integrations/mcp/tests ../.github/scripts
 uv run --directory backend --locked mypy
 uv run --directory backend --locked python -m unittest discover -s tests/behavior -p "test_*.py"
 uv run --directory backend --locked python -m unittest discover -s tests/integration -p "*integration.py"

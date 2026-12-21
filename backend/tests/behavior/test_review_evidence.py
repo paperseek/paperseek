@@ -9,7 +9,7 @@ from fixtures.review_support import ReviewCase
 from paperseek_app.execution import CancellationScope
 from paperseek_core.errors import LLMRequestError
 from paperseek_core.models import FinalPaperResult
-from paperseek_core.review.evidence import snapshot, validate_cards
+from paperseek_core.review.evidence import normalize_abstract, snapshot, validate_body, validate_cards
 from paperseek_core.review.generation import (
     write_section,
 )
@@ -219,12 +219,6 @@ class ReviewEvidenceTests(ReviewCase):
                 self.assertEqual(bool(findings), retained)
                 if retained:
                     self.assertEqual(findings[0].quote, result_sentence)
-
-
-from paperseek_core.review.evidence import (
-    normalize_abstract,
-    validate_body,
-)
 
 
 class ReviewEvidenceTest(unittest.TestCase):

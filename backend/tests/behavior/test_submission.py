@@ -129,7 +129,7 @@ class SubmissionConfigurationTests(unittest.TestCase):
                         self.assertGreater(execution.deadline_at, time.monotonic())
                         self.assertLessEqual(execution.deadline_at - time.monotonic(), 600)
                         current = (query.max_iterations, query.ranking_candidate_limit, request.citation_max_records)
-                        self.assertTrue(all(new > old for old, new in zip(previous, current)))
+                        self.assertTrue(all(new > old for old, new in zip(previous, current, strict=True)))
                         previous = current
                     finally:
                         await execution.close()

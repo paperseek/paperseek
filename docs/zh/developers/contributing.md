@@ -56,7 +56,7 @@ uv run --locked --project backend paperseek serve
 ## 代码质量与测试验证
 
 ```sh
-uv run --directory backend --locked ruff check --config pyproject.toml src ../integrations/mcp/src
+uv run --directory backend --locked ruff check --config pyproject.toml src tests scripts setup.py ../integrations/mcp/src ../integrations/mcp/tests ../.github/scripts
 uv run --directory backend --locked mypy
 uv run --directory backend --locked python tests/import_boundaries.py
 uv run --directory backend --locked python -m unittest discover -s tests/behavior -p "test_*.py"
@@ -65,7 +65,7 @@ npm --prefix web run typecheck
 npm --prefix web run build
 ```
 
-- **静态检查与类型校验**：`ruff` 检查 `backend/src` 与 `integrations/mcp/src`；`mypy` 检查 `backend/pyproject.toml` 列出的共享传输、多密钥轮询、凭据与设置模块；前端执行严格模式 TypeScript 类型检查。
+- Ruff 检查后端、MCP 适配器、测试和项目脚本。Mypy 检查 `backend/pyproject.toml` 列出的模块。前端执行严格模式 TypeScript 类型检查。
 - **测试隔离原则**：连接真实第三方 API 的实验须与确定性自动化测试分离，禁止使用真实用户数据库执行迁移或集成测试。
 
 ### 测试范围与维护 {#测试范围与维护}
@@ -107,19 +107,19 @@ npm run docs:lint
 npm run docs:build
 ```
 
-运行文档首页滚动与右侧目录跳转测试：
+构建完成后，在 `web/` 下运行导航和链接测试。
 
 ```sh
 cd web
-npx playwright test --config playwright.docs.config.ts scrolling.spec.ts
+npx playwright test --config playwright.docs.config.ts
 ```
 
-- **中英文文件对等**：英文页面位于 `docs/`，中文页面逐文件对应于 `docs/zh/`。`npm run docs:check` 会校验双语文件对等、重定向占位页与固定版本号（`1.0.0`）。
+- 同步维护 `docs/` 和 `docs/zh/` 下的对应页面。运行 `npm run docs:check` 检查双语页面、旧网址的目标页面和固定版本号（`1.0.0`）。
 - **编写约定**：
   - 标题以操作任务为导向，采用简洁规范的技术文档表述，优先提供可直接复制执行的命令与配置示例（macOS/Linux 与 Windows PowerShell 语法不同时使用 `code-group` 并列展示）。
   - 界面按钮、菜单与标签名称与 `web/src/locales/ui.ts` 保持一致（如社区版为 **设置 → 模型 API**，在线版为 **设置 → 模型服务**；检索预算为 **自动 / 快速 / 均衡 / 深入 / 全面**）。
   - 在对应功能页面注明数据与方法边界（例如文献计量统计当次检索获取的去重候选集，综述基于论文摘要合成、正式引用前需核对原文全文）。
-- **已发布路径兼容**：移动或合并已发布页面时，须在原路径保留 `noindex` 跳转占位页（参见 `docs/zh/user-manual.md`）。VitePress 构建时会对失效内部链接或锚点报错。
+- 中英文站内链接均直达现行页面。移动已发布的页面时，同步更新所有站内引用，并在 `docs/.vitepress/redirects.mjs` 保留对外发布过的原网址。文档浏览器测试会检查构建产物中的链接、章节锚点和资源。
 
 ## 提交 Pull Request
 

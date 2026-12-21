@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 // Docs consistency checks (zero-dependency, run from repo root):
 //   1. ZH/EN parity        — every docs/**/*.md mirrors docs/zh/**/*.md
-//   2. Redirect stubs      — absolute site links in `noindex` stub pages resolve to real pages
+//   2. Redirects           — retired URLs point directly to live pages in the same language
 //   3. Version consistency — pinned versions in docs match backend/pyproject.toml
 // Exits non-zero and prints a report when any check fails.
 
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
+import { redirects } from "../docs/.vitepress/redirects.mjs";
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const DOCS_DIR = join(REPO_ROOT, "docs");
@@ -47,13 +48,8 @@ function listMarkdown(dir) {
   return out.sort();
 }
 
-// A stub is a page whose YAML frontmatter mentions `noindex` (redirect pages
-// kept for old URLs; their only job is to link to the replacement page).
-function isStub(text) {
-  if (!text.startsWith("---")) return false;
-  const end = text.indexOf("\n---", 3);
-  if (end === -1) return false;
-  return /noindex/.test(text.slice(3, end));
+function pagePath(file) {
+  return relative(DOCS_DIR, file).split("\\").join("/").replace(/(^|\/)index\.md$/, "$1").replace(/\.md$/, "");
 }
 
 // PEP 440 prerelease -> display form: 1.0.0b1 -> 1.0.0-beta1, 2.1.0rc3 -> 2.1.0-rc3.
@@ -78,27 +74,15 @@ function checkParity(files) {
   return { missingZh, missingEn, ok: missingZh.length === 0 && missingEn.length === 0 };
 }
 
-function checkStubTargets(files) {
-  const broken = [];
-  let stubCount = 0;
-  let linkCount = 0;
-  for (const file of files) {
-    const text = readFileSync(file, "utf8");
-    if (!isStub(text)) continue;
-    stubCount += 1;
-    for (const match of text.matchAll(/\]\((\/[^)\s]+)\)/g)) {
-      linkCount += 1;
-      const target = match[1].slice(1); // strip leading "/"
-      const candidates = target.endsWith("/")
-        ? [`${target}index.md`]
-        : [`${target}.md`, `${target}/index.md`];
-      if (!candidates.some((c) => existsSync(join(DOCS_DIR, c)))) {
-        const line = text.slice(0, match.index).split("\n").length;
-        broken.push({ file: rel(file), line, target: match[1] });
-      }
-    }
+function checkRedirects(files) {
+  const pages = new Set(files.filter(file => !PARITY_EXCLUDES.has(relative(DOCS_DIR, file))).map(pagePath));
+  const errors = [];
+  for (const { from, to } of redirects) {
+    if (pages.has(from) || pages.has(from + "/")) errors.push(`Redirect shadows a published page: /${from}`);
+    if (!pages.has(to)) errors.push(`Missing destination: /${from} -> /${to}`);
+    if (from.startsWith("zh/") !== to.startsWith("zh/")) errors.push(`Unexpected language change: /${from} -> /${to}`);
   }
-  return { broken, stubCount, linkCount, ok: broken.length === 0 };
+  return errors;
 }
 
 function readCurrentVersion() {
@@ -116,7 +100,6 @@ function checkVersions(files) {
   let scanned = 0;
   for (const file of files) {
     const text = readFileSync(file, "utf8");
-    if (isStub(text)) continue; // stubs only hold redirect links; skip them
     if (rel(file).endsWith("changelog.md")) continue; // the changelog names every past release
     scanned += 1;
     const lineStarts = [0];
@@ -166,18 +149,17 @@ function main() {
     console.log("");
   }
 
-  const stubs = checkStubTargets(files);
-  console.log(`[2/3] redirect-stub targets (${stubs.stubCount} stubs, ${stubs.linkCount} absolute links)`);
-  if (stubs.ok) {
-    console.log("  OK — every stub link resolves to an existing page.\n");
+  const errors = checkRedirects(files);
+  console.log(`[2/3] live destinations for ${redirects.length} redirects`);
+  if (errors.length) {
+    failures.push("redirects");
+    for (const error of errors) console.log(`  ${error}`);
   } else {
-    failures.push("redirect-stub targets");
-    for (const b of stubs.broken) console.log(`  BROKEN ${b.file}:${b.line}  ->  ${b.target}`);
-    console.log("");
+    console.log("  OK — all old URLs point directly to current pages.\n");
   }
 
   const versions = checkVersions(files);
-  console.log(`[3/3] version pins (current release: ${versions.pipVersion} / display ${versions.displayVersion}; ${versions.scanned} non-stub pages scanned)`);
+  console.log(`[3/3] version pins (current release: ${versions.pipVersion} / display ${versions.displayVersion}; ${versions.scanned} files scanned)`);
   if (versions.ok) {
     console.log("  OK — every pinned version matches the current release.\n");
   } else {

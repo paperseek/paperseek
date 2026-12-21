@@ -64,12 +64,12 @@ jobs:
         env:
           DOCS_BASE: /
 
-      - name: Check documentation scrolling
+      - name: Check documentation links and navigation
         working-directory: web
         run: |
           npm ci
           npx playwright install --with-deps chromium || npx playwright install chromium
-          npx playwright test --config playwright.docs.config.ts scrolling.spec.ts
+          npx playwright test --config playwright.docs.config.ts
 
       - name: Publish to gh-pages
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'

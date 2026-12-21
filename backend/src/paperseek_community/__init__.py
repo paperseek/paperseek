@@ -1,4 +1,4 @@
-"""Community composition package boundary for the v1.0.0b1 cutover."""
+"""Web and CLI entry points, local persistence, and Community configuration."""
 
 from paperseek_app import __version__
 

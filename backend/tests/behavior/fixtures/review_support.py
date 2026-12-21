@@ -2,11 +2,17 @@ from __future__ import annotations
 
 import asyncio
 import json
+import unittest
 from collections import Counter
 from pathlib import Path
 
+from paperseek_app.execution import CancellationScope
 from paperseek_community.composition import execute_fixture_search
 from paperseek_community.settings import CommunityDeploymentSettings
+from paperseek_core.models import FinalPaperResult
+from paperseek_core.review.evidence import snapshot, validate_cards
+from paperseek_core.review.models import EvidenceBatch
+from paperseek_core.review.planning import prepare_outline
 
 
 def review_settings():
@@ -103,17 +109,6 @@ def create_source(directory: Path, count: int = 2):
     fixture = directory / "review-source.json"
     fixture.write_text(json.dumps(fixture_data), encoding="utf-8")
     return execute_fixture_search(directory / "paperseek.db", fixture, fixture_data["question"], owner_id="fixture")
-
-
-import unittest
-
-from paperseek_app.execution import CancellationScope
-from paperseek_core.models import FinalPaperResult
-from paperseek_core.review.evidence import snapshot, validate_cards
-from paperseek_core.review.models import EvidenceBatch
-from paperseek_core.review.planning import (
-    prepare_outline,
-)
 
 
 class ReviewCase(unittest.IsolatedAsyncioTestCase):

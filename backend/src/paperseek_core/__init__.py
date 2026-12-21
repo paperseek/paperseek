@@ -1,4 +1,4 @@
-"""Research-core package boundary for the v1.0.0b1 cutover."""
+"""Research workflows, scholarly sources, and shared paper models."""
 
 from paperseek_core.models import (
     PaperAuthor,
