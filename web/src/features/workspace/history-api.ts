@@ -1,6 +1,7 @@
+import { saveDownload } from "../../api/downloads";
 import { api, download } from "../../api/client";
 import { metricsApi } from "../bibliometrics/api";
-import { reviewApi, saveDownload } from "../review/api";
+import { reviewApi } from "../review/api";
 import type { WorkspaceModule } from "./state";
 
 export interface HistoryRecord {

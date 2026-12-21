@@ -5,7 +5,7 @@ import Icon, { type IconName } from "../../components/Icon.vue";
 
 import type { RunAudit, RunEvent } from "../../api/types";
 import { useLocale } from "../../locales";
-import { localizedFailure, progressRows } from "./workflow-format";
+import { lastPayload, localizedFailure, progressRows } from "./workflow-format";
 
 type StepStatus = "current" | "done" | "degraded" | "failed" | "skipped";
 
@@ -23,16 +23,8 @@ const props = defineProps<{
 
 const { t } = useLocale();
 
-function lastPayload(prefix: string): Record<string, unknown> | null {
-  for (let index = props.events.length - 1; index >= 0; index -= 1) {
-    const event = props.events[index];
-    if (event.event_type.startsWith(prefix)) return event.payload || {};
-  }
-  return null;
-}
-
-const retrievalCompleted = computed(() => lastPayload("retrieval.completed"));
-const workflowCompleted = computed(() => lastPayload("workflow.completed"));
+const retrievalCompleted = computed(() => lastPayload(props.events, "retrieval.completed"));
+const workflowCompleted = computed(() => lastPayload(props.events, "workflow.completed"));
 
 // §5.2 number semantics: each metric renders only when its source field exists.
 const metrics = computed(() => {
@@ -41,7 +33,7 @@ const metrics = computed(() => {
     rows.push({ value: String(Number(retrievalCompleted.value.candidate_count ?? 0)), label: t("loadedCandidates") });
     rows.push({ value: String(Number(retrievalCompleted.value.total_candidates ?? 0)), label: t("fusedCandidates") });
   }
-  const ranking = lastPayload("ranking.completed") || lastPayload("ranking.started");
+  const ranking = lastPayload(props.events, "ranking.completed") || lastPayload(props.events, "ranking.started");
   if (ranking && ranking.candidate_count !== undefined) {
     rows.push({ value: String(Number(ranking.candidate_count)), label: t("sentToLlm") });
   }
@@ -55,10 +47,10 @@ const rankingSteps = computed<StepRow[]>(() => {
   const rows: StepRow[] = [];
   const retrievalEvents = props.events.filter((event) => event.event_type.startsWith("retrieval."));
   if (retrievalEvents.length) {
-    const progress = lastPayload("retrieval.progress");
+    const progress = lastPayload(props.events, "retrieval.progress");
     const completed = retrievalCompleted.value;
     const failed = retrievalEvents.some((event) => event.event_type === "retrieval.failed");
-    const degradedPayload = lastPayload("retrieval.degraded");
+    const degradedPayload = lastPayload(props.events, "retrieval.degraded");
     let status: StepStatus = "current";
     if (failed) status = "failed";
     else if (completed) status = "done";
@@ -77,7 +69,7 @@ const rankingSteps = computed<StepRow[]>(() => {
         : null,
     });
   }
-  const embedding = lastPayload("retrieval.embedding_completed");
+  const embedding = lastPayload(props.events, "retrieval.embedding_completed");
   if (embedding) rows.push({
     id: "stepEmbedding", status: "done",
     detail: `${embedding.model} · ${Number(embedding.scored_count)} ${t("papersUnit")}`,
@@ -109,31 +101,31 @@ const rankingSteps = computed<StepRow[]>(() => {
         : null,
     });
   }
-  const incremental = lastPayload("selection.embedding_completed");
+  const incremental = lastPayload(props.events, "selection.embedding_completed");
   if (incremental) rows.push({
     id: "stepIncrementalEmbedding", status: "done",
     detail: `${t("reusedScores")} ${Number(incremental.reused_count)} · ${t("newScores")} ${Number(incremental.scored_count)}`,
     progress: null,
   });
-  const rerank = lastPayload("selection.rerank_completed");
+  const rerank = lastPayload(props.events, "selection.rerank_completed");
   if (rerank) rows.push({
     id: "stepRerank", status: "done",
     detail: `${rerank.model} · ${Number(rerank.scored_count)} ${t("papersUnit")}`,
     progress: null,
   });
-  const decision = lastPayload("selection.decision_");
-  const decisionFailed = lastPayload("selection.decision_degraded");
-  const decisionDone = lastPayload("selection.decision_completed");
+  const decision = lastPayload(props.events, "selection.decision_");
+  const decisionFailed = lastPayload(props.events, "selection.decision_degraded");
+  const decisionDone = lastPayload(props.events, "selection.decision_completed");
   if (decision) rows.push({
     id: "stepDecision", status: decisionFailed ? "degraded" : decisionDone ? "done" : "current",
     detail: decisionFailed ? localizedFailure(t, decisionFailed.code)
       : `${decision.resolved_model || decision.model} · ${Number(decision.scored_count)} / ${Number(decision.candidate_count)} ${t("papersUnit")}`,
     progress: !decisionFailed && !decisionDone ? { current: Number(decision.scored_count), total: Number(decision.candidate_count) } : null,
   });
-  const selection = lastPayload("selection.completed") || lastPayload("selection.started");
+  const selection = lastPayload(props.events, "selection.completed") || lastPayload(props.events, "selection.started");
   if (selection) rows.push({
     id: "stepCandidateSelection",
-    status: lastPayload("selection.degraded") || decisionFailed ? "degraded" : selection.llm_gate_candidate_count !== undefined ? "done" : "current",
+    status: lastPayload(props.events, "selection.degraded") || decisionFailed ? "degraded" : selection.llm_gate_candidate_count !== undefined ? "done" : "current",
     detail: selection.llm_gate_candidate_count !== undefined
       ? `${t("sentToLlm")} ${Number(selection.llm_gate_candidate_count)}`
       : `${Number(selection.candidate_count)} ${t("candidates")}`,
@@ -141,16 +133,16 @@ const rankingSteps = computed<StepRow[]>(() => {
   });
   const rankingEvents = props.events.filter((event) => event.event_type.startsWith("ranking."));
   if (rankingEvents.length) {
-    const completedPayload = lastPayload("ranking.completed");
-    const failedPayload = lastPayload("ranking.failed");
-    const batch = lastPayload("ranking.batch_completed") || lastPayload("ranking.started");
-    const degradedPayload = lastPayload("ranking.degraded");
+    const completedPayload = lastPayload(props.events, "ranking.completed");
+    const failedPayload = lastPayload(props.events, "ranking.failed");
+    const batch = lastPayload(props.events, "ranking.batch_completed") || lastPayload(props.events, "ranking.started");
+    const degradedPayload = lastPayload(props.events, "ranking.degraded");
     let status: StepStatus = "current";
     if (failedPayload) status = "failed";
     else if (completedPayload) status = "done";
     else if (degradedPayload) status = "degraded";
     // Scoring runs in batches; reasons are then written in groups. Each gets its own row.
-    const reasons = lastPayload("ranking.reasons_progress");
+    const reasons = lastPayload(props.events, "ranking.reasons_progress");
     const scoringDone = Boolean(reasons || completedPayload);
     // Missing reasons belong to the reasons row; any other degradation to scoring.
     const degradedCodes = rankingEvents.filter((event) => event.event_type === "ranking.degraded").map((event) => String(event.payload?.code || ""));
@@ -186,10 +178,10 @@ const rankingSteps = computed<StepRow[]>(() => {
       });
     }
   }
-  if (lastPayload("enrichment.started")) {
-    const status: StepStatus = lastPayload("enrichment.completed") ? "done"
-      : lastPayload("enrichment.failed") ? "degraded"
-      : lastPayload("enrichment.cancelled") || lastPayload("run.cancelled") || lastPayload("run.failed") ? "skipped"
+  if (lastPayload(props.events, "enrichment.started")) {
+    const status: StepStatus = lastPayload(props.events, "enrichment.completed") ? "done"
+      : lastPayload(props.events, "enrichment.failed") ? "degraded"
+      : lastPayload(props.events, "enrichment.cancelled") || lastPayload(props.events, "run.cancelled") || lastPayload(props.events, "run.failed") ? "skipped"
       : "current";
     rows.push({ id: "stepEnrichment", status, detail: "", progress: null });
   }

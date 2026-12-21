@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { saveDownload } from "../../api/downloads";
 import { computed, onBeforeUnmount, ref, watch, watchEffect } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { api, type AcceptanceFilter, type ExportFormat, type JournalFilter, type ResultPageQuery } from "../../api/client";
@@ -285,12 +286,7 @@ async function exportSelected(format: ExportFormat) {
   exportError.value = "";
   try {
     const file = await api.exportSelected(runId.value, format, selectedUids.value);
-    const url = URL.createObjectURL(file.blob);
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = file.filename;
-    anchor.click();
-    URL.revokeObjectURL(url);
+    saveDownload(file);
   } catch (error) {
     exportError.value = error instanceof Error ? error.message : "export_failed";
   } finally {

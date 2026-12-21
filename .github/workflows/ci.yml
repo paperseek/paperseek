@@ -196,7 +196,21 @@ jobs:
         shell: bash
         run: |
           mkdir -p .mcp-dist
+          mkdir -p backend/build/lib/{paperseek_core/retired,paperseek_community/static}
+          touch backend/build/lib/paperseek_core/retired/stale.py backend/build/lib/paperseek_community/static/stale.js
           uv build --wheel --out-dir .mcp-dist backend
+          python - <<'PYTHON'
+          from pathlib import Path
+          from zipfile import ZipFile
+
+          src = Path('backend/src')
+          with ZipFile(next(Path('.mcp-dist').glob('paperseek-*.whl'))) as wheel:
+              actual = {name for name in wheel.namelist() if name.endswith('.py') or name.startswith('paperseek_community/static/')}
+              expected = {path.relative_to(src).as_posix() for path in src.rglob('*')
+                          if path.is_file() and (path.suffix == '.py' or path.is_relative_to(src / 'paperseek_community/static'))}
+              if actual != expected:
+                  raise SystemExit(f'Wheel contents differ from sources: {sorted(actual ^ expected)}')
+          PYTHON
           uv build --wheel --out-dir .mcp-dist integrations/mcp
 
       - name: Run isolated official-client three-transport gate

@@ -1,11 +1,11 @@
 <script setup lang="ts">
+import { saveDownload } from "../../api/downloads";
 import { computed, onBeforeUnmount, ref, watch, watchEffect } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { ApiError } from "../../api/client";
 import Icon from "../../components/Icon.vue";
 import UiMenu from "../../components/UiMenu.vue";
 import { useUi } from "../../locales/ui";
-import { saveDownload } from "../review/api";
 import { historyRevision, listPaths, setHeader } from "../workspace/state";
 import { metricsApi, type Analysis } from "./api";
 import { useMetricMessages } from "./messages";

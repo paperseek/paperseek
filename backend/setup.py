@@ -90,14 +90,18 @@ def _bundle_web_sources(target: Path) -> None:
 class BuildPy(_build_py):
     def run(self) -> None:
         super().run()
-        # setuptools reuses build/lib across builds. Vite chunk names change when their contents change.
-        static = Path("paperseek_community/static")
-        built = Path(self.build_lib) / static
-        source = BACKEND_ROOT / "src" / static
-        if not self.dry_run:
-            for item in built.rglob("*"):
-                if item.is_file() and not (source / item.relative_to(built)).is_file():
-                    item.unlink()
+        # setuptools reuses build/lib between checkouts. Remove retired modules and
+        # Vite chunks only from our build tree, including packages removed wholesale.
+        built = Path(self.build_lib).resolve()
+        if not self.dry_run and built.is_relative_to(BACKEND_ROOT / "build"):
+            source = BACKEND_ROOT / "src"
+            for package in ("paperseek_core", "paperseek_app", "paperseek_community"):
+                for item in (built / package).rglob("*"):
+                    relative = item.relative_to(built)
+                    if item.suffix != ".py" and not relative.is_relative_to("paperseek_community/static"):
+                        continue
+                    if item.is_file() and item.resolve().is_relative_to(built) and not (source / relative).is_file():
+                        item.unlink()
         _stamp_build_info(
             BACKEND_ROOT / BUILD_INFO,
             Path(self.build_lib) / "paperseek_app/build_info.py",
