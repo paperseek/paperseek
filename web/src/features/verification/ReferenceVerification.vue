@@ -15,6 +15,15 @@ const page = ref(1);
 const pageSize = 25;
 const retryable = computed(() => rows.value.some(row => row.error || row.result?.verdict === "inconclusive"));
 const started = computed(() => completed.value > 0 || running.value);
+function modelNotes(result: NonNullable<Row["result"]>) {
+  const notes = [];
+  const parsing = result.parsing_model ?? result.model;
+  if (parsing !== "off") notes.push(message("model_" + parsing));
+  if (result.wording_model === "unavailable" && parsing !== "unavailable") notes.push(message("model_unavailable"));
+  if (result.wording_model === "fallback") notes.push(message("wording_fallback"));
+  if (result.wording_model === "assisted" && !result.issues.includes("model_matched")) notes.push(message("wording_assisted"));
+  return notes;
+}
 function state(row: Row) {
   return row.result?.verdict || (row.error ? "error" : row === rows.value[active.value] ? "checking" : "pending");
 }
@@ -152,7 +161,7 @@ function edit(row: Row) {
             <p v-if="row.duplicate" class="muted">{{ message('duplicate', row.duplicate) }}</p>
             <p v-if="row.error" role="alert">{{ message(row.error) }}</p>
             <template v-if="row.result">
-              <p v-if="row.result.model !== 'off'">{{ message('model_' + row.result.model) }}</p>
+              <p v-for="note in modelNotes(row.result)" :key="note">{{ note }}</p>
               <p v-if="row.result.issues.length && row.result.verdict !== 'identifier_only'">{{ row.result.issues.map(key => message(key)).join(" · ") }}</p>
               <div class="row">
                 <span v-for="(check, index) in row.result.checks" :key="index" class="attempt">

@@ -20,6 +20,7 @@ from paperseek_core.sources.datacite import DataCiteSource
 from paperseek_core.sources.http import AsyncHttpTransport
 from paperseek_core.sources.openalex import OpenAlexSource
 from paperseek_core.sources.pubmed import PubMedSource
+from paperseek_core.verification import engine
 from paperseek_core.verification.engine import title_sources, verify
 from paperseek_core.verification.imports import MAX_BYTES, preview
 from paperseek_core.verification.lookup import MissingKey, create_lookup
@@ -28,6 +29,10 @@ from paperseek_core.verification.parse import Reference, assist, parse_line
 TITLE = "The evolution of life on earth"
 APA = f"Smith, J. (2020). {TITLE}. Science, 12(1), 19–24."
 DOI = "10.1234/example"
+
+
+async def wait_for_cancel(*args, **kwargs):
+    await asyncio.Event().wait()
 
 
 def paper(title=TITLE, doi=DOI, year=2020, author="John Smith", **fields):
@@ -138,14 +143,21 @@ class VerificationTests(unittest.IsolatedAsyncioTestCase):
             source=PaperSource(source_title="科研管理", publish_year=2025, volume="46", issue="6", pages="136-145"),
         )
         for names, expected in [("陈晓红、周源", "verified"), ("陈晓红等", "verified"),
+                                ("周源、陈晓红", "metadata_mismatch"), ("陈晓红、王明", "metadata_mismatch"),
                                 ("陈晓红、周源、王明", "metadata_mismatch"), ("陈晓红", "metadata_mismatch")]:
             raw = f"{names}. {title}[J]. 科研管理, 2025, 46(6): 136-145. DOI: {doi}"
             result = await verify(parse_line(raw, 1), AsyncMock(return_value=[found]))
             self.assertEqual(result.verdict, expected, names)
+            llm = AsyncMock()
+            llm.chat_json.return_value = '{"authors":true}'
+            result = await verify(parse_line(raw, 1), AsyncMock(return_value=[found]), use_model=True, llm=llm)
+            self.assertEqual(result.verdict, expected, names)
+            llm.chat_json.assert_not_awaited()
             self.assertEqual("authors" in result.candidates[0].differences, expected == "metadata_mismatch")
         raw = f"陈晓红、周源. {title}[J]. 科研管理, 2025, 46(6): 136-145. DOI: {doi}"
         self.assertIn("is_authors_truncated", OpenAlexSource.SELECT)
-        for metadata in [{"is_authors_truncated": True}, {"authorships": [{}, {}]}]:
+        for metadata in [{"is_authors_truncated": True}, {"authorships": [{}, {}]}, {"authors_complete": False},
+                         {"authors_count": 2}, {"authorCount": "2"}, {"authors_incomplete": True}]:
             partial = found.model_copy(update={"names": PaperNames(authors=found.names.authors[:1]), "raw": metadata})
             result = await verify(parse_line(raw, 1), AsyncMock(return_value=[partial]))
             self.assertEqual(result.verdict, "inconclusive")
@@ -221,6 +233,84 @@ class VerificationTests(unittest.IsolatedAsyncioTestCase):
             result = await verify(ref, AsyncMock(return_value=[record.model_copy(update={"source": publication})]))
             self.assertEqual(result.verdict, expected, cited)
 
+    async def test_only_spelling_differences_can_reach_the_model(self):
+        ref = parse_line(APA + " " + DOI, 1)
+        llm = AsyncMock()
+        llm.chat_json.return_value = '{"authors":true}'
+        translated = paper(author="约翰·史密斯")
+        result = await verify(ref, AsyncMock(return_value=[translated]), use_model=True, llm=llm)
+        self.assertEqual((result.verdict, result.candidates[0].assisted), ("verified", ["authors"]))
+        llm.chat_json.assert_awaited_once()
+        names = PaperNames(authors=[PaperAuthor(display_name=n) for n in ["Jane Doe", "John Smith"]])
+        source = paper().model_copy(update={"names": names})
+        for authors in ("Smith, J., & Doe, J.", "Smith, J. et al.", "Smith, J., Doe, J., & Wang, W."):
+            llm.reset_mock()
+            result = await verify(ref.model_copy(update={"authors": authors}), AsyncMock(return_value=[source]),
+                                  use_model=True, llm=llm)
+            self.assertEqual(result.verdict, "metadata_mismatch", authors)
+            llm.chat_json.assert_not_awaited()
+
+    async def test_order_takes_precedence_over_matching_initials(self):
+        ref = parse_line(APA + " " + DOI, 1).model_copy(update={"authors": "Jane Smith; John Smith"})
+        names = PaperNames(authors=[PaperAuthor(display_name=n) for n in ["John Smith", "Jane Smith"]])
+        llm = AsyncMock()
+        llm.chat_json.return_value = '{"authors":true}'
+        result = await verify(ref, AsyncMock(return_value=[paper().model_copy(update={"names": names})]),
+                              use_model=True, llm=llm)
+        self.assertEqual(result.verdict, "metadata_mismatch")
+        llm.chat_json.assert_not_awaited()
+
+    async def test_model_cannot_clear_an_author_conflict_alongside_a_venue(self):
+        ref = parse_line(APA.replace("Science", "Sci").replace("Smith, J.", "Smith, J., & Wang, W.") + " " + DOI, 1)
+        llm = AsyncMock()
+        llm.chat_json.return_value = '{"venue":true}'
+        result = await verify(ref, AsyncMock(return_value=[paper()]), use_model=True, llm=llm)
+        fields = json.loads(llm.chat_json.await_args.args[0][1]["content"])
+        self.assertEqual(list(fields), ["venue"])
+        self.assertEqual((result.verdict, result.candidates[0].differences), ("metadata_mismatch", ["authors"]))
+
+    async def test_slow_model_shares_one_budget_and_leaves_time_for_lookups(self):
+        llm = AsyncMock()
+        llm.chat_json.side_effect = wait_for_cancel
+        async def lookup(source, field, value):
+            await asyncio.sleep(0)
+            if source == "crossref":
+                return [paper(author=n) for n in ("史密斯", "约翰·史密斯", "约翰史密斯", "史密斯约翰")]
+            return []
+        with patch.object(engine, "MODEL_BUDGET", 0.03):
+            async with asyncio.timeout(1):
+                result = await verify(parse_line(APA, 1), lookup, use_model=True, llm=llm)
+        self.assertEqual(llm.chat_json.await_count, 1)
+        self.assertEqual(result.wording_model, "fallback")
+        self.assertEqual([c.status for c in result.checks], ["partial", "no_match", "no_match"])
+
+    async def test_parse_and_comparison_share_model_time(self):
+        ref = parse_line(APA.replace("Science", "Sci") + " " + DOI, 1).model_copy(update={"uncertain": True})
+        llm = AsyncMock()
+        llm.chat_json.side_effect = wait_for_cancel
+        with patch.object(engine, "MODEL_BUDGET", 0.03):
+            async with asyncio.timeout(1):
+                result = await verify(ref, AsyncMock(return_value=[paper()]), use_model=True, llm=llm)
+        self.assertEqual(llm.chat_json.await_count, 1)
+        self.assertEqual((result.parsing_model, result.wording_model, result.model), ("fallback", "fallback", "fallback"))
+        self.assertEqual(result.checks[0].status, "found")
+
+    async def test_provider_timeout_is_distinct_from_total_time_limit(self):
+        for budget, timeout, expected in [(0.03, 1, "budget_exhausted"), (1, 0.01, "unavailable")]:
+            with patch.object(engine, "VERIFICATION_BUDGET", budget), patch.object(engine, "LOOKUP_TIMEOUT", timeout):
+                async with asyncio.timeout(2):
+                    result = await verify(parse_line(APA, 1), wait_for_cancel)
+            self.assertEqual({c.status for c in result.checks}, {expected})
+            self.assertEqual(result.verdict, "inconclusive")
+
+    async def test_exhausted_budget_does_not_report_a_provider_outage(self):
+        lookup = AsyncMock()
+        with patch.object(engine, "VERIFICATION_BUDGET", 0):
+            result = await verify(parse_line(APA, 1), lookup)
+        self.assertEqual(result.verdict, "inconclusive")
+        self.assertEqual({c.status for c in result.checks}, {"budget_exhausted"})
+        lookup.assert_not_awaited()
+
     async def test_keyless_optional_index_is_not_a_miss_or_an_outage(self):
         for responses, expected in [([[], [], MissingKey()], "suspected_not_found"),
                                     ([[], TimeoutError(), MissingKey()], "inconclusive"),
@@ -274,6 +364,25 @@ class VerificationTests(unittest.IsolatedAsyncioTestCase):
         result = await verify(parse_line(APA + " " + DOI, 1), lookup)
         self.assertEqual((result.verdict, result.issues), ("verified", []))
 
+    async def test_title_lookup_continues_until_the_doi_is_confirmed(self):
+        title = "数智时代开源社区创新绩效的影响机制研究"
+        doi = "10.19571/j.cnki.1000-2995.2025.06.014"
+        ref = parse_line(f"陈晓红、周源. {title}[J]. 科研管理, 2025, 46(6): 136-145. DOI: {doi}", 1)
+        names = PaperNames(authors=[PaperAuthor(display_name=n) for n in ("陈晓红", "周源")])
+        first = PaperRecord(uid="nssd:1", title=title, names=names, source=PaperSource(
+            source_title="科研管理", publish_year=2025, volume="46", issue="6", pages="136-145"))
+        # A sparse record that confirms the DOI outranks a rich record that lacks it.
+        exact = first.model_copy(update={"uid": doi, "identifiers": PaperIdentifiers(doi=doi),
+                                        "source": PaperSource(source_title="科研管理", publish_year=2025)})
+        lookup = AsyncMock(side_effect=[[], [], [first], MissingKey(), [exact]])
+        result = await verify(ref, lookup)
+        self.assertEqual((result.verdict, result.issues), ("verified", []))
+        self.assertEqual((result.candidates[0].doi, result.candidates[0].source), (doi, "openalex"))
+        self.assertEqual([c.source for c in result.checks], ["crossref", "datacite", "nssd", "wanfang", "openalex"])
+        result = await verify(ref, AsyncMock(side_effect=[[], [], [first], [], []]))
+        self.assertEqual(result.verdict, "inconclusive")
+        self.assertIn("unresolved_doi", result.issues)
+
     async def test_model_judges_wording_of_a_matching_record_only(self):
         neurips = paper().source.model_copy(update={"source_title": "Advances in Neural Information Processing Systems"})
         lookup = AsyncMock(return_value=[paper().model_copy(update={"source": neurips})])
@@ -285,6 +394,9 @@ class VerificationTests(unittest.IsolatedAsyncioTestCase):
             result = await verify(ref, lookup, use_model=True, llm=llm)
             self.assertEqual((result.verdict, result.candidates[0].assisted, "model_matched" in result.issues),
                              (verdict, assisted, bool(assisted)))
+            self.assertEqual(result.parsing_model, "off")
+            self.assertEqual(result.wording_model, "assisted" if "title" not in answer else "fallback")
+            self.assertEqual(result.model, result.wording_model)
         self.assertEqual(json.loads(llm.chat_json.await_args.args[0][1]["content"]), {
             "venue": {"citation": "NeurIPS", "record": "Advances in Neural Information Processing Systems"}})
         llm.reset_mock()

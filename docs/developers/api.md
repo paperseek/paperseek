@@ -59,6 +59,8 @@ curl -fsS "$base/preview?format=txt&style=auto" \
 
 - `POST /api/v1/verification/preview` takes raw text or file bytes, up to 5 MiB and 500 references. Set `format` to `txt`, `bib`, `bibtex`, `ris`, `csv`, `tsv` or `xlsx`. Optional `style` accepts `auto`, `apa`, `mla`, `chicago`, `gb`, `vancouver` or `ama`. Both `sheet` and `column` start at zero. The defaults select the first sheet and detect the column automatically (`-1`).
 - `POST /api/v1/verification/check` takes a single `reference` and optional `use_model` (default `false`). The response includes `verdict`, `checks`, `issues` and `candidates` with field comparisons. See [Reference Verification](../guide/verification.md).
+  `parsing_model` and `wording_model` report AI use for parsing and author or venue comparison separately. Each can be `off`, `unavailable`, `assisted` or `fallback`. The `model` field summarizes both stages. Each candidate lists fields matched by AI in `assisted`.
+  Each check has a 35-second limit, including up to 15 seconds of model time shared by parsing and field comparison. Lookups that reach the overall limit have status `budget_exhausted` in `checks`. When a direct DOI lookup misses, title searches continue looking for a record with that DOI.
 - HTTP 413 indicates an oversized upload. HTTP 422 indicates invalid input or citation fields.
 
 ## Client implementation guidelines

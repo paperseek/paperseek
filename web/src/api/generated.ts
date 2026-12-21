@@ -38,7 +38,7 @@ export interface components {
     "Check": {
         "count" : number;
         "source" : string;
-        "status" : "found" | "no_match" | "unavailable" | "no_key" | "invalid" | "partial";
+        "status" : "found" | "no_match" | "unavailable" | "no_key" | "invalid" | "partial" | "budget_exhausted";
         "via" : "doi" | "arxiv" | "pmid" | "title";
       };
     "CitationEdgeOutput": {
@@ -898,8 +898,10 @@ export interface components {
         "checks" : Array<components["schemas"]["Check"]>;
         "issues" : Array<string>;
         "model" : "off" | "unavailable" | "assisted" | "fallback";
+        "parsing_model" : "off" | "unavailable" | "assisted" | "fallback";
         "reference" : components["schemas"]["Reference"];
         "verdict" : "verified" | "identifier_only" | "metadata_mismatch" | "identifier_conflict" | "suspected_not_found" | "inconclusive" | "parse_failed";
+        "wording_model" : "off" | "unavailable" | "assisted" | "fallback";
       };
     "WorkspaceSettingsOutput": {
         "connections" : Array<components["schemas"]["ConnectionOutput"]>;
