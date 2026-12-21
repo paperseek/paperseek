@@ -5,6 +5,7 @@ from html import unescape
 from typing import Any
 from urllib.parse import quote
 
+from paperseek_core.datacite_query import safe_query
 from paperseek_core.models import (
     PaperAuthor, PaperCitation, PaperIdentifiers, PaperKeywords, PaperLinks,
     PaperNames, PaperRecord, PaperSource,
@@ -14,10 +15,6 @@ from paperseek_core.sources.contracts import (
 )
 from paperseek_core.sources.http import AsyncHttpTransport
 from paperseek_core.sources.normalization import normalize_doi
-
-
-# DataCite reads the query as Lucene syntax: a colon returns nothing and a stray bracket or quote is HTTP 400.
-_QUERY_SYNTAX = re.compile(r'[+=&|><!(){}\[\]^"~*?:\\/]|(?<!\w)-|-(?!\w)|\b(?:AND|OR|NOT)\b')
 
 
 def _text(value: Any) -> str:
@@ -54,7 +51,7 @@ class DataCiteSource:
         self.last_response_info: dict[str, Any] = {}
 
     async def search(self, request: SourceSearchRequest) -> SourceSearchResult:
-        query = " ".join(_QUERY_SYNTAX.sub(" ", request.query).split())
+        query = safe_query(request.query)
         if not query:
             raise SourceError(self.name, "DataCite search query is empty.")
         limit = max(1, min(request.limit, self.capabilities.max_page_size))
