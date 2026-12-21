@@ -169,7 +169,7 @@ function edit(row: Row) {
                   <template v-for="field in fields" :key="field">
                     <template v-if="row.result.reference[field] || item[field]">
                       <span :class="item.differences.includes(field) ? 'failure' : 'muted'">{{ message(field) }}{{ item.differences.includes(field) ? ' ≠' : '' }}</span>
-                      <span>{{ row.result.reference[field] || '—' }}</span><span>{{ item[field] || '—' }}<small v-if="item.missing?.includes(field)" class="muted"> · {{ message('unconfirmed') }}</small></span>
+                      <span>{{ row.result.reference[field] || '—' }}</span><span>{{ item[field] || '—' }}<small v-if="item.missing?.includes(field)" class="muted"> · {{ message('unconfirmed') }}</small><small v-if="item.assisted?.includes(field)" class="muted"> · {{ message('assisted') }}</small></span>
                     </template>
                   </template>
                 </div>

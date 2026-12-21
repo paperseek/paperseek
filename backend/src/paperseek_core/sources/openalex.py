@@ -44,6 +44,7 @@ class OpenAlexSource:
             "type",
             "type_crossref",
             "authorships",
+            "is_authors_truncated",
             "primary_location",
             "cited_by_count",
             "abstract_inverted_index",

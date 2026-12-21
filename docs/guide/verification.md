@@ -29,6 +29,6 @@ Choose **Start verification**. PaperSeek checks identifiers with Crossref, DataC
 | Inconclusive | Review incomplete author lists, ambiguous records and unavailable sources before retrying. |
 | Could not parse | Check the format or enter the title and identifiers manually. |
 
-Use “et al.” or “等” to indicate an abbreviated author list. A source that flags its own list as truncated leaves authors unconfirmed. With optional model assistance enabled, the default search model receives difficult citations for field extraction. The source records determine the result.
+Use “et al.” or “等” to indicate an abbreviated author list. A source that flags its own list as truncated leaves authors unconfirmed. With optional model assistance enabled, the default search model receives difficult citations for field extraction. When a record's title agrees but its authors or venue are written differently, the model also judges whether both wordings name the same people or venue. Fields settled this way are marked **Matched by AI**. Records always come from the sources, never from the model.
 
 Pause, resume or retry the batch in this tab. Before leaving, export a CSV summary or the evidence as JSON. See the [HTTP API](../developers/api.md#verification) for automation.

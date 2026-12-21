@@ -20,7 +20,7 @@ def register_community_verification(app: FastAPI, settings: CommunityDeploymentS
                                     workspace: WorkspaceSettingsStore) -> None:
     def configuration(payload: VerificationRequest):
         route, model_key = {}, ""
-        if payload.use_model and payload.reference.uncertain:
+        if payload.use_model:
             connection = workspace.defaults(settings)["search_llm"]
             if connection:
                 route, model_key = workspace.connection_secret(connection, "llm")
