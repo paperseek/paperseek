@@ -7,7 +7,7 @@ export const fields = ["title", "authors", "year", "venue", "doi", "arxiv", "pmi
 export interface Row {
   citation: Reference;
   result?: VerificationResult;
-  error?: boolean;
+  error?: string;
   duplicate?: number;
 }
 
@@ -40,6 +40,13 @@ export function download(rows: Row[], format: "csv" | "json") {
   link.download = "paperseek-verification." + format;
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+
+function checkError(status: number) {
+  if (status === 422) return "invalidCheck";
+  if (status === 429) return "throttled";
+  if (status === 401 || status === 403) return "login";
+  return "failedCheck";
 }
 
 export function useBatch() {
@@ -112,7 +119,7 @@ export function useBatch() {
       for (const row of rows.value) {
         if (row.error || row.result?.verdict === "inconclusive") {
           row.result = undefined;
-          row.error = false;
+          row.error = undefined;
           row.duplicate = undefined;
         }
       }
@@ -137,7 +144,7 @@ export function useBatch() {
         cache.set(key, result);
       } catch (reason) {
         if (batch.signal.aborted) return;
-        row.error = true;
+        row.error = reason instanceof ApiError ? checkError(reason.status) : "network";
         if (reason instanceof ApiError && [401, 403, 429].includes(reason.status)) break;
       }
     }

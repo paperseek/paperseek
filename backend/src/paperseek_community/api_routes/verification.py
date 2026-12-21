@@ -6,7 +6,7 @@ from fastapi.concurrency import run_in_threadpool
 from paperseek_app.settings import requires_key
 from paperseek_app.verification import VerificationRequest, register_verification_routes
 from paperseek_community.composition import build_source, deployment_source_key
-from paperseek_community.model_transport import create_http_client
+from paperseek_community.model_transport import create_http_client, is_loopback_model
 from paperseek_community.settings import CommunityDeploymentSettings
 from paperseek_community.workspace_settings import WorkspaceSettingsStore
 from paperseek_core.execution import NEVER_CANCELLED
@@ -24,9 +24,9 @@ def register_community_verification(app: FastAPI, settings: CommunityDeploymentS
             connection = workspace.defaults(settings)["search_llm"]
             if connection:
                 route, model_key = workspace.connection_secret(connection, "llm")
-            elif settings.llm_api_key:
+            elif settings.llm_api_key or is_loopback_model(settings.llm_base_url):
                 route = {"base_url": settings.llm_base_url, "api_type": settings.llm_api_type,
-                         "model": settings.llm_model, "provider": "deployment"}
+                         "model": settings.llm_model, "provider": "deployment" if settings.llm_api_key else "ollama"}
                 model_key = settings.llm_api_key
         names = {"crossref", "pubmed", *title_sources(payload.reference)}
         if route:
@@ -41,7 +41,7 @@ def register_community_verification(app: FastAPI, settings: CommunityDeploymentS
 
             def source(name: str):
                 key, contacts = sources.get(name, ("", {}))
-                if name == "wanfang" and not (key or deployment_source_key(name, settings)):
+                if name in {"wanfang", "semanticscholar"} and not (key or deployment_source_key(name, settings)):
                     return None
                 return build_source(name, transport, key, wos_db="", contacts=contacts, settings=settings)
 

@@ -1,15 +1,12 @@
 <script setup lang="ts">
 import { computed, ref, watch, watchEffect } from "vue";
-import { useLocale } from "../../locales";
 import { useUi } from "../../locales/ui";
 import { setHeader } from "../workspace/state";
 import { download, fields, useBatch, type Row } from "./batch";
-import { label, sources } from "./messages";
+import { sources, useVerificationMessages } from "./messages";
 
-const { language } = useLocale();
-const zh = computed(() => language.value === "zh");
 const u = useUi();
-const message = (key: string) => label(key, zh.value);
+const message = useVerificationMessages();
 watchEffect(() => setHeader(u("verification")));
 const { input, file, style, sheet, column, sheets, columns, rows, useModel, error, importing, active, running,
   completed, reset, preview, pause, run } = useBatch();
@@ -51,7 +48,7 @@ function edit(row: Row) {
   row.citation.uncertain = false;
   row.result = undefined;
   row.duplicate = undefined;
-  row.error = false;
+  row.error = undefined;
 }
 </script>
 
@@ -59,88 +56,89 @@ function edit(row: Row) {
   <main class="page verification">
     <form v-if="!rows.length" class="card create-card" @submit.prevent="preview">
       <div class="ch">
-        <h2>{{ zh ? "导入参考文献" : "Import references" }}</h2>
+        <h2>{{ message('importTitle') }}</h2>
       </div>
       <div class="cc">
         <label class="field">
-          <span class="label">{{ zh ? "引文格式" : "Citation style" }}</span>
+          <span class="label">{{ message('style') }}</span>
           <select v-model="style" class="select" :disabled="importing">
-            <option value="auto">{{ zh ? "自动识别 · 可混合格式" : "Auto-detect mixed styles" }}</option>
+            <option value="auto">{{ message('autoDetect') }}</option>
             <option value="apa">APA</option><option value="mla">MLA</option>
             <option value="chicago">Chicago</option><option value="gb">GB/T 7714</option>
+            <option value="vancouver">Vancouver</option><option value="ama">AMA</option>
           </select>
         </label>
         <label v-if="!file" class="field">
-          <span class="label">{{ zh ? "每行一条引文，或直接粘贴 BibTeX" : "One reference per line, or paste BibTeX" }}</span>
+          <span class="label">{{ message('paste') }}</span>
           <textarea v-model="input" class="input textarea" rows="7" :disabled="importing"
             placeholder="LeCun, Y., Bengio, Y., & Hinton, G. (2015). Deep learning. Nature, 521, 436–444. https://doi.org/10.1038/nature14539&#10;arXiv:1706.03762"></textarea>
         </label>
         <div class="field">
           <div class="row">
             <label class="file-picker btn btn-outline btn-sm">
-              {{ zh ? "选择文件" : "Choose file" }}
+              {{ message('file') }}
               <input type="file" :disabled="importing" accept=".bib,.bibtex,.ris,.xlsx,.csv,.tsv,.txt" @change="chooseFile" />
             </label>
             <template v-if="file">
               <span>{{ file.name }}</span>
-              <button class="btn btn-ghost btn-sm" type="button" :disabled="importing" @click="file = undefined">{{ zh ? "移除" : "Remove" }}</button>
+              <button class="btn btn-ghost btn-sm" type="button" :disabled="importing" @click="file = undefined">{{ message('remove') }}</button>
             </template>
             <span v-else class="muted">BibTeX · Excel (.xlsx) · CSV · TSV · RIS · TXT</span>
           </div>
-          <p class="help">{{ zh ? "每批最多 500 条，文件不超过 5 MiB。表格每行一条，可用“引文”列或题名、作者、年份、DOI 等分列。" : "Up to 500 entries and 5 MiB. Use one row per reference with a citation column or separate title, authors, year and DOI columns." }}</p>
+          <p class="help">{{ message('limit') }}</p>
         </div>
         <p v-if="error" class="failure" role="alert">{{ message(error) }}</p>
       </div>
       <div class="cf">
-        <span class="muted">{{ zh ? "也可直接输入 DOI、arXiv 编号或 PMID" : "You can also enter a DOI, arXiv ID or PMID" }}</span>
-        <button class="btn" :disabled="importing || (!file && !input.trim())">{{ importing ? (zh ? "解析中…" : "Parsing…") : (zh ? "预览引文" : "Preview references") }}</button>
+        <span class="muted">{{ message('identifiers') }}</span>
+        <button class="btn" :disabled="importing || (!file && !input.trim())">{{ importing ? (message('parsing')) : (message('previewAction')) }}</button>
       </div>
     </form>
     <template v-else>
       <section class="card overview">
         <div class="row spread">
-          <h2 v-if="started" aria-live="polite">{{ zh ? "已核验" : "Checked" }} {{ completed }} / {{ rows.length }}</h2>
-          <h2 v-else>{{ zh ? "引文预览" : "Preview" }} ({{ rows.length }})</h2>
+          <h2 v-if="started" aria-live="polite">{{ message('checked') }} {{ completed }} / {{ rows.length }}</h2>
+          <h2 v-else>{{ message('preview') }} ({{ rows.length }})</h2>
           <div class="row">
-            <button v-if="!started" class="btn btn-ghost btn-sm" :disabled="importing" @click="reset">{{ zh ? "返回导入" : "Back to import" }}</button>
-            <button v-else-if="!running" class="btn btn-ghost btn-sm" @click="clear">{{ zh ? "清空并新建" : "Clear and restart" }}</button>
+            <button v-if="!started" class="btn btn-ghost btn-sm" :disabled="importing" @click="reset">{{ message('back') }}</button>
+            <button v-else-if="!running" class="btn btn-ghost btn-sm" @click="clear">{{ message('reset') }}</button>
             <template v-if="completed">
-              <button class="btn btn-outline btn-sm" @click="download(rows, 'csv')">{{ zh ? "导出 CSV" : "Export CSV" }}</button>
+              <button class="btn btn-outline btn-sm" @click="download(rows, 'csv')">{{ message('exportCsv') }}</button>
               <button class="btn btn-outline btn-sm" @click="download(rows, 'json')">JSON</button>
             </template>
           </div>
         </div>
         <progress v-if="started" :value="completed" :max="rows.length"></progress>
         <div v-if="!started && columns.length" class="row">
-          <label v-if="sheets.length" class="field">{{ zh ? "工作表" : "Sheet" }}
+          <label v-if="sheets.length" class="field">{{ message('sheet') }}
             <select v-model="sheet" class="select" :disabled="importing" @change="column = -1; preview()">
               <option v-for="(name, index) in sheets" :key="index" :value="index">{{ name }}</option>
             </select>
           </label>
-          <label class="field">{{ zh ? "引文列" : "Citation column" }}
+          <label class="field">{{ message('column') }}
             <select v-model="column" class="select" :disabled="importing" @change="preview">
-              <option :value="-1">{{ zh ? "按表头识别，无表头取第一列" : "Use headers or first column" }}</option>
+              <option :value="-1">{{ message('autoColumn') }}</option>
               <option v-for="(name, index) in columns" :key="index" :value="index">{{ index + 1 }} · {{ name }}</option>
             </select>
           </label>
         </div>
         <label v-if="!started" class="row">
           <input v-model="useModel" type="checkbox" />
-          {{ zh ? "将难以识别的引文原文交给默认模型解析" : "Send hard-to-read citations to my default model for parsing" }}
+          {{ message('allowModel') }}
         </label>
         <div class="row spread">
-          <span v-if="!started" class="muted">{{ zh ? "展开引文可修改题名、作者等信息" : "Expand a reference to edit its details" }}</span>
-          <select v-else v-model="filter" class="select inline" :aria-label="zh ? '筛选结果' : 'Filter results'">
-            <option value="">{{ zh ? "全部" : "All" }} ({{ rows.length }})</option>
+          <span v-if="!started" class="muted">{{ message('editHint') }}</span>
+          <select v-else v-model="filter" class="select inline" :aria-label="message('filter')">
+            <option value="">{{ message('all') }} ({{ rows.length }})</option>
             <option v-for="(count, key) in counts" :key="key" :value="key">{{ message(key) }} ({{ count }})</option>
           </select>
-          <button v-if="running" class="btn btn-outline" @click="pause">{{ zh ? "暂停" : "Pause" }}</button>
+          <button v-if="running" class="btn btn-outline" @click="pause">{{ message('pause') }}</button>
           <button v-else-if="completed < rows.length" class="btn" :disabled="importing" @click="run()">
-            {{ completed ? (zh ? "继续核验" : "Resume") : (zh ? "开始核验" : "Start verification") }}
+            {{ completed ? (message('resume')) : (message('run')) }}
           </button>
-          <button v-else-if="retryable" class="btn btn-outline" @click="run(true)">{{ zh ? "重试证据不足和失败项" : "Retry inconclusive and failed" }}</button>
+          <button v-else-if="retryable" class="btn btn-outline" @click="run(true)">{{ message('retry') }}</button>
         </div>
-        <p v-if="completed" class="help">{{ zh ? "离开前请导出结果。" : "Export your results before leaving." }}</p>
+        <p v-if="completed" class="help">{{ message('exportHint') }}</p>
       </section>
       <section class="entries">
         <details v-for="row in visible" :key="rows.indexOf(row)" class="entry">
@@ -151,11 +149,11 @@ function edit(row: Row) {
           </summary>
           <div class="body stack">
             <p class="raw">{{ row.citation.raw }}</p>
-            <p v-if="row.duplicate" class="muted">{{ zh ? "与第 " + row.duplicate + " 行重复" : "Duplicate of row " + row.duplicate }}</p>
-            <p v-if="row.error" role="alert">{{ zh ? "本条核验失败，请检查连接并重试。" : "Check the connection and retry this entry." }}</p>
+            <p v-if="row.duplicate" class="muted">{{ message('duplicate', row.duplicate) }}</p>
+            <p v-if="row.error" role="alert">{{ message(row.error) }}</p>
             <template v-if="row.result">
               <p v-if="row.result.model !== 'off'">{{ message('model_' + row.result.model) }}</p>
-              <p v-if="row.result.issues.length && row.result.verdict !== 'identifier_only'">{{ row.result.issues.map(message).join(" · ") }}</p>
+              <p v-if="row.result.issues.length && row.result.verdict !== 'identifier_only'">{{ row.result.issues.map(key => message(key)).join(" · ") }}</p>
               <div class="row">
                 <span v-for="(check, index) in row.result.checks" :key="index" class="attempt">
                   {{ sources[check.source] }} · {{ message(check.via) }} · {{ message(check.status) }} ({{ check.count }})
@@ -164,14 +162,14 @@ function edit(row: Row) {
               <article v-for="(item, index) in row.result.candidates" :key="index" class="candidate">
                 <div class="row spread">
                   <strong>{{ sources[item.source] }} · {{ message(item.via) }}</strong>
-                  <a v-if="item.link" :href="item.link" target="_blank" rel="noopener noreferrer">{{ zh ? "查看来源" : "View source" }} ↗</a>
+                  <a v-if="item.link" :href="item.link" target="_blank" rel="noopener noreferrer">{{ message('sourceLink') }} ↗</a>
                 </div>
                 <div class="comparison">
-                  <span></span><b>{{ zh ? "引文" : "Cited" }}</b><b>{{ zh ? "来源记录" : "Source record" }}</b>
+                  <span></span><b>{{ message('cited') }}</b><b>{{ message('record') }}</b>
                   <template v-for="field in fields" :key="field">
                     <template v-if="row.result.reference[field] || item[field]">
                       <span :class="item.differences.includes(field) ? 'failure' : 'muted'">{{ message(field) }}{{ item.differences.includes(field) ? ' ≠' : '' }}</span>
-                      <span>{{ row.result.reference[field] || '—' }}</span><span>{{ item[field] || '—' }}</span>
+                      <span>{{ row.result.reference[field] || '—' }}</span><span>{{ item[field] || '—' }}<small v-if="item.missing?.includes(field)" class="muted"> · {{ message('unconfirmed') }}</small></span>
                     </template>
                   </template>
                 </div>
@@ -186,9 +184,9 @@ function edit(row: Row) {
         </details>
       </section>
       <div v-if="lastPage > 1" class="row spread">
-        <button class="btn btn-outline" :disabled="page === 1" @click="page--">{{ zh ? "上一页" : "Previous" }}</button>
+        <button class="btn btn-outline" :disabled="page === 1" @click="page--">{{ message('previous') }}</button>
         <span>{{ page }} / {{ lastPage }}</span>
-        <button class="btn btn-outline" :disabled="page === lastPage" @click="page++">{{ zh ? "下一页" : "Next" }}</button>
+        <button class="btn btn-outline" :disabled="page === lastPage" @click="page++">{{ message('next') }}</button>
       </div>
     </template>
   </main>

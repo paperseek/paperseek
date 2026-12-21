@@ -45,6 +45,22 @@ curl http://127.0.0.1:8765/api/v1/runs/<run_id>
 curl -OJ "http://127.0.0.1:8765/api/v1/runs/<run_id>/export?format=bibtex"
 ```
 
+## 3. 文献核验 {#verification}
+
+先预览，再将返回的 `references` 中每条引文分别提交核验。以下示例需要 curl 和 jq。
+
+```sh
+base=http://127.0.0.1:8765/api/v1/verification
+curl -fsS "$base/preview?format=txt&style=auto" \
+  -H "Content-Type: application/octet-stream" --data-binary "PMID:26017442" |
+  jq '{reference: .references[0], use_model: false}' |
+  curl -fsS "$base/check" -H "Content-Type: application/json" --data-binary @-
+```
+
+- `POST /api/v1/verification/preview` 接收原始文件或文本字节，最多 5 MiB、500 条。查询参数 `format` 可用 `txt`、`bib`、`bibtex`、`ris`、`csv`、`tsv`、`xlsx`。可选 `style` 支持 `auto`、`apa`、`mla`、`chicago`、`gb`、`vancouver`、`ama`。工作表 `sheet` 和引文列 `column` 从 0 编号，默认第一个工作表、自动识别列（`-1`）。
+- `POST /api/v1/verification/check` 接收单条 `reference` 和可选的 `use_model`（默认 `false`），返回 `verdict`、`checks`、`issues`、`candidates` 及各字段比对。详见[文献核验](../guide/verification.md)。
+- HTTP 413 表示上传超限，422 表示导入内容或字段需要修正。
+
 ## 客户端实现建议
 
 - **SSE 断线恢复**：`/events` 仅作为持久化任务的实时进度传输通道；连接中断时应先调用 `GET /api/v1/runs/{run_id}` 同步当前状态，再按已接收的事件序号重连 `/events`，无需重新提交检索。

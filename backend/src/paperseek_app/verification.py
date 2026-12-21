@@ -34,12 +34,12 @@ def register_verification_routes(
         request: Request, format: Literal["txt", "bib", "bibtex", "ris", "csv", "tsv", "xlsx"] = "txt",
         style: Style = "auto", sheet: int = 0, column: int = -1, account=Depends(context),
     ):
+        data = bytearray()
+        async for chunk in request.stream():
+            if len(data) + len(chunk) > MAX_BYTES:
+                return JSONResponse({"error": {"code": "invalid_size"}}, status_code=413)
+            data.extend(chunk)
         async with imports:
-            data = bytearray()
-            async for chunk in request.stream():
-                if len(data) + len(chunk) > MAX_BYTES:
-                    return JSONResponse({"error": {"code": "invalid_size"}}, status_code=413)
-                data.extend(chunk)
             try:
                 return await run_in_threadpool(preview, bytes(data), format, style, sheet, column)
             except Exception as exc:

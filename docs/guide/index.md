@@ -9,6 +9,7 @@ Task guides for the PaperSeek workspace across both Community and PaperSeek onli
 - [Citation maps](citation-map.md) — enabling OpenAlex citation expansion and reading seed, reference, and citing-paper relationships.
 - [Bibliometrics](bibliometrics.md) — analyzing the retrieved candidate pool across publication trends, venue tiers, keyword co-occurrence, and bibliographic coupling.
 - [Reviews · Experimental](reviews.md) — selecting papers by topic, editing an outline, drafting cited sections from abstracts, and reviewing omission audits.
+- [Reference Verification](verification.md) — import citations, compare source records and export results.
 
 ## Setup
 

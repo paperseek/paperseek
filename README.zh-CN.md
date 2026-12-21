@@ -166,7 +166,7 @@ Python 包位于 `backend/` 目录；如需修改 `web/` 目录下的前端源�
 
 ## 文献核验
 
-从侧栏打开**文献核验**（`/verification`）。可逐行粘贴 APA、MLA、Chicago 或 GB/T 7714 引文，粘贴 BibTeX，或导入 TXT、BibTeX、RIS、CSV、TSV 和 Excel（.xlsx）文件。每批最多 500 条、5 MiB。表格一行一条，可使用完整引文列，也可将题名、作者、年份、DOI 等分列填写。选择工作表或引文列后，先预览并修正解析结果，再开始核验。
+从侧栏打开**文献核验**（`/verification`）。可逐行粘贴 APA、MLA、Chicago、GB/T 7714、Vancouver 或 AMA 引文，粘贴 BibTeX，或导入 TXT、BibTeX、RIS、CSV、TSV 和 Excel（.xlsx）文件。每批最多 500 条、5 MiB。表格一行一条，可使用完整引文列，也可将题名、作者、年份、DOI 等分列填写。选择工作表或引文列后，先预览并修正解析结果，再开始核验。
 
 DOI 由 Crossref 和 DataCite 查询，arXiv 编号和 PMID 分别由 arXiv、PubMed 查询。按题名检索时，还会根据语种和文献类型选择 OpenAlex、Semantic Scholar、NSSD 和万方（需配置密钥）。展开每条结果可比较原引文与各来源记录，并查看证据链接。即使通过题名找回正确文献，系统也会保留错误标识符指向的记录。
 

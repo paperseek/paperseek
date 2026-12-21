@@ -11,6 +11,7 @@ from .lookup import FieldName
 from .parse import ARXIV, Reference, clean, doi_value
 
 CJK = re.compile(r"[\u3400-\u9fff]")
+OMITTED_AUTHORS = re.compile(r"(?:\bet\s+al\.?|\bothers|等(?:人)?|…+|\.{3})[\s,;。]*$", re.I)
 
 
 class Evidence(CoreModel):
@@ -44,10 +45,33 @@ def distinctive(title: str) -> bool:
     return len(normalized(title)) >= 20 and len(title.split()) >= 4
 
 
+def _partial_authors(record: PaperRecord, authors: list[str]) -> bool:
+    metadata = record.raw
+    if not authors or OMITTED_AUTHORS.search(authors[-1]):
+        return True
+    if metadata.get("authors_complete") is False or any(
+        metadata.get(key) is True for key in ("is_authors_truncated", "authors_truncated", "authors_incomplete")
+    ):
+        return True
+    for key in ("authors_count", "author_count", "authorCount", "authorsCount"):
+        count = str(metadata.get(key, ""))
+        if count.isdecimal() and len(count) <= 9 and int(count) > len(authors):
+            return True
+    for key in ("author", "authorships", "creators", "authors"):
+        listed = metadata.get(key)
+        if isinstance(listed, list) and len(listed) > len(authors):
+            return True
+    return False
+
+
 def _authors_agree(cited: str, authors: list[str], style: str) -> bool:
-    names = re.split(r";|&|、|\band\b|\bet al\b|等|(?<=\.),\s+|(?<=[\u3400-\u9fff]),", cited, flags=re.I)
+    shortened = bool(OMITTED_AUTHORS.search(cited))
+    cited = OMITTED_AUTHORS.sub("", clean(cited)).strip(" ,;")
+    names = re.split(r";|&|、|\band\b|(?<=\.),\s+|(?<=[\u3400-\u9fff]),", cited, flags=re.I)
     if style == "gb":
-        names = re.split(r"[,;、]|\bet al\b|等", cited, flags=re.I)
+        names = re.split(r"[,;、]", cited)
+    elif style in {"vancouver", "ama"}:
+        names = [re.sub(r"\s+([A-Z]{1,4})$", r", \1", part.strip()) for part in cited.split(",")]
     elif re.match(r"(?:[^\W\d_]\.[\s-]*)+[^\W\d_]{2,}", names[0].strip()):
         # IEEE puts initials first for every author: "Y. LeCun, Y. Bengio, and G. Hinton".
         names = [part for name in names for part in name.split(",")]
@@ -55,9 +79,9 @@ def _authors_agree(cited: str, authors: list[str], style: str) -> bool:
         parts = names[0].split(",")
         names = [",".join(parts[:2]), *parts[2:], *names[1:]]
     names = [name.strip(" .,") for name in names if name.strip(" .,")]
-    if not names:
+    if not names or len(names) > len(authors) or (not shortened and len(names) != len(authors)):
         return False
-    for supplied, actual in zip(names, authors, strict=False):
+    for supplied, actual in zip(names, authors[:len(names)], strict=True):
         if normalized(supplied) == normalized(actual):
             continue
         if CJK.search(actual):
@@ -81,13 +105,20 @@ def _authors_agree(cited: str, authors: list[str], style: str) -> bool:
 
 
 def _venue_agrees(cited: str, venue: str) -> bool:
+    def proceedings_title(value: str) -> str:
+        return re.sub(r"^(?:proc\.?|proceedings)(?:\s+of)?(?:\s+the)?\s+", "", value, flags=re.I)
     def aliases(value: str) -> set[str]:
-        return {normalized(value), normalized("".join(word[0] for word in value.split()))} - {""}
+        simple = proceedings_title(value)
+        aliases = {normalized(value), normalized(simple), normalized("".join(word[0] for word in simple.split()))}
+        if re.search(r"\bnorth american chapter\b.*\bassociation for computational linguistics\b", simple, re.I):
+            aliases.add("naaclhlt" if "human language technologies" in simple.casefold() else "naacl")
+        return aliases - {""}
 
     def words(value: str) -> list[str]:
         return [word for word in re.findall(r"[^\W\d_]+", value.casefold())
                 if word not in {"of", "the", "and", "in", "on", "for"}]
-    if normalized(cited) in aliases(venue) or normalized(venue) in aliases(cited):
+    if (normalized(proceedings_title(cited)) in aliases(venue)
+            or normalized(proceedings_title(venue)) in aliases(cited)):
         return True
     # Abbreviated titles shorten each word: "Phys. Rev. Lett." is "Physical Review Letters".
     short, full = sorted((words(cited), words(venue)), key=lambda value: sum(map(len, value)))
@@ -160,6 +191,9 @@ def compare(ref: Reference, record: PaperRecord, source: str, via: FieldName) ->
             continue
         same = normalized(cited) == normalized(observed)
         if name == "authors":
+            if _partial_authors(record, authors):
+                missing.append(name)
+                continue
             # PubMed lists each author as family name and initials: "LeCun Y".
             listed = [re.sub(r"\s+([A-Z]{1,3})$", r", \1", author) for author in authors] if source == "pubmed" else authors
             same = _authors_agree(cited, listed, ref.style)

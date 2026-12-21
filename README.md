@@ -171,7 +171,7 @@ Full setup instructions: [Models & ranking guide](https://docs.paperseek.app/gui
 
 ## Reference Verification
 
-Open **Reference Verification** at `/verification`. Paste one APA, MLA, Chicago, or GB/T 7714 citation per line, paste BibTeX, or import a TXT, BibTeX, RIS, CSV, TSV, or Excel (.xlsx) file. Each batch accepts up to 500 entries and 5 MiB. A spreadsheet can contain one citation per row or named fields such as `title`, `authors`, `year`, and `doi`. Choose a worksheet or column, preview the parse, and correct any fields before starting.
+Open **Reference Verification** at `/verification`. Paste one APA, MLA, Chicago, GB/T 7714, Vancouver, or AMA citation per line, paste BibTeX, or import a TXT, BibTeX, RIS, CSV, TSV, or Excel (.xlsx) file. Each batch accepts up to 500 entries and 5 MiB. A spreadsheet can contain one citation per row or named fields such as `title`, `authors`, `year`, and `doi`. Choose a worksheet or column, preview the parse, and correct any fields before starting.
 
 PaperSeek looks up DOIs through Crossref and DataCite, arXiv IDs through arXiv, and PMIDs through PubMed. Title searches also use OpenAlex, Semantic Scholar, NSSD, and Wanfang (with a configured key), depending on language and publication type. Open a row to compare the cited fields with individual records and follow the evidence links. A conflicting identifier remains visible even if a title search recovers the work.
 

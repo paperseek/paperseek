@@ -13,7 +13,7 @@ from paperseek_core.models import CoreModel
 from paperseek_core.ports import LLMPort
 
 Text = Annotated[str, Field(max_length=2048)]
-Style = Literal["auto", "apa", "mla", "chicago", "gb", "structured", "identifier"]
+Style = Literal["auto", "apa", "mla", "chicago", "gb", "vancouver", "ama", "structured", "identifier"]
 DOI = re.compile(r"(?<!\d)10\.\d{4,9}/[^\s<>\"，；。]+", re.I)
 ARXIV = re.compile(r"(?:[a-z][a-z.-]+/\d{7}|\d{4}\.\d{4,5})(?:v\d+)?", re.I)
 PMID = re.compile(r"(?:\bPMID\s*:?\s*|pubmed\.ncbi\.nlm\.nih\.gov/)(\d{1,9})\b", re.I)
@@ -71,6 +71,20 @@ def year_of(value: str) -> str:
     return match[1] if match else ""
 
 
+def _medical(body: str) -> dict[str, str] | None:
+    coordinate = re.search(
+        r"\.\s+((?:19|20)\d{2})(?:\s+[A-Za-z]{3,9}(?:\s+\d{1,2})?)?\s*;\s*"
+        r"(\d{1,4})(?:\s*\(([^)]+)\))?\s*:\s*([a-z]?\d+(?:\s*[-–—]\s*[a-z]?\d+)?)$", body, re.I,
+    )
+    if not coordinate:
+        return None
+    parts = re.split(r"[.?!]\s+", body[:coordinate.start()], maxsplit=2)
+    if len(parts) != 3 or not re.search(r"\s[A-Z]{1,4}(?:,|$)", parts[0]):
+        return None
+    return dict(authors=parts[0], title=parts[1], venue=parts[2], year=coordinate[1],
+                volume=coordinate[2], issue=coordinate[3] or "", pages=coordinate[4])
+
+
 def parse_line(raw: str, row: int, style: Style = "auto") -> Reference:
     value = LABEL.sub("", clean(raw))
     identifiers = ids(value)
@@ -81,6 +95,8 @@ def parse_line(raw: str, row: int, style: Style = "auto") -> Reference:
     body = re.sub(r"\b(?:doi|arxiv)\s*:\s*$", "", body, flags=re.I).strip(" \t.,;:。")
     if any(identifiers.values()) and (not body or ARXIV.fullmatch(value)):
         return Reference(row=row, raw=raw, style="identifier", **identifiers)
+    if style in {"auto", "vancouver", "ama"} and (fields := _medical(body)):
+        return Reference(row=row, raw=raw, style="ama" if style == "ama" else "vancouver", **fields, **identifiers)
     year = year_of(body)
     marker = GB_TYPE.search(body)
     quoted = re.search(r'["“「](.{2,}?)["”」]', body)

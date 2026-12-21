@@ -141,7 +141,7 @@ def _ris(text: str) -> Iterable[Reference]:
         raise ValueError("missing_ris_end")
 
 
-def _table(rows: Iterable, style: Style, column: int, columns: list[str]) -> Iterable[Reference]:
+def _table(rows: Iterable, style: Style, column: int, columns: list[str], *, csv_input: bool = False) -> Iterable[Reference]:
     records = iter(rows)
     first = next(records, ())
     if len(first) > MAX_COLUMNS:
@@ -159,7 +159,10 @@ def _table(rows: Iterable, style: Style, column: int, columns: list[str]) -> Ite
             continue
         if column >= 0 or not has_header:
             selected = max(0, column)
-            raw = cells[selected] if selected < len(cells) else ""
+            if csv_input and column < 0 and not has_header and len(cells) > 1:
+                raw = ",".join(values).strip()
+            else:
+                raw = cells[selected] if selected < len(cells) else ""
             if raw:
                 yield parse_line(raw, row, style)
             else:
@@ -216,7 +219,8 @@ def preview(data: bytes, format: str, style: Style = "auto", sheet: int = 0, col
             rows = _ris(text)
         elif format in {"csv", "tsv"}:
             delimiter = "\t" if format == "tsv" else ","
-            rows = _table(csv.reader(io.StringIO(text, newline=""), delimiter=delimiter, strict=True), style, column, columns)
+            records = csv.reader(io.StringIO(text, newline=""), delimiter=delimiter, strict=True)
+            rows = _table(records, style, column, columns, csv_input=format == "csv")
         elif format == "txt":
             rows = (parse_line(line, index, style) for index, line in enumerate(text.splitlines(), 1) if line.strip())
         else:

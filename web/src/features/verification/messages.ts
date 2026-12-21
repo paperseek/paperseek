@@ -1,4 +1,45 @@
+import { useLocale } from "../../locales";
+
 const labels: Record<string, [string, string]> = {
+  importTitle: ["导入参考文献", "Import references"],
+  style: ["引文格式", "Citation style"],
+  autoDetect: ["自动识别 · 可混合格式", "Auto-detect mixed styles"],
+  paste: ["每行一条引文，或直接粘贴 BibTeX", "One reference per line, or paste BibTeX"],
+  file: ["选择文件", "Choose file"],
+  remove: ["移除", "Remove"],
+  limit: ["每批最多 500 条，文件不超过 5 MiB。表格每行一条，可用“引文”列或题名、作者、年份、DOI 等分列。", "Up to 500 entries and 5 MiB. Use one row per reference with a citation column or separate title, authors, year and DOI columns."],
+  identifiers: ["也可直接输入 DOI、arXiv 编号或 PMID", "You can also enter a DOI, arXiv ID or PMID"],
+  parsing: ["解析中…", "Parsing…"],
+  previewAction: ["预览引文", "Preview references"],
+  checked: ["已核验", "Checked"],
+  preview: ["引文预览", "Preview"],
+  back: ["返回导入", "Back to import"],
+  reset: ["清空并新建", "Clear and restart"],
+  exportCsv: ["导出 CSV", "Export CSV"],
+  sheet: ["工作表", "Sheet"],
+  column: ["引文列", "Citation column"],
+  autoColumn: ["自动识别", "Auto-detect"],
+  allowModel: ["将难以识别的引文原文交给默认模型解析", "Send hard-to-read citations to my default model for parsing"],
+  editHint: ["展开引文可修改题名、作者等信息", "Expand a reference to edit its details"],
+  all: ["全部", "All"],
+  pause: ["暂停", "Pause"],
+  resume: ["继续核验", "Resume"],
+  run: ["开始核验", "Start verification"],
+  retry: ["重试证据不足和失败项", "Retry inconclusive and failed"],
+  exportHint: ["离开前请导出结果。", "Export your results before leaving."],
+  failedCheck: ["本条核验失败，请稍后重试。", "Check failed. Try again later."],
+  sourceLink: ["查看来源", "View source"],
+  cited: ["引文", "Cited"],
+  record: ["来源记录", "Source record"],
+  previous: ["上一页", "Previous"],
+  next: ["下一页", "Next"],
+  duplicate: ["与第 {row} 行重复", "Duplicate of row {row}"],
+  filter: ["筛选结果", "Filter results"],
+  invalidCheck: ["引文信息格式有误，请修改后重试。", "Check the citation fields and retry."],
+  authors_unconfirmed: ["作者名单未确认", "Author list unconfirmed"],
+  unconfirmed: ["未确认", "Unconfirmed"],
+  throttled: ["请求频繁，请稍后重试。", "Too many requests. Try again shortly."],
+  login: ["请先登录。", "Sign in to continue."],
   title: ["题名", "Title"], authors: ["作者", "Authors"], year: ["年份", "Year"], venue: ["出处", "Venue"],
   doi: ["DOI", "DOI"], pmid: ["PMID", "PMID"], arxiv: ["arXiv", "arXiv"],
   volume: ["卷", "Volume"], issue: ["期", "Issue"], pages: ["页码", "Pages"],
@@ -33,8 +74,10 @@ const labels: Record<string, [string, string]> = {
   network: ["无法连接，请重试。", "Connection failed. Try again."],
   invalid_references: ["导入失败，请检查文件格式、内容和列选择。", "Check the file format, contents and column selection."],
 };
-export function label(key: string, zh: boolean) {
-  return (labels[key] || labels.invalid_references)[zh ? 0 : 1];
+export function useVerificationMessages() {
+  const { language } = useLocale();
+  return (key: string, row?: number) => (labels[key] || labels.invalid_references)[language.value === "zh" ? 0 : 1]
+    .replace("{row}", String(row ?? ""));
 }
 export const sources: Record<string, string> = {
   crossref: "Crossref", datacite: "DataCite", arxiv: "arXiv", pubmed: "PubMed", nssd: "NSSD",

@@ -21,7 +21,7 @@ from paperseek_core.sources.http import AsyncHttpTransport
 from paperseek_core.sources.pubmed import PubMedSource
 from paperseek_core.verification.engine import title_sources, verify
 from paperseek_core.verification.imports import MAX_BYTES, preview
-from paperseek_core.verification.lookup import create_lookup
+from paperseek_core.verification.lookup import MissingKey, create_lookup
 from paperseek_core.verification.parse import Reference, assist, parse_line
 
 TITLE = "The evolution of life on earth"
@@ -39,6 +39,12 @@ def paper(title=TITLE, doi=DOI, year=2020, author="John Smith", **fields):
 
 
 class ImportTests(unittest.TestCase):
+    def test_headerless_csv_and_explicit_column(self):
+        content = f'{APA}\n"{APA}"\n'.encode()
+        result = preview(content, "csv")
+        self.assertEqual([item.raw for item in result.references], [APA, APA])
+        self.assertEqual(preview(b'other,PMID:42', "csv", column=1).references[0].pmid, "42")
+
     def test_mixed_styles(self):
         lines = [APA, f'Smith, John. “{TITLE}.” Science, vol. 12, no. 1, 2020, pp. 19–24.',
                  f'Smith, John. 2020. "{TITLE}." Science 12, no. 1 (2020): 19–24.',
@@ -100,6 +106,50 @@ class ImportTests(unittest.TestCase):
 
 
 class VerificationTests(unittest.IsolatedAsyncioTestCase):
+    async def test_streaming_uploads_do_not_occupy_parsers(self):
+        release = asyncio.Event()
+        started = [asyncio.Event(), asyncio.Event()]
+
+        async def slow_body(ready):
+            ready.set()
+            await release.wait()
+            yield APA.encode()
+
+        with TemporaryDirectory() as temp:
+            app = create_app(Path(temp) / "verification.db")
+            async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://localhost") as client:
+                path = "/api/v1/verification/preview"
+                tasks = [asyncio.create_task(client.post(path, content=slow_body(ready))) for ready in started]
+                try:
+                    async with asyncio.timeout(3):
+                        await asyncio.gather(*(ready.wait() for ready in started))
+                        self.assertEqual((await client.post(path, content=APA.encode())).status_code, 200)
+                finally:
+                    release.set()
+                    await asyncio.gather(*tasks)
+
+    async def test_kygl_author_list_and_partial_metadata(self):
+        doi = "10.19571/j.cnki.1000-2995.2025.06.014"
+        title = "数智时代开源社区创新绩效的影响机制研究"
+        found = PaperRecord(
+            uid=doi, identifiers=PaperIdentifiers(doi=doi), title=title,
+            names=PaperNames(authors=[PaperAuthor(display_name=name) for name in ("陈晓红", "周源")]),
+            source=PaperSource(source_title="科研管理", publish_year=2025, volume="46", issue="6", pages="136-145"),
+        )
+        for names, expected in [("陈晓红、周源", "verified"), ("陈晓红等", "verified"),
+                                ("陈晓红、周源、王明", "metadata_mismatch"), ("陈晓红", "metadata_mismatch")]:
+            raw = f"{names}. {title}[J]. 科研管理, 2025, 46(6): 136-145. DOI: {doi}"
+            result = await verify(parse_line(raw, 1), AsyncMock(return_value=[found]))
+            self.assertEqual(result.verdict, expected, names)
+            self.assertEqual("authors" in result.candidates[0].differences, expected == "metadata_mismatch")
+        raw = f"陈晓红、周源. {title}[J]. 科研管理, 2025, 46(6): 136-145. DOI: {doi}"
+        for metadata in [{"is_authors_truncated": True}, {"authors_count": 2}, {"authors_complete": False}]:
+            partial = found.model_copy(update={"names": PaperNames(authors=found.names.authors[:1]), "raw": metadata})
+            result = await verify(parse_line(raw, 1), AsyncMock(return_value=[partial]))
+            self.assertEqual(result.verdict, "inconclusive")
+            self.assertIn("authors", result.candidates[0].missing)
+            self.assertNotIn("authors", result.candidates[0].differences)
+
     async def test_short_titles_require_extra_coordinates_and_respect_style(self):
         record = PaperRecord(
             uid="test", title="Deep learning", identifiers=PaperIdentifiers(doi=DOI),
@@ -133,15 +183,35 @@ class VerificationTests(unittest.IsolatedAsyncioTestCase):
             (parse_line('Y. LeCun, Y. Bengio, and G. Hinton, "Deep learning," Nature, vol. 521, no. 7553, pp. 436-444, 2015.', 1),
              record(full)),
             (parse_line(chicago + " PMID: 26017442", 1), record(["LeCun Y", "Bengio Y", "Hinton G"], pmid="26017442")),
-            (Reference(row=1, raw="x", title="Deep learning", authors="LeCun, Y.; Bengio, Y.", year="2015",
+            (Reference(row=1, raw="x", title="Deep learning", authors="LeCun, Y.; Bengio, Y.; Hinton, G.", year="2015",
                        venue="Phys. Rev. Lett.", volume="521", pages="436"), record(full, "Physical Review Letters")),
         ]:
             result = await verify(ref, AsyncMock(return_value=[found]))
             self.assertEqual((result.verdict, result.candidates[0].differences), ("verified", []), result)
-        # A citation the parser could not read must not turn a correct PMID into a conflict.
-        unread = parse_line("LeCun Y, Bengio Y, Hinton G. Deep learning. Nature. 2015;521(7553):436-44. PMID: 26017442", 1)
+        for style in ["auto", "vancouver", "ama"]:
+            medical = parse_line("LeCun Y, Bengio Y, Hinton G. Deep learning. Nature. 2015;521(7553):436-44. PMID: 26017442", 1, style)
+            listed = record(["LeCun Y", "Bengio Y", "Hinton G"], pmid="26017442")
+            result = await verify(medical, AsyncMock(return_value=[listed]))
+            self.assertEqual((medical.title, result.verdict), ("Deep learning", "verified"))
+        unread = parse_line("garbled reference no clear title PMID: 26017442", 1)
         result = await verify(unread, AsyncMock(return_value=[record(["LeCun Y"], pmid="26017442")]))
         self.assertEqual((unread.uncertain, result.verdict), (True, "inconclusive"))
+
+    async def test_conference_acronym(self):
+        ref = parse_line(APA.replace("Science", "Proceedings of NAACL-HLT") + " " + DOI, 1)
+        venue = "Proceedings of the North American Chapter of the Association for Computational Linguistics: Human Language Technologies"
+        record = paper()
+        for value, expected in [(venue, "verified"), ("NAACL-HLT", "verified"), ("ACL", "metadata_mismatch")]:
+            publication = record.source.model_copy(update={"source_title": value})
+            result = await verify(ref, AsyncMock(return_value=[record.model_copy(update={"source": publication})]))
+            self.assertEqual(result.verdict, expected)
+
+    async def test_keyless_optional_index_is_not_a_miss_or_an_outage(self):
+        for responses, expected in [([[], [], MissingKey()], "suspected_not_found"),
+                                    ([[], TimeoutError(), MissingKey()], "inconclusive"),
+                                    ([[], [], TimeoutError()], "inconclusive")]:
+            result = await verify(parse_line(APA, 1), AsyncMock(side_effect=responses))
+            self.assertEqual(result.verdict, expected)
 
     async def test_untrusted_input_does_not_set_lookup_urls_or_leak_failures(self):
         ref = Reference(row=1, raw="arbitrary", doi="10.1234/../../untrusted")
@@ -250,6 +320,31 @@ class VerificationTests(unittest.IsolatedAsyncioTestCase):
 
 
 class ApiTests(unittest.TestCase):
+    def test_local_model_and_keyless_sources(self):
+        from paperseek_community.settings import CommunityDeploymentSettings
+        module = "paperseek_community.api_routes.verification"
+        settings = CommunityDeploymentSettings.from_environment().model_copy(update={
+            "llm_base_url": "http://127.0.0.1:11434/v1", "llm_api_type": "openai_chat", "llm_api_key": "",
+            "semantic_scholar_api_key": "",
+        })
+        lookup = AsyncMock(return_value=[])
+
+        def inspect_sources(factory):
+            self.assertIsNone(factory("semanticscholar"))
+            self.assertIsNotNone(factory("openalex"))
+            return lookup
+
+        with TemporaryDirectory() as temp:
+            app = create_app(Path(temp) / "verification.db", deployment_settings=settings)
+            with TestClient(app, base_url="http://localhost") as client, patch(
+                module + ".create_lookup", side_effect=inspect_sources
+            ), patch(module + ".HttpLLMAdapter") as adapter:
+                adapter.return_value.chat_json = AsyncMock(return_value='{"title":"Long title"}')
+                ref = parse_line("Smith — Long title — 2020", 1)
+                result = client.post("/api/v1/verification/check", json={"reference": ref.model_dump(), "use_model": True})
+                self.assertEqual(result.json()["model"], "assisted")
+                self.assertFalse(adapter.call_args.kwargs["require_api_key"])
+
     def test_preview_then_check(self):
         with TemporaryDirectory() as temp, TestClient(create_app(Path(temp) / "test.db"), base_url="http://localhost") as client:
             with patch("paperseek_community.api_routes.verification.create_lookup", return_value=AsyncMock(return_value=[paper()])) as lookup:

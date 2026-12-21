@@ -448,7 +448,7 @@ export interface components {
         "pmid"?: string;
         "raw" : string;
         "row" : number;
-        "style"?: "auto" | "apa" | "mla" | "chicago" | "gb" | "structured" | "identifier";
+        "style"?: "auto" | "apa" | "mla" | "chicago" | "gb" | "vancouver" | "ama" | "structured" | "identifier";
         "title"?: string;
         "uncertain"?: boolean;
         "venue"?: string;

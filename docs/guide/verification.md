@@ -1,0 +1,34 @@
+# Reference Verification
+
+Open **Reference Verification** in the Community sidebar to compare titles, authors, publication dates, venues and identifiers against scholarly records.
+
+## Import and preview
+
+- Paste one reference per line. Supported formats include APA, MLA, Chicago, GB/T 7714 and common Vancouver and AMA journal citations. A DOI, arXiv ID or PMID also works on its own.
+- Paste BibTeX or upload a TXT, BibTeX, RIS, Excel (.xlsx), CSV or TSV file. Each batch accepts up to 500 entries and 5 MiB.
+- Use one row per reference with a citation column or separate title, authors, year, venue and DOI columns. A headerless CSV uses the entire row by default. Select a column for multi-column files or choose a worksheet in Excel. Paste formulas as values first.
+
+Paste these two lines, choose **Preview references**, then expand each entry to review the author and title fields.
+
+```text
+LeCun Y, Bengio Y, Hinton G. Deep learning. Nature. 2015;521(7553):436-44. PMID:26017442
+arXiv:1706.03762
+```
+
+## Read the results
+
+Choose **Start verification**. PaperSeek checks identifiers with Crossref, DataCite, arXiv and PubMed. Title lookups depend on language and publication type and can include OpenAlex, NSSD, Wanfang and Semantic Scholar. Configure keys under **Settings → Data sources** to include Wanfang and Semantic Scholar in verification.
+
+| Result | Next step |
+| --- | --- |
+| Verified | Expand a row to compare fields and open the source. |
+| Identifier only | Add the citation to check its authors and title. |
+| Citation details differ | Check author order, publication year, volume, issue and pages. |
+| Identifier conflict | Compare the identifier record with the title candidates. |
+| Not found across sources · Possibly fabricated | Review the original publication, title and DOI. |
+| Inconclusive | Review incomplete author lists, ambiguous records and unavailable sources before retrying. |
+| Could not parse | Check the format or enter the title and identifiers manually. |
+
+Use “et al.” or “等” to indicate an abbreviated author list. A source that flags its own list as truncated leaves authors unconfirmed. With optional model assistance enabled, the default search model receives difficult citations for field extraction. The source records determine the result.
+
+Pause, resume or retry the batch in this tab. Before leaving, export a CSV summary or the evidence as JSON. See the [HTTP API](../developers/api.md#verification) for automation.

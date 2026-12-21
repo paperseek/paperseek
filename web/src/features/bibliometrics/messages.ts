@@ -37,17 +37,17 @@ const messages = {
     providers: "数据源",
     document_types: "文献类型",
     corpusHint:
-      "统计本次检索获取并去重后的文献。",
+      "统计范围为本次实际获取且去重的文献，受检索预算和数据源覆盖影响，不代表整个领域。",
     legacy_ranked_only:
       "这条旧检索只保存了最终结果，当前分析仅覆盖该子集。完整候选计量需要使用新版检索。",
     legacy_candidate_metadata:
       "该检索恢复自旧版中间数据，部分未保留候选的元数据可能缺失。",
     bounded_retrieval:
-      "本次分析使用检索范围内已获取的文献。",
+      "文献集受本次检索预算约束；来源报告总量不等于已获取数量。",
     nameHint:
       "作者与机构按返回的名称统计，尚未做同名消歧；每篇文献对每个名称计数一次。",
     topicHint:
-      "连线表示两个关键词出现在同一篇文献中。同色节点彼此连通。",
+      "关键词共现表示同篇文献中的共同出现。节点颜色表示当前显示网络的连通分量，不等同于语义主题分类。",
     couplingHint:
       "两篇文献引用同一参考文献时产生关联；边权为共享参考文献数，相似度为余弦归一化。只使用已返回的参考文献标识。",
     generate: "生成网络",
@@ -146,17 +146,17 @@ const messages = {
     providers: "Sources",
     document_types: "Document types",
     corpusHint:
-      "Statistics cover the papers retrieved in this search after duplicates were removed.",
+      "Statistics cover the retrieved, deduplicated corpus. Search budgets and source coverage limit this sample; it does not represent the entire field.",
     legacy_ranked_only:
       "This older search only retained final results. This analysis covers that subset. Run a new search to capture the full candidate corpus.",
     legacy_candidate_metadata:
       "This search resumed from older data. Metadata for some discarded candidates may be unavailable.",
     bounded_retrieval:
-      "This analysis uses the papers retrieved within the search limit.",
+      "The search budget limits this corpus. The source's reported total is not the number retrieved.",
     nameHint:
       "Authors and institutions are counted by returned names without disambiguation. Each paper counts once per name.",
     topicHint:
-      "An edge connects keywords that appear in the same paper. Colors identify connected groups.",
+      "Co-occurrence means terms appear in the same paper. Colors show connected components in the displayed graph, not inferred semantic topics.",
     couplingHint:
       "Papers are linked by shared references. Weight is the shared count; similarity is cosine-normalized. Only returned reference identifiers are used.",
     generate: "Generate network",

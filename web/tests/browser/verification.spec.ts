@@ -56,3 +56,19 @@ test("sheet and column selection re-preview the original file in English", async
   await page.getByLabel("Title", { exact: true }).fill("A corrected title");
   await expect(page.locator("summary")).toContainText("A corrected title");
 });
+
+test("an invalid citation points to its fields and can be corrected", async ({ page }) => {
+  await open(page, "/verification");
+  await page.route("**/verification/preview?*", route => route.fulfill({
+    json: { references: [{ row: 1, raw: "PMID:42", pmid: "42" }], sheets: [], columns: [] },
+  }));
+  await page.route("**/verification/check", route => route.fulfill({ status: 422, json: {} }));
+  await page.getByRole("textbox", { name: /每行一条/ }).fill("PMID:42");
+  await page.getByRole("button", { name: "预览引文" }).click();
+  await page.getByRole("button", { name: "开始核验" }).click();
+  await expect(page.locator(".entry .error")).toHaveCount(1);
+  await page.locator("summary").click();
+  await expect(page.getByRole("alert")).toHaveText("引文信息格式有误，请修改后重试。");
+  await page.getByLabel("PMID", { exact: true }).fill("43");
+  await expect(page.locator(".entry .pending")).toHaveCount(1);
+});

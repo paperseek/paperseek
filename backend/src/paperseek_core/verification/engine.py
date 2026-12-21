@@ -52,7 +52,8 @@ def _can_report_miss(ref: Reference, checks: list[Check], candidates: list[Evide
         and (ref.kind or ref.volume or ref.issue or ref.pages or re.search(r"journal|proceedings|学报|期刊", ref.venue, re.I))
         and not re.search(r"press|publisher|university|thesis|dissertation|report|出版社", ref.venue, re.I)
         and len({check.source for check in checks if check.status == "no_match"}) >= 2
-        and all(check.status == "no_match" for check in checks)
+        and all(check.status == "no_match" or (check.source == "semanticscholar" and check.status == "no_key")
+                for check in checks)
         and all(item.similarity < 0.65 and "authors" not in item.matches for item in candidates)
     )
 
@@ -74,6 +75,8 @@ async def verify(ref: Reference, lookup: Lookup, *, use_model: bool = False, llm
 
     def finish(verdict: Verdict, *reasons: str) -> VerificationResult:
         ranked = sorted(candidates, key=lambda item: (strong_match(item), item.similarity, len(item.matches)), reverse=True)
+        if verdict == "inconclusive" and any("authors" in item.missing for item in identifiers + ranked[:1]):
+            issues.append("authors_unconfirmed")
         return VerificationResult(reference=ref, verdict=verdict, checks=checks, model=model,
                                   issues=list(dict.fromkeys([*issues, *reasons])), candidates=identifiers + ranked[:3])
 
