@@ -7,6 +7,7 @@ from pathlib import Path
 
 from fixtures.query import FixtureLLM
 from paperseek_core import query_compiler, query_parsing
+from paperseek_core.models import ConceptGroup, QueryView
 from paperseek_core.prompts_zh import SYSTEM_SEARCH_INTENT_ANALYSIS_ZH
 from paperseek_core.query_parsing import parse_search_plan
 from paperseek_core.query_planning import QueryPlanner
@@ -105,7 +106,7 @@ class QueryValidationCompilerContract(unittest.TestCase):
         expected = {
             "arxiv": '(all:"AI decision systems" OR all:"automated decision systems") AND (all:accountability OR all:"algorithmic accountability")',
             "crossref": "AI decision systems automated decision systems accountability algorithmic accountability",
-            "datacite": "AI decision systems automated decision systems accountability algorithmic accountability",
+            "datacite": '("AI decision systems" OR "automated decision systems") AND ("accountability" OR "algorithmic accountability")',
             "googlescholar": '("AI decision systems" OR "automated decision systems") (accountability OR "algorithmic accountability")',
             "openalex": '("AI decision systems" OR "automated decision systems") AND (accountability OR "algorithmic accountability")',
             "paperhub": '"AI decision systems" OR "automated decision systems" accountability OR "algorithmic accountability"',
@@ -119,6 +120,18 @@ class QueryValidationCompilerContract(unittest.TestCase):
                 compiled = query_compiler.compile_query_view(source, self.plan.query_views[0])
                 self.assertEqual(compiled.query, query)
                 self.assertTrue(query_compiler.validate_source_query(source, query).ok)
+
+    def test_datacite_preserves_required_groups_and_cleans_synonyms(self) -> None:
+        groups = [ConceptGroup(terms=["ice: (loss)", "Ice loss", "AND", "sea/ice", "glaciers", "ice caps"])]
+        groups.extend(ConceptGroup(terms=[f"term{i}-{j}" for j in range(5)]) for i in range(1, 5))
+        groups.append(ConceptGroup(terms=["optional"], required=False))
+        view = QueryView(view_id="polar", concept_groups=groups)
+        query = query_compiler.compile_query_view("datacite", view).query
+        self.assertEqual(query.split(" AND ")[0], '("ice loss" OR "sea ice" OR "glaciers" OR "ice caps")')
+        self.assertEqual(query.count(" AND "), 4)
+        self.assertEqual(query.count('"'), 24)
+        self.assertIn('"term4-0"', query)
+        self.assertNotIn("optional", query)
 
     def test_broad_landscape_plan_may_cover_any_three_landscape_view_types(self) -> None:
         payload = json.loads((ROOT / "tests" / "fixtures" / "llm" / "intent_search_plan.json").read_text(encoding="utf-8"))

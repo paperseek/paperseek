@@ -5,6 +5,7 @@ from html import unescape
 from typing import Any
 from urllib.parse import quote
 
+from paperseek_core.datacite_query import safe_query
 from paperseek_core.models import (
     PaperAuthor, PaperCitation, PaperIdentifiers, PaperKeywords, PaperLinks,
     PaperNames, PaperRecord, PaperSource,
@@ -56,7 +57,7 @@ class DataCiteSource:
         return agent
 
     async def search(self, request: SourceSearchRequest) -> SourceSearchResult:
-        query = request.query.strip()
+        query = safe_query(request.query)
         if not query:
             raise SourceError(self.name, "DataCite search query is empty.")
         limit = max(1, min(request.limit, self.capabilities.max_page_size))

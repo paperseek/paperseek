@@ -5,7 +5,7 @@ An account on [paperseek.app](https://paperseek.app/) stores your search history
 ## Register an account
 
 1. Click **Not signed in** at the bottom-left of the sidebar and select **Create account**.
-2. Enter your email address and request a six-digit verification code.
+2. Enter your email address and request an eight-digit verification code.
 3. Enter the verification code received by email and set a password (minimum 8 characters, following any validation rules displayed in the form).
 
 ## Sign in and link providers
@@ -35,6 +35,6 @@ Signing out of the browser leaves any already-running background tasks executing
 
 ## Email or password problems {#email-or-password-problems}
 
-- **Verification email delayed or missing:** Check your spam/junk folder and confirm the spelling of your email address. If multiple codes were requested, enter the **most recent** six-digit code (subsequent requests invalidate earlier codes).
+- **Verification email delayed or missing:** Check your spam/junk folder and confirm the spelling of your email address. If multiple codes were requested, enter the **most recent** eight-digit code (subsequent requests invalidate earlier codes).
 - **Password recovery:** Select **Email code** in the sign-in dialog to authenticate with a one-time verification code, then set or update your password under **Settings → User** if needed.
 - **Credential security:** Never send your password, email verification code, or API keys to anyone, including support; support requests require only your account ID and task ID. For additional diagnostics, see [Troubleshooting](../reference/troubleshooting.md).
