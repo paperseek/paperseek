@@ -45,6 +45,9 @@ jobs:
           # The Web job rebuilds Vite chunks and checks them against the committed files.
           # Review the underlying Vue, TypeScript and styles, plus the bundle entry point.
           IGNORE__GLOB: '["vendor/**", "backend/src/paperseek_community/static/assets/*.js", "backend/src/paperseek_community/static/assets/*.css"]'
+          # On new commits run the review only. The default synchronize handler skips both tools.
+          GITHUB_ACTION_CONFIG__HANDLE_PUSH_TRIGGER: "true"
+          GITHUB_ACTION_CONFIG__PUSH_COMMANDS: '["/review"]'
           github_action_config.auto_describe: "true"
           github_action_config.auto_review: "true"
           github_action_config.auto_improve: "false"
