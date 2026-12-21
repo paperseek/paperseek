@@ -7,6 +7,3 @@ custom_model_max_tokens = 32000
 auto_describe = true
 auto_review = true
 auto_improve = false
-
-[openai]
-api_base = "https://api.deepseek.com"
