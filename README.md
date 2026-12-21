@@ -9,7 +9,7 @@
   <p>Open-source literature search, bibliometric analysis, and abstract-based reviews.</p>
   <p>
     <a href="https://github.com/paperseek/paperseek/blob/main/LICENSE"><img alt="License: Apache 2.0" src="https://img.shields.io/badge/license-Apache%202.0-171717?style=flat-square"></a>
-    <img alt="Version 1.0.0" src="https://img.shields.io/badge/version-1.0.0-171717?style=flat-square">
+    <img alt="Version 1.1.0" src="https://img.shields.io/badge/version-1.1.0-171717?style=flat-square">
     <img alt="Python 3.12+" src="https://img.shields.io/badge/python-3.12%2B-171717?style=flat-square">
     <img alt="Vue 3" src="https://img.shields.io/badge/frontend-Vue%203-171717?style=flat-square">
     <a href="https://modelscope.cn/studios/HongMingfeng/PaperSeek"><img alt="Try it on ModelScope" src="https://img.shields.io/endpoint?url=https%3A%2F%2Fapi.paperseek.app%2Fbadges%2Fmodelscope.json&style=flat-square"></a>
@@ -41,7 +41,7 @@ Deploy the Community edition locally or on your own server with your preferred L
 - [Bibliometrics and reviews](#bibliometrics-and-reviews)
 - [CLI, MCP, HTTP API, and Agent Skill](#cli-mcp-http-api-and-agent-skill)
 - [Community vs. online](#community-vs-online)
-- [What's new in 1.0.0](#whats-new-in-100)
+- [What's new in 1.1.0](#whats-new-in-110)
 - [Documentation](#documentation)
 - [Architecture and contributing](#architecture-and-contributing)
 - [Acknowledgements and license](#acknowledgements-and-license)
@@ -62,7 +62,7 @@ Deploy the Community edition locally or on your own server with your preferred L
 Requires **Python 3.12 or newer**. The published wheel includes the prebuilt Web UI and does not require Node.js.
 
 ```sh
-python -m pip install "paperseek==1.0.0"
+python -m pip install "paperseek==1.1.0"
 paperseek serve
 ```
 
@@ -76,14 +76,14 @@ paperseek serve
 git clone https://github.com/paperseek/paperseek.git
 cd paperseek
 cp .env.example .env
-PAPERSEEK_VERSION=1.0.0 docker compose up -d
+PAPERSEEK_VERSION=1.1.0 docker compose up -d
 ```
 
 On Windows PowerShell:
 
 ```powershell
 Copy-Item .env.example .env
-$env:PAPERSEEK_VERSION = "1.0.0"
+$env:PAPERSEEK_VERSION = "1.1.0"
 docker compose up -d
 ```
 
@@ -200,7 +200,7 @@ Available subcommands: `serve`, `worker`, `search`, `doctor`, `migrate`, and `ve
 Install the version-matched MCP package in the same Python environment to integrate with Claude Desktop, Cursor, VS Code, Windsurf, or other MCP clients:
 
 ```sh
-python -m pip install "paperseek-mcp==1.0.0"
+python -m pip install "paperseek-mcp==1.1.0"
 paperseek-mcp --transport stdio
 ```
 
@@ -229,18 +229,13 @@ Both editions run the same search core and Vue workspace, differing in storage l
 
 [Online edition guide →](https://docs.paperseek.app/online/)
 
-## What's new in 1.0.0
+## What's new in 1.1.0
 
-PaperSeek 1.0 introduces a modular architecture built around durable database-backed tasks and a unified workspace:
+- **Reference Verification** checks identifiers, titles, authors and publication details for pasted citations, BibTeX, RIS and spreadsheets. Export the results as CSV or JSON. [Read the guide](https://docs.paperseek.app/guide/verification).
+- **DataCite** finds datasets, software, reports and papers with DOIs. Each required concept can match any of its synonyms.
+- **Search and enrichment** limits long OpenAlex semantic queries and prioritizes higher-scoring papers for metadata enrichment while ranking explanations are written. Follow progress in the search workspace.
 
-- **Three-module workspace:** Search, Bibliometrics, and Reviews in a collapsible sidebar with independent histories, plus centralized Settings for models, sources, network proxy, and local data management.
-- **Durable concurrent tasks:** Up to 4 concurrent searches and reviews by default (`PAPERSEEK_MAX_CONCURRENT_RUNS`), with checkpoint recovery, cancellation, and parallel scoring / explanation batches.
-- **Zero-hit retry & shared pacing:** Zero-hit searches retry up to twice with intent-verified queries; rate-limit cooldowns and request intervals are coordinated across all active tasks.
-- **Venue rankings, Chinese core journals, and open-access lookup:** CAS, JCR, CCF (via [ShowJCR](https://github.com/hitfyd/ShowJCR)), PKU Core / CSSCI, PaperHub + OpenReview Oral / Spotlight / Poster badges, and optional Unpaywall open-access PDF discovery.
-- **Chinese scholarly databases:** Wanfang Data, NSSD, and Chinese Medical Journals with native Chinese query planning.
-- **Reference exports & auditable reviews:** BibTeX and RIS exports; topic-based review paper selection (up to 256 papers), editable outlines, omission audits, and abstract-linked citations.
-
-Earlier `1.0.0-beta*` installations upgrade in place (`pip install -U "paperseek==1.0.0"`). Upgrading from `0.2.x` requires Python 3.12+ and a one-time migration — see the [Upgrade guide](https://docs.paperseek.app/self-hosting/upgrade) and full [Changelog](https://docs.paperseek.app/changelog).
+Back up your data before upgrading from 1.0. If you use MCP, upgrade both packages together. See the [upgrade guide](https://docs.paperseek.app/self-hosting/upgrade) and [changelog](https://docs.paperseek.app/changelog).
 
 ## Documentation
 

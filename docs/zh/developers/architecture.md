@@ -5,6 +5,13 @@
 - 在线版直接依赖社区版 Python 包与 `web/` 前端源码——共享的检索算法、计量统计与页面组件统一在本仓库维护，不在部署适配层重复实现。
 - CSS 设计变量、基础控件类名与布局规范参见[界面规范](design-system.md)。
 
+## 依赖方向与执行流程
+
+- `paperseek_core` 负责检索、排序和核验算法。检索计划由 `query_compiler.py` 编译到各个数据源，`workflow/research.py` 协调检索、排序与元数据补全。
+- `paperseek_app` 定义任务提交、执行和存储接口。`paperseek_community` 装配 SQLite、数据源、模型与 HTTP 路由。在线版复用任务接口，并通过 `ActiveRunExists` 向共享界面报告正在运行的检索。
+- 文献核验的前端入口位于 `web/src/features/verification/`。`paperseek_app/verification.py` 处理导入和请求限制，`paperseek_community/api_routes/verification.py` 注入数据源与模型，`paperseek_core/verification/` 解析引文、查询候选并比较字段。
+- `backend/tests/import_boundaries.py` 检查跨层依赖、直接数据库访问和模块顶层的循环导入。MCP 通过 `integrations/mcp/src/paperseek_mcp/application.py` 装配社区版应用。
+
 ## 源码模块定位表
 
 *（下表中 Python 路径相对于 `backend/src/`，前端路径相对于仓库根目录。）*
@@ -15,8 +22,8 @@
 | 文献计量分布统计与字段覆盖率 | `paperseek_core/bibliometrics/statistics.py` |
 | 关键词共现与文献耦合稀疏网络计算 | `paperseek_core/bibliometrics/networks.py` |
 | 计量分析的创建、读取、导出与删除服务 | `paperseek_app/bibliometrics/services.py` |
-| 计量存储端口契约与轻量记录模型 | `paperseek_app/bibliometrics/ports.py`、`models.py` |
-| 社区版 SQLite 持久化与 FastAPI 路由 | `paperseek_community/persistence/sqlite_bibliometrics.py`、`api_routes/bibliometrics.py` |
+| 计量存储端口契约与轻量记录模型 | `paperseek_app/bibliometrics/ports.py`、`paperseek_app/bibliometrics/models.py` |
+| 社区版 SQLite 持久化与 FastAPI 路由 | `paperseek_community/persistence/sqlite_bibliometrics.py`、`paperseek_community/api_routes/bibliometrics.py` |
 | 期刊分区匹配（ShowJCR / 北大核心 / CSSCI）与会议录用 | `paperseek_core/journal_metrics.py`、`paperseek_core/acceptance.py`、`paperseek_core/sources/openreview.py` |
 | 共享设置模型校验与连通性探测 | `paperseek_app/settings.py`、`paperseek_app/settings_probes.py` |
 | 综述结构化 JSON 解析与格式修复 | `paperseek_core/review/structured.py` |

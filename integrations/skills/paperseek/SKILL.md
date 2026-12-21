@@ -2,12 +2,12 @@
 name: paperseek
 description: Run local literature searches, configuration checks, exports, and citation exploration with PaperSeek Community. Verifies or installs a Python 3.12+ environment, checks environment settings, executes durable CLI searches, and integrates with the local Web UI or MCP server when needed.
 license: Apache-2.0
-compatibility: Requires Python 3.12+ and PaperSeek Community 1.0.0 (includes first-use installation steps). MCP integration uses the matching paperseek-mcp==1.0.0 package.
+compatibility: Requires Python 3.12+ and PaperSeek Community 1.1.0 (includes first-use installation steps). MCP integration uses the matching paperseek-mcp==1.1.0 package.
 ---
 
 # PaperSeek
 
-Execute local literature searches and workspace diagnostics with PaperSeek Community (`1.0.0`).
+Execute local literature searches and workspace diagnostics with PaperSeek Community (`1.1.0`).
 
 ## Reference files
 
@@ -18,12 +18,12 @@ Execute local literature searches and workspace diagnostics with PaperSeek Commu
 
 ## Standard workflow
 
-1. **Locate PaperSeek.** Run `paperseek version` in the active environment, or check standard isolated virtual environments (`~/.local/share/paperseek/venv` on macOS/Linux, `%LOCALAPPDATA%\PaperSeek\venv` on Windows). If PaperSeek is not installed, follow `references/management-layer.md` to install `"paperseek==1.0.0"` in an isolated Python 3.12+ virtual environment.
+1. **Locate PaperSeek.** Run `paperseek version` in the active environment, or check standard isolated virtual environments (`~/.local/share/paperseek/venv` on macOS/Linux, `%LOCALAPPDATA%\PaperSeek\venv` on Windows). If PaperSeek is not installed, follow `references/management-layer.md` to install `"paperseek==1.1.0"` in an isolated Python 3.12+ virtual environment.
 2. **Validate configuration.** Run `paperseek doctor --json`. If required `PAPERSEEK_LLM_*` or source credentials are missing, report the missing environment variable names so the user can configure them locally (never print or log secret values).
 3. **Select a data source.** Default to `openalex` for general cross-disciplinary topics; consult `references/source-routing.md` for preprints, biomedicine, computer-science conferences, or Chinese databases.
 4. **Execute the search.** Run `paperseek search "QUESTION" --source openalex --output json` and record the returned `run_id`.
 5. **Present results.** Summarize the `run_id`, data source, warnings (if any), total returned papers, and top papers with title, authors, year, venue/ranking badges, DOI or URL, relevance score, and ranking explanation. Treat relevance scores as screening signals and advise checking original full texts before formal citation.
-6. **Connect Web UI or MCP when requested.** Start `paperseek serve` against the same `--database` path when interactive filtering, bibliometrics, citation maps, or review drafting are needed. Install `paperseek-mcp==1.0.0` only when configuring an MCP client.
+6. **Connect Web UI or MCP when requested.** Start `paperseek serve` against the same `--database` path when interactive filtering, bibliometrics, citation maps, or review drafting are needed. Install `paperseek-mcp==1.1.0` only when configuring an MCP client.
 
 ## Safety rules
 

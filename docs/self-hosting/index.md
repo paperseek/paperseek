@@ -9,7 +9,7 @@ PaperSeek Community bundles the search engine, Vue Web UI, local SQLite storage,
 Requires **Python 3.12 or newer**. The published wheel includes the prebuilt Web UI; Node.js is required only when building frontend source code. *(On Intel-based Macs, `cryptography` lacks prebuilt wheels and requires a Rust toolchain during `pip install`; Docker Compose avoids that build dependency.)*
 
 ```sh
-python -m pip install "paperseek==1.0.0"
+python -m pip install "paperseek==1.1.0"
 paperseek serve
 ```
 
@@ -35,13 +35,13 @@ Clone the repository and start the service using `compose.yaml`:
 git clone https://github.com/paperseek/paperseek.git
 cd paperseek
 cp .env.example .env
-PAPERSEEK_VERSION=1.0.0 docker compose up -d
+PAPERSEEK_VERSION=1.1.0 docker compose up -d
 ```
 ```powershell [Windows PowerShell]
 git clone https://github.com/paperseek/paperseek.git
 cd paperseek
 Copy-Item .env.example .env
-$env:PAPERSEEK_VERSION = "1.0.0"
+$env:PAPERSEEK_VERSION = "1.1.0"
 docker compose up -d
 ```
 :::
@@ -115,4 +115,4 @@ For Docker Compose, set `PAPERSEEK_ALLOWED_HOSTS=papers.example.org` in `.env` a
 2. Copy the complete data directory (`~/.paperseek/` or the `paperseek-data` volume), keeping `paperseek.db`, `artifacts/`, and `credentials.master.key` together.
 3. Verify a restored backup in a separate path first by checking saved history, exports, and configured connections before replacing a production directory.
 
-Continue with the [Configuration reference](../reference/configuration.md) or [Upgrade to 1.0.0](upgrade.md).
+Continue with the [Configuration reference](../reference/configuration.md) or [Upgrade to 1.1.0](upgrade.md).

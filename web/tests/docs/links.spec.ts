@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 const root = resolve(import.meta.dirname, '../../..');
@@ -7,7 +7,7 @@ const dist = resolve(root, process.env.DOCS_OUT_DIR || 'docs/.vitepress/dist');
 const origin = 'https://docs.paperseek.app';
 
 test('the built site and README links go directly to published pages, sections and assets', async ({ page }) => {
-  const files = readdirSync(dist, { recursive: true }).map(name => '/' + name.replaceAll('\\', '/'));
+  const files = readdirSync(dist, { recursive: true }).filter(name => statSync(join(dist, name)).isFile()).map(name => '/' + name.replaceAll('\\', '/'));
   const html = files.filter(name => name.endsWith('.html') && !['/404.html', '/hero-painting.html'].includes(name));
   const pages = await page.evaluate(entries => entries.map(([file, body]) => {
     const doc = new DOMParser().parseFromString(body, 'text/html');

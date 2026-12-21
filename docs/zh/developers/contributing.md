@@ -25,7 +25,7 @@ PaperSeek `1.0` 采用**模块化单体与持久化任务执行器**架构，将
 - **`paperseek_core`**：实现查询拆解、多路召回、候选融合、引用扩展、排序、综述生成及 HTTP 客户端（基于 `Pydantic` 与 `httpx`，不依赖 FastAPI、账户认证或 SQLite）。
 - **`paperseek_app`**：负责任务提交、Worker 租约、取消、检查点与数据查询，通过显式端口（Ports）访问底层存储。
 - **`paperseek_community`**：提供 SQLite 存储（Alembic 版本迁移）、本地产物目录、AES-GCM 凭据加密、FastAPI 路由及六命令 CLI。发布的 `paperseek` wheel 同时包含以上三个 Python 包及预构建前端静态资源。
-- **`paperseek-mcp`**：独立安装且版本严格一致（`"paperseek==1.0.0"`）的 MCP 协议层，直接调用 `paperseek_app` 服务。
+- **`paperseek-mcp`**：独立安装且版本严格一致（`"paperseek==1.1.0"`）的 MCP 协议层，直接调用 `paperseek_app` 服务。
 
 ### 持久化任务生命周期
 
@@ -114,7 +114,7 @@ cd web
 npx playwright test --config playwright.docs.config.ts
 ```
 
-- 同步维护 `docs/` 和 `docs/zh/` 下的对应页面。运行 `npm run docs:check` 检查双语页面、旧网址的目标页面和固定版本号（`1.0.0`）。
+- 同步维护 `docs/` 和 `docs/zh/` 下的对应页面。运行 `npm run docs:check` 检查双语页面、旧网址的目标页面和固定版本号（`1.1.0`）。
 - **编写约定**：
   - 标题以操作任务为导向，采用简洁规范的技术文档表述，优先提供可直接复制执行的命令与配置示例（macOS/Linux 与 Windows PowerShell 语法不同时使用 `code-group` 并列展示）。
   - 界面按钮、菜单与标签名称与 `web/src/locales/ui.ts` 保持一致（如社区版为 **设置 → 模型 API**，在线版为 **设置 → 模型服务**；检索预算为 **自动 / 快速 / 均衡 / 深入 / 全面**）。

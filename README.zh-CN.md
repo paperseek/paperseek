@@ -9,7 +9,7 @@
   <p>开源学术文献检索、文献计量分析与基于摘要的综述生成工具。</p>
   <p>
     <a href="LICENSE"><img alt="Apache 2.0 许可" src="https://img.shields.io/badge/license-Apache%202.0-171717?style=flat-square"></a>
-    <img alt="版本 1.0.0" src="https://img.shields.io/badge/version-1.0.0-171717?style=flat-square">
+    <img alt="版本 1.1.0" src="https://img.shields.io/badge/version-1.1.0-171717?style=flat-square">
     <img alt="Python 3.12+" src="https://img.shields.io/badge/python-3.12%2B-171717?style=flat-square">
     <img alt="Vue 3" src="https://img.shields.io/badge/frontend-Vue%203-171717?style=flat-square">
     <a href="https://modelscope.cn/studios/HongMingfeng/PaperSeek"><img alt="在魔搭体验" src="https://img.shields.io/endpoint?url=https%3A%2F%2Fapi.paperseek.app%2Fbadges%2Fmodelscope.json&style=flat-square"></a>
@@ -36,7 +36,7 @@ PaperSeek 是一款面向学术调研场景的开源文献研究工作区。输�
 - [文献计量与综述](#文献计量与综述)
 - [CLI、MCP、HTTP API 与 Agent Skill](#climcphttp-api-与-agent-skill)
 - [社区版与在线版对比](#社区版与在线版对比)
-- [1.0.0 版本更新](#100-版本更新)
+- [1.1.0 版本更新](#110-版本更新)
 - [文档导航](#文档导航)
 - [架构与贡献](#架构与贡献)
 - [致谢与许可](#致谢与许可)
@@ -57,7 +57,7 @@ PaperSeek 是一款面向学术调研场景的开源文献研究工作区。输�
 环境要求：**Python 3.12 或更高版本**。安装包已内置前端静态资源，运行无需安装 Node.js。
 
 ```sh
-python -m pip install "paperseek==1.0.0"
+python -m pip install "paperseek==1.1.0"
 paperseek serve
 ```
 
@@ -71,14 +71,14 @@ paperseek serve
 git clone https://github.com/paperseek/paperseek.git
 cd paperseek
 cp .env.example .env
-PAPERSEEK_VERSION=1.0.0 docker compose up -d
+PAPERSEEK_VERSION=1.1.0 docker compose up -d
 ```
 
 Windows PowerShell 环境：
 
 ```powershell
 Copy-Item .env.example .env
-$env:PAPERSEEK_VERSION = "1.0.0"
+$env:PAPERSEEK_VERSION = "1.1.0"
 docker compose up -d
 ```
 
@@ -195,7 +195,7 @@ CLI 共提供 6 个子命令：`serve`、`worker`、`search`、`doctor`、`migra
 在同一 Python 环境中安装版本一致的 `paperseek-mcp`，即可接入 Claude Desktop、Cursor、VS Code、Windsurf 等 MCP 客户端：
 
 ```sh
-python -m pip install "paperseek-mcp==1.0.0"
+python -m pip install "paperseek-mcp==1.1.0"
 paperseek-mcp --transport stdio
 ```
 
@@ -224,18 +224,13 @@ paperseek-mcp --transport stdio
 
 [在线版使用指南 →](https://docs.paperseek.app/zh/online/)
 
-## 1.0.0 版本更新
+## 1.1.0 版本更新
 
-PaperSeek 1.0 对任务执行架构与工作区界面进行了全面重构：
+- **文献核验**支持粘贴引文和导入 BibTeX、RIS、Excel、CSV 等文件。逐条比对标识符、题名、作者和出处，导出 CSV 或 JSON。[查看使用指南](https://docs.paperseek.app/zh/guide/verification)。
+- **DataCite** 可检索有 DOI 的数据集、软件、报告和论文。同义词组内匹配任一词，同时保留每个必选概念。
+- **检索与补全**会控制 OpenAlex 语义查询的长度，在生成排序理由时优先补全高分文献的元数据，并显示补全进度。
 
-- **统一工作区**：文献检索、文献计量、文献综述集成于可折叠侧栏，各自维护独立历史；模型、数据源、网络代理与本地数据统一在设置页管理。
-- **持久化并发任务**：默认支持最多 4 个检索与综述任务并发执行（可通过 `PAPERSEEK_MAX_CONCURRENT_RUNS` 配置），支持检查点恢复、任务取消，以及评分与排序理由并行批处理。
-- **零结果自动重试与共享节流**：零命中检索会在校验核心检索意图的前提下最多自动重试两次；同一进程内所有任务共享数据源限流冷却。
-- **期刊分区、中文核心与开放获取链接**：支持标注中科院分区、JCR、CCF（数据来自 [ShowJCR](https://github.com/hitfyd/ShowJCR)）、北大核心与 CSSCI、顶会 Oral / Spotlight / Poster，并支持通过 Unpaywall 查询开放获取 PDF 链接。
-- **中文学术数据库**：新增万方数据、国家哲学社会科学学术期刊数据库、中华医学期刊库，采用中文构建检索计划与检索式。
-- **题录导出与可核查综述**：支持 BibTeX / RIS 导出；综述支持按主题自动选文（上限 256 篇）、大纲编辑、排除理由核对与摘要原句溯源。
-
-早期 `1.0.0-beta*` 版本可直接原地升级（`pip install -U "paperseek==1.0.0"`）。从 `0.2.x` 升级需使用 Python 3.12+ 并按[升级指南](https://docs.paperseek.app/zh/self-hosting/upgrade)执行一次性数据迁移。详细变更记录见[更新日志](https://docs.paperseek.app/zh/changelog)。
+从 1.0 版升级前请备份数据目录。安装 MCP 的用户请同时更新两个包。详见[升级指南](https://docs.paperseek.app/zh/self-hosting/upgrade)和[更新日志](https://docs.paperseek.app/zh/changelog)。
 
 ## 文档导航
 

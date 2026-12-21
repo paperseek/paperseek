@@ -9,7 +9,7 @@ PaperSeek 社区版将检索引擎、Vue 前端工作区、本地 SQLite 数据�
 环境要求：**Python 3.12 或更高版本**。官方 wheel 安装包已内置前端静态资源，无需安装 Node.js。*（说明：采用 Intel 芯片的旧款 macOS 设备因上游缺少预编译 `cryptography` 二进制包，直接执行 `pip install` 需具备 Rust 编译工具链；改用 Docker Compose 部署可免去该依赖。）*
 
 ```sh
-python -m pip install "paperseek==1.0.0"
+python -m pip install "paperseek==1.1.0"
 paperseek serve
 ```
 
@@ -35,13 +35,13 @@ paperseek serve
 git clone https://github.com/paperseek/paperseek.git
 cd paperseek
 cp .env.example .env
-PAPERSEEK_VERSION=1.0.0 docker compose up -d
+PAPERSEEK_VERSION=1.1.0 docker compose up -d
 ```
 ```powershell [Windows PowerShell]
 git clone https://github.com/paperseek/paperseek.git
 cd paperseek
 Copy-Item .env.example .env
-$env:PAPERSEEK_VERSION = "1.0.0"
+$env:PAPERSEEK_VERSION = "1.1.0"
 docker compose up -d
 ```
 :::
@@ -115,4 +115,4 @@ Docker Compose 部署可在 `.env` 中配置 `PAPERSEEK_ALLOWED_HOSTS=papers.exa
 2. 完整复制整个数据目录（`~/.paperseek/` 或 `paperseek-data` 数据卷），确保 `paperseek.db`、`artifacts/` 与 `credentials.master.key` 保持在同一目录层级。
 3. 恢复数据时，建议先在独立临时路径启动服务，验证历史记录、导出文件与密钥连接正常后，再替换正式环境目录。
 
-完整环境变量说明参见[配置参考](../reference/configuration.md)，旧版本升级步骤参见[升级至 1.0.0](upgrade.md)。
+完整环境变量说明参见[配置参考](../reference/configuration.md)，旧版本升级步骤参见[升级至 1.1.0](upgrade.md)。

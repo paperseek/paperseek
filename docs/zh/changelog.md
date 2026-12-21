@@ -4,7 +4,16 @@ outline: 2
 
 # 更新日志
 
-从首个演示版本到 PaperSeek 1.0.0，记录各版本的功能、改进与升级事项。
+从首个演示版本到 PaperSeek 1.1.0，记录各版本的功能、改进与升级事项。
+
+## 1.1.0（待发布） {#v1-1-0}
+
+- 新增[文献核验](guide/verification.md)。可逐行粘贴 APA、MLA、Chicago、GB/T 7714、Vancouver 或 AMA 引文，或导入 BibTeX、RIS、TXT、Excel、CSV 和 TSV。核验记录可导出为 CSV 或 JSON。
+- 通过 Crossref、DataCite、arXiv、PubMed 等来源比对标识符与文献信息。作者名单支持“等”和“et al.”，来源标记名单截断时显示“未确认”。批量处理可使用[核验 API](developers/api.md#verification)。
+- [数据源](guide/sources.md)新增 DataCite，支持检索数据集、软件、报告及论文。同义词组内取并集，必选概念间取交集。
+- 控制 OpenAlex 语义查询长度。排序理由与元数据补全并行生成，高分文献优先。检索进度显示补全步骤和取消状态。
+- 整理中英文文档导航并检查页面、锚点和资源链接。打包时清理已删除的 Python 模块和前端资源。
+- [从 1.0 升级](self-hosting/upgrade.md)前请备份数据目录。使用 MCP 时，将两个包一并升级至 1.1.0。
 
 ## 1.0.0 {#v1-0-0}
 
