@@ -40,8 +40,9 @@ jobs:
           config.model: openai/deepseek-v4-flash
           config.fallback_models: '["openai/deepseek-v4-flash"]'
           config.custom_model_max_tokens: "32000"
-          # Keep the model's response budget separate from the diff budget.
-          CONFIG__MAX_OUTPUT_TOKENS: "16384"
+          # DeepSeek maps medium effort to high. Leave room for review findings on large diffs.
+          CONFIG__REASONING_EFFORT: "low"
+          CONFIG__MAX_OUTPUT_TOKENS: "32768"
           # The Web job rebuilds Vite chunks and checks them against the committed files.
           # Review the underlying Vue, TypeScript and styles, plus the bundle entry point.
           IGNORE__GLOB: '["vendor/**", "backend/src/paperseek_community/static/assets/*.js", "backend/src/paperseek_community/static/assets/*.css"]'
