@@ -59,6 +59,8 @@ curl -fsS "$base/preview?format=txt&style=auto" \
 
 - `POST /api/v1/verification/preview` 接收原始文件或文本字节，最多 5 MiB、500 条。查询参数 `format` 可用 `txt`、`bib`、`bibtex`、`ris`、`csv`、`tsv`、`xlsx`。可选 `style` 支持 `auto`、`apa`、`mla`、`chicago`、`gb`、`vancouver`、`ama`。工作表 `sheet` 和引文列 `column` 从 0 编号，默认第一个工作表、自动识别列（`-1`）。
 - `POST /api/v1/verification/check` 接收单条 `reference` 和可选的 `use_model`（默认 `false`），返回 `verdict`、`checks`、`issues`、`candidates` 及各字段比对。详见[文献核验](../guide/verification.md)。
+  `parsing_model` 和 `wording_model` 分别记录引文解析和作者或出处比对的 AI 状态，值为 `off`、`unavailable`、`assisted` 或 `fallback`。`model` 汇总两步的状态。每个候选的 `assisted` 列出由 AI 确认一致的字段。
+  单条核验限时 35 秒，其中引文解析和字段比对共用 15 秒的 AI 调用时间。达到核验时限的查询在 `checks` 中标为 `budget_exhausted`。直接查询未确认 DOI 时，会继续按题名查找带有该 DOI 的记录。
 - HTTP 413 表示上传超限，422 表示导入内容或字段需要修正。
 
 ## 客户端实现建议

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Awaitable, Callable
 from datetime import date
 import re
 from typing import Literal
@@ -11,6 +12,10 @@ from .lookup import FieldName, Lookup, MissingKey
 from .match import CJK, Evidence, ambiguous, compare, distinctive, normalized, same_wording, strong_match
 from .parse import ARXIV, DOI, Reference, assist, doi_value
 
+VERIFICATION_BUDGET = 35.0
+MODEL_BUDGET = 15.0
+LOOKUP_TIMEOUT = 10.0
+ModelStatus = Literal["off", "unavailable", "assisted", "fallback"]
 Verdict = Literal["verified", "identifier_only", "metadata_mismatch", "identifier_conflict",
                   "suspected_not_found", "inconclusive", "parse_failed"]
 
@@ -18,7 +23,7 @@ Verdict = Literal["verified", "identifier_only", "metadata_mismatch", "identifie
 class Check(CoreModel):
     source: str
     via: FieldName
-    status: Literal["found", "no_match", "unavailable", "no_key", "invalid", "partial"]
+    status: Literal["found", "no_match", "unavailable", "no_key", "invalid", "partial", "budget_exhausted"]
     count: int
 
 
@@ -28,7 +33,9 @@ class VerificationResult(CoreModel):
     checks: list[Check]
     candidates: list[Evidence]
     issues: list[str]
-    model: Literal["off", "unavailable", "assisted", "fallback"]
+    model: ModelStatus
+    parsing_model: ModelStatus
+    wording_model: ModelStatus
 
 
 def title_sources(ref: Reference) -> tuple[str, ...]:
@@ -59,41 +66,78 @@ def _can_report_miss(ref: Reference, checks: list[Check], candidates: list[Evide
 
 
 async def verify(ref: Reference, lookup: Lookup, *, use_model: bool = False, llm: LLMPort | None = None) -> VerificationResult:
-    model = "off"
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + VERIFICATION_BUDGET
+    model_remaining = MODEL_BUDGET
+
+    async def ask[T](call: Callable[[LLMPort], Awaitable[T]]) -> T | None:
+        nonlocal model_remaining
+        start = loop.time()
+        # All candidates and parsing share the allowance. Reserve a full lookup for later sources.
+        stop = min(start + model_remaining, deadline - LOOKUP_TIMEOUT)
+        if not llm or stop <= start:
+            return None
+        try:
+            async with asyncio.timeout_at(stop):
+                return await call(llm)
+        except TimeoutError:
+            model_remaining = 0
+            return None
+        finally:
+            model_remaining -= loop.time() - start
+
+    parsing: ModelStatus = "off"
+    judgment: ModelStatus = "off"
     if use_model and ref.uncertain and ref.style not in {"identifier", "structured"}:
-        model = "unavailable"
         if llm:
-            ref = await assist(ref, llm)
-            model = "fallback" if ref.uncertain else "assisted"
+            ref = await ask(lambda model: assist(ref, model)) or ref
+            parsing = "fallback" if ref.uncertain else "assisted"
+        else:
+            parsing = "unavailable"
 
     checks: list[Check] = []
     identifiers: list[Evidence] = []
     candidates: list[Evidence] = []
     issues: list[str] = []
     unresolved: list[FieldName] = []
-    deadline = asyncio.get_running_loop().time() + 35
+    pending: set[FieldName] = set()
+
+    def rank(item: Evidence) -> tuple[bool, int, float, int]:
+        return strong_match(item), len(pending.intersection(item.matches)), item.similarity, len(item.matches)
 
     def finish(verdict: Verdict, *reasons: str) -> VerificationResult:
-        ranked = sorted(candidates, key=lambda item: (strong_match(item), item.similarity, len(item.matches)), reverse=True)
+        ranked = sorted(candidates, key=rank, reverse=True)
+        model: ModelStatus = judgment if judgment != "off" else parsing
+        if parsing == "assisted" or judgment == "assisted":
+            model = "assisted"
         if verdict == "inconclusive" and any("authors" in item.missing for item in identifiers + ranked[:1]):
             issues.append("authors_unconfirmed")
         if any(item.assisted for item in identifiers + ranked[:3]):
             issues.append("model_matched")
         return VerificationResult(reference=ref, verdict=verdict, checks=checks, model=model,
+                                  parsing_model=parsing, wording_model=judgment,
                                   issues=list(dict.fromkeys([*issues, *reasons])), candidates=identifiers + ranked[:3])
 
     wording: dict[tuple[str, str], bool] = {}
 
-    async def reconcile(item: Evidence, listed: bool) -> Evidence:
+    async def reconcile(item: Evidence, author_wording: bool) -> Evidence:
+        nonlocal judgment
         # The model only settles how authors or a venue are written, and only for a record whose title already agrees.
         asked = {name: (getattr(ref, name), getattr(item, name)) for name in ("authors", "venue")
-                 if name in item.differences and (name == "venue" or listed)}
-        if not (use_model and llm and asked) or "title" not in item.matches and item.similarity < 0.9:
+                 if name in item.differences and (name == "venue" or author_wording)}
+        if not (use_model and asked) or "title" not in item.matches and item.similarity < 0.9:
+            return item
+        if not llm:
+            judgment = "unavailable"
             return item
         new = {name: pair for name, pair in asked.items() if (name, pair[1]) not in wording}
-        if new and len(wording) < 4 and asyncio.get_running_loop().time() < deadline:
-            same = await same_wording(new, llm)
-            wording.update({(name, pair[1]): name in same for name, pair in new.items()})
+        if new and len(wording) < 4:
+            same = await ask(lambda model: same_wording(new, model))
+            if same is None:
+                judgment = "fallback"
+            elif judgment == "off":
+                judgment = "assisted"
+            wording.update({(name, pair[1]): same is not None and name in same for name, pair in new.items()})
         agreed = [name for name, pair in asked.items() if wording.get((name, pair[1]))]
         return item.model_copy(update={
             "matches": [*item.matches, *agreed], "assisted": agreed,
@@ -101,19 +145,21 @@ async def verify(ref: Reference, lookup: Lookup, *, use_model: bool = False, llm
         })
 
     async def search(source: str, via: FieldName, query: str) -> list[Evidence]:
+        if loop.time() >= deadline:
+            checks.append(Check(source=source, via=via, status="budget_exhausted", count=0))
+            return []
         try:
-            async with asyncio.timeout_at(min(deadline, asyncio.get_running_loop().time() + 10)):
+            async with asyncio.timeout_at(min(deadline, loop.time() + LOOKUP_TIMEOUT)):
                 hits = await lookup(source, via, query)
-                evidence = [compare(ref, hit, source, via) for hit in hits]
+                comparisons = [compare(ref, hit, source, via) for hit in hits]
         except MissingKey:
             checks.append(Check(source=source, via=via, status="no_key", count=0))
             return []
         except Exception:
-            checks.append(Check(source=source, via=via, status="unavailable", count=0))
+            checks.append(Check(source=source, via=via, count=0,
+                                status="budget_exhausted" if loop.time() >= deadline else "unavailable"))
             return []
-        # Evidence shows at most 15 authors, so a longer list cannot be put to the model.
-        evidence = [await reconcile(item, bool(hit.names) and len(hit.names.authors) <= 15)
-                    for item, hit in zip(evidence, hits, strict=True)]
+        evidence = [await reconcile(item, author_wording) for item, author_wording in comparisons]
         if via == "title":
             status = "found" if any(strong_match(item) for item in evidence) else "no_match"
             if any(not item.title or item.similarity >= 0.65 for item in evidence) and status != "found":
@@ -143,6 +189,7 @@ async def verify(ref: Reference, lookup: Lookup, *, use_model: bool = False, llm
                 break
         else:
             unresolved.append(field)
+            pending.add(field)
             issues.append("unresolved_" + field)
 
     has_title = len(normalized(ref.title)) >= 2
@@ -175,8 +222,11 @@ async def verify(ref: Reference, lookup: Lookup, *, use_model: bool = False, llm
             found = await search(source, "title", ref.title)
             candidates.extend(found)
             strong = [item for item in candidates if strong_match(item)]
-            if strong and not ambiguous(strong) and not strong[0].differences:
-                break
+            if strong and not ambiguous(strong):
+                best = max(strong, key=rank)
+                if (pending.issubset(best.matches) and not best.differences
+                        and not {"authors", "year"}.intersection(best.missing)):
+                    break
     if conflict:
         return finish("identifier_conflict")
     strong = [item for item in candidates if strong_match(item)]
@@ -185,20 +235,22 @@ async def verify(ref: Reference, lookup: Lookup, *, use_model: bool = False, llm
     if strong:
         if identifiers and not all(strong_match(item) for item in identifiers):
             return finish("inconclusive", "different_records")
-        best = max(strong, key=lambda item: (item.similarity, len(item.matches)))
+        best = max(strong, key=rank)
         # Chinese DOIs and others outside Crossref and DataCite are confirmed by the matching record that carries them.
-        confirmed = {field for field in unresolved if field in best.matches}
+        confirmed = pending.intersection(best.matches)
         unresolved = [field for field in unresolved if field not in confirmed]
         issues[:] = [issue for issue in issues if issue.removeprefix("unresolved_") not in confirmed]
-        if unresolved and any(check.status == "unavailable" and check.via in unresolved for check in checks):
+        unavailable = any(check.status in {"unavailable", "budget_exhausted"} and check.via in unresolved
+                          for check in checks)
+        if unresolved and (unavailable or not set(unresolved).intersection(best.differences)):
             return finish("inconclusive", "incomplete")
-        if best.differences or unresolved:
+        if best.differences:
             return finish("metadata_mismatch", "fields_differ")
         if {"authors", "year"} & set(best.missing):
             return finish("inconclusive", "missing_metadata")
         return finish("verified")
     if _can_report_miss(ref, checks, candidates):
         return finish("suspected_not_found", "no_evidence")
-    if any(check.status in {"no_key", "unavailable"} for check in checks):
+    if any(check.status in {"no_key", "unavailable", "budget_exhausted"} for check in checks):
         return finish("inconclusive", "incomplete")
     return finish("inconclusive", "ambiguous" if any(item.similarity >= 0.65 for item in candidates) else "insufficient_fields")

@@ -72,3 +72,25 @@ test("an invalid citation points to its fields and can be corrected", async ({ p
   await page.getByLabel("PMID", { exact: true }).fill("43");
   await expect(page.locator(".entry .pending")).toHaveCount(1);
 });
+
+test("field comparison is distinct from parsing and the time limit is distinct from a source failure", async ({ page }) => {
+  await open(page, "/verification");
+  const reference = { row: 1, raw: "Chen et al. (2025). Open source innovation.", title: "Open source innovation" };
+  await page.route("**/verification/preview?*", route => route.fulfill({
+    json: { references: [reference], sheets: [], columns: [] },
+  }));
+  await page.route("**/verification/check", route => route.fulfill({ json: {
+    reference, model: "assisted", parsing_model: "off", wording_model: "assisted",
+    verdict: "inconclusive", issues: ["incomplete"], candidates: [],
+    checks: [{ source: "openalex", via: "title", status: "budget_exhausted", count: 0 }],
+  } }));
+  await page.getByRole("textbox", { name: /每行一条/ }).fill(reference.raw);
+  await page.getByRole("button", { name: "预览引文" }).click();
+  await page.locator('.verification input[type="checkbox"]').check();
+  await page.getByRole("button", { name: "开始核验" }).click();
+  await expect(page.locator(".entry .inconclusive")).toHaveCount(1);
+  await page.locator("summary").click();
+  await expect(page.locator(".entry")).toContainText("AI 已比对作者或出处的写法");
+  await expect(page.locator(".entry")).not.toContainText("AI 辅助识别");
+  await expect(page.locator(".attempt")).toContainText("已达核验时限");
+});
