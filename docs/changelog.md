@@ -9,7 +9,7 @@ Features, improvements, and upgrade notes, from the first demo to PaperSeek 1.1.
 ## 1.1.0 (unreleased) {#v1-1-0}
 
 - [Reference Verification](guide/verification.md) accepts APA, MLA, Chicago, GB/T 7714, Vancouver and AMA citations, plus BibTeX, RIS, TXT, Excel, CSV and TSV files. Export results as CSV or JSON.
-- Check identifiers and citation details against Crossref, DataCite, arXiv, PubMed and other indexes. Author comparisons recognize “et al.” and mark explicitly truncated records as unconfirmed. The [verification API](developers/api.md#verification) supports automated checks.
+- Check identifiers and citation details against Crossref, DataCite, arXiv, PubMed and other indexes. Author comparisons recognize “et al.” and mark explicitly truncated records as unconfirmed. With model assistance on, the default model can also judge whether differently written authors or venues are the same; those fields are marked **Matched by AI**. The [verification API](developers/api.md#verification) supports automated checks.
 - Search [DataCite](guide/sources.md) for datasets, software, reports and papers. Each required concept can match any synonym in its group.
 - Long OpenAlex semantic queries now stay within the search limit. Metadata enrichment prioritizes high-scoring papers while ranking explanations are generated. Search progress shows enrichment and cancellation.
 - Updated bilingual navigation and checks for broken links, anchors and assets. Wheel builds remove obsolete Python modules and web assets.
