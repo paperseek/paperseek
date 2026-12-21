@@ -291,13 +291,10 @@ PaperSeek 基于 Python、FastAPI、httpx、Vue 3 与 Vite 构建，文档站使
 - [paper-search-cli](https://github.com/dr-dumpling/paper-search-cli)：启发了命令行交互与文献检索工作流设计。
 - [openclaw-paper-search](https://github.com/Lloyd-Jahn/openclaw-paper-search)：启发了文献检索工具的组织方式。
 - [wosstarter_python_client](https://github.com/clarivate/wosstarter_python_client)：参考了 Web of Science Starter API 的调用方式。
-
-感谢以下项目公开源码与文献处理方法，为文献核验提供了设计参考。
-
-- [RefChecker](https://github.com/markrussinovich/refchecker) 启发了模型辅助提取与来源证据核验的分工。
-- [paper-preflight](https://github.com/Fanglei-Liu/paper-preflight) 为标识符直查、题名补查和同名文献消歧提供了参考。
-- [refaudit](https://github.com/uw-share-lab/refaudit) 启发了对未找到记录和服务不可用的区分，以及标识符冲突证据的保留。
-- [AnyStyle](https://github.com/inukshuk/anystyle) 为引文字段解析与规范化分步处理提供了参考。
+- [RefChecker](https://github.com/markrussinovich/refchecker)：启发了模型辅助提取与来源证据核验的分工。
+- [paper-preflight](https://github.com/Fanglei-Liu/paper-preflight)：参考了标识符直查、题名补查和同名文献消歧的做法。
+- [refaudit](https://github.com/uw-share-lab/refaudit)：启发了对未找到记录和服务不可用的区分，以及标识符冲突证据的保留。
+- [AnyStyle](https://github.com/inukshuk/anystyle)：参考了引文字段解析与规范化分步处理的做法。
 
 第三方依赖与署名说明参见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 

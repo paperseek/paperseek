@@ -296,13 +296,10 @@ PaperSeek also builds upon the following open-source projects and data resources
 - [paper-search-cli](https://github.com/dr-dumpling/paper-search-cli) — reference for CLI design and literature-search workflows.
 - [openclaw-paper-search](https://github.com/Lloyd-Jahn/openclaw-paper-search) — reference for paper-search tool organization.
 - [wosstarter_python_client](https://github.com/clarivate/wosstarter_python_client) — reference for calling the Web of Science Starter API.
-
-We thank the following projects for sharing their reference processing designs and source code:
-
-- [RefChecker](https://github.com/markrussinovich/refchecker) informed the separation of model-assisted extraction and source-backed verification.
-- [paper-preflight](https://github.com/Fanglei-Liu/paper-preflight) informed identifier lookup, title recovery, and candidate disambiguation.
-- [refaudit](https://github.com/uw-share-lab/refaudit) informed the distinction between missing records and unavailable services, and the handling of conflicting identifiers.
-- [AnyStyle](https://github.com/inukshuk/anystyle) informed the separation of citation field parsing and normalization.
+- [RefChecker](https://github.com/markrussinovich/refchecker) — reference for separating model-assisted extraction from source-backed verification.
+- [paper-preflight](https://github.com/Fanglei-Liu/paper-preflight) — reference for identifier lookup, title recovery, and candidate disambiguation.
+- [refaudit](https://github.com/uw-share-lab/refaudit) — reference for telling missing records from unavailable services and for handling conflicting identifiers.
+- [AnyStyle](https://github.com/inukshuk/anystyle) — reference for separating citation field parsing from normalization.
 
 See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for bundled dependencies and attributions.
 
