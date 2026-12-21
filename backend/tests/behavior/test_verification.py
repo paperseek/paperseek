@@ -18,6 +18,7 @@ from paperseek_core.sources.arxiv import ArxivSource
 from paperseek_core.sources.crossref import CrossrefSource
 from paperseek_core.sources.datacite import DataCiteSource
 from paperseek_core.sources.http import AsyncHttpTransport
+from paperseek_core.sources.openalex import OpenAlexSource
 from paperseek_core.sources.pubmed import PubMedSource
 from paperseek_core.verification.engine import title_sources, verify
 from paperseek_core.verification.imports import MAX_BYTES, preview
@@ -143,7 +144,8 @@ class VerificationTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(result.verdict, expected, names)
             self.assertEqual("authors" in result.candidates[0].differences, expected == "metadata_mismatch")
         raw = f"陈晓红、周源. {title}[J]. 科研管理, 2025, 46(6): 136-145. DOI: {doi}"
-        for metadata in [{"is_authors_truncated": True}, {"authors_count": 2}, {"authors_complete": False}]:
+        self.assertIn("is_authors_truncated", OpenAlexSource.SELECT)
+        for metadata in [{"is_authors_truncated": True}, {"authorships": [{}, {}]}]:
             partial = found.model_copy(update={"names": PaperNames(authors=found.names.authors[:1]), "raw": metadata})
             result = await verify(parse_line(raw, 1), AsyncMock(return_value=[partial]))
             self.assertEqual(result.verdict, "inconclusive")
@@ -185,6 +187,8 @@ class VerificationTests(unittest.IsolatedAsyncioTestCase):
             (parse_line(chicago + " PMID: 26017442", 1), record(["LeCun Y", "Bengio Y", "Hinton G"], pmid="26017442")),
             (Reference(row=1, raw="x", title="Deep learning", authors="LeCun, Y.; Bengio, Y.; Hinton, G.", year="2015",
                        venue="Phys. Rev. Lett.", volume="521", pages="436"), record(full, "Physical Review Letters")),
+            (parse_line("van der Maaten, L., & García Márquez, G. (2015). Deep learning. Nature, 521, 436–444.", 1),
+             record(["Laurens van der Maaten", "Gabriel García Márquez"])),
         ]:
             result = await verify(ref, AsyncMock(return_value=[found]))
             self.assertEqual((result.verdict, result.candidates[0].differences), ("verified", []), result)
@@ -205,6 +209,17 @@ class VerificationTests(unittest.IsolatedAsyncioTestCase):
             publication = record.source.model_copy(update={"source_title": value})
             result = await verify(ref, AsyncMock(return_value=[record.model_copy(update={"source": publication})]))
             self.assertEqual(result.verdict, expected)
+        cvpr = "2016 IEEE Conference on Computer Vision and Pattern Recognition (CVPR)"
+        for cited, value, expected in [
+            ("Proceedings of the IEEE Conference on Computer Vision and Pattern Recognition", cvpr, "verified"),
+            ("CVPR", cvpr, "verified"), ("ICML", "International Conference on Machine Learning", "verified"),
+            ("PNAS", "Proceedings of the National Academy of Sciences", "verified"),
+            ("Science", "Proceedings of Science", "metadata_mismatch"),
+        ]:
+            publication = record.source.model_copy(update={"source_title": value})
+            ref = parse_line(APA.replace("Science", cited) + " " + DOI, 1)
+            result = await verify(ref, AsyncMock(return_value=[record.model_copy(update={"source": publication})]))
+            self.assertEqual(result.verdict, expected, cited)
 
     async def test_keyless_optional_index_is_not_a_miss_or_an_outage(self):
         for responses, expected in [([[], [], MissingKey()], "suspected_not_found"),
@@ -252,6 +267,31 @@ class VerificationTests(unittest.IsolatedAsyncioTestCase):
         result = await verify(parse_line(APA + " " + DOI, 1), lookup)
         self.assertEqual(result.verdict, "identifier_conflict")
         self.assertEqual([item.doi for item in result.candidates[:2]], [DOI, "10.1234/correct"])
+
+    async def test_matching_record_confirms_a_doi_from_another_registry(self):
+        async def lookup(source, field, value):
+            return [] if field == "doi" else [paper()]
+        result = await verify(parse_line(APA + " " + DOI, 1), lookup)
+        self.assertEqual((result.verdict, result.issues), ("verified", []))
+
+    async def test_model_judges_wording_of_a_matching_record_only(self):
+        neurips = paper().source.model_copy(update={"source_title": "Advances in Neural Information Processing Systems"})
+        lookup = AsyncMock(return_value=[paper().model_copy(update={"source": neurips})])
+        ref = parse_line(APA.replace("Science", "NeurIPS") + " " + DOI, 1)
+        llm = AsyncMock()
+        for answer, verdict, assisted in [('{"venue": true}', "verified", ["venue"]), ('{"venue": false}', "metadata_mismatch", []),
+                                          ('{"venue": true, "title": true}', "metadata_mismatch", [])]:
+            llm.chat_json.return_value = answer
+            result = await verify(ref, lookup, use_model=True, llm=llm)
+            self.assertEqual((result.verdict, result.candidates[0].assisted, "model_matched" in result.issues),
+                             (verdict, assisted, bool(assisted)))
+        self.assertEqual(json.loads(llm.chat_json.await_args.args[0][1]["content"]), {
+            "venue": {"citation": "NeurIPS", "record": "Advances in Neural Information Processing Systems"}})
+        llm.reset_mock()
+        self.assertEqual((await verify(ref, lookup, llm=llm)).verdict, "metadata_mismatch")
+        other = AsyncMock(return_value=[paper("Some entirely unrelated article", author="Other")])
+        self.assertEqual((await verify(ref, other, use_model=True, llm=llm)).verdict, "identifier_conflict")
+        llm.chat_json.assert_not_awaited()
 
     async def test_miss_recovery_and_ambiguity(self):
         async def lookup(source, field, value):
@@ -344,6 +384,9 @@ class ApiTests(unittest.TestCase):
                 result = client.post("/api/v1/verification/check", json={"reference": ref.model_dump(), "use_model": True})
                 self.assertEqual(result.json()["model"], "assisted")
                 self.assertFalse(adapter.call_args.kwargs["require_api_key"])
+                adapter.reset_mock()  # A citation that parsed cleanly still gets the model for wording differences.
+                client.post("/api/v1/verification/check", json={"reference": parse_line(APA, 1).model_dump(), "use_model": True})
+                adapter.assert_called_once()
 
     def test_preview_then_check(self):
         with TemporaryDirectory() as temp, TestClient(create_app(Path(temp) / "test.db"), base_url="http://localhost") as client:

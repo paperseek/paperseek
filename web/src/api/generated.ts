@@ -212,6 +212,7 @@ export interface components {
       };
     "Evidence": {
         "arxiv" : string;
+        "assisted"?: Array<string>;
         "authors" : string;
         "differences" : Array<string>;
         "doi" : string;

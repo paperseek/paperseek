@@ -8,7 +8,7 @@ from typing import Literal
 from paperseek_core.models import CoreModel
 from paperseek_core.ports import LLMPort
 from .lookup import FieldName, Lookup, MissingKey
-from .match import CJK, Evidence, ambiguous, compare, distinctive, normalized, strong_match
+from .match import CJK, Evidence, ambiguous, compare, distinctive, normalized, same_wording, strong_match
 from .parse import ARXIV, DOI, Reference, assist, doi_value
 
 Verdict = Literal["verified", "identifier_only", "metadata_mismatch", "identifier_conflict",
@@ -77,8 +77,28 @@ async def verify(ref: Reference, lookup: Lookup, *, use_model: bool = False, llm
         ranked = sorted(candidates, key=lambda item: (strong_match(item), item.similarity, len(item.matches)), reverse=True)
         if verdict == "inconclusive" and any("authors" in item.missing for item in identifiers + ranked[:1]):
             issues.append("authors_unconfirmed")
+        if any(item.assisted for item in identifiers + ranked[:3]):
+            issues.append("model_matched")
         return VerificationResult(reference=ref, verdict=verdict, checks=checks, model=model,
                                   issues=list(dict.fromkeys([*issues, *reasons])), candidates=identifiers + ranked[:3])
+
+    wording: dict[tuple[str, str], bool] = {}
+
+    async def reconcile(item: Evidence, listed: bool) -> Evidence:
+        # The model only settles how authors or a venue are written, and only for a record whose title already agrees.
+        asked = {name: (getattr(ref, name), getattr(item, name)) for name in ("authors", "venue")
+                 if name in item.differences and (name == "venue" or listed)}
+        if not (use_model and llm and asked) or "title" not in item.matches and item.similarity < 0.9:
+            return item
+        new = {name: pair for name, pair in asked.items() if (name, pair[1]) not in wording}
+        if new and len(wording) < 4 and asyncio.get_running_loop().time() < deadline:
+            same = await same_wording(new, llm)
+            wording.update({(name, pair[1]): name in same for name, pair in new.items()})
+        agreed = [name for name, pair in asked.items() if wording.get((name, pair[1]))]
+        return item.model_copy(update={
+            "matches": [*item.matches, *agreed], "assisted": agreed,
+            "differences": [name for name in item.differences if name not in agreed],
+        })
 
     async def search(source: str, via: FieldName, query: str) -> list[Evidence]:
         try:
@@ -91,6 +111,9 @@ async def verify(ref: Reference, lookup: Lookup, *, use_model: bool = False, llm
         except Exception:
             checks.append(Check(source=source, via=via, status="unavailable", count=0))
             return []
+        # Evidence shows at most 15 authors, so a longer list cannot be put to the model.
+        evidence = [await reconcile(item, bool(hit.names) and len(hit.names.authors) <= 15)
+                    for item, hit in zip(evidence, hits, strict=True)]
         if via == "title":
             status = "found" if any(strong_match(item) for item in evidence) else "no_match"
             if any(not item.title or item.similarity >= 0.65 for item in evidence) and status != "found":
@@ -163,6 +186,10 @@ async def verify(ref: Reference, lookup: Lookup, *, use_model: bool = False, llm
         if identifiers and not all(strong_match(item) for item in identifiers):
             return finish("inconclusive", "different_records")
         best = max(strong, key=lambda item: (item.similarity, len(item.matches)))
+        # Chinese DOIs and others outside Crossref and DataCite are confirmed by the matching record that carries them.
+        confirmed = {field for field in unresolved if field in best.matches}
+        unresolved = [field for field in unresolved if field not in confirmed]
+        issues[:] = [issue for issue in issues if issue.removeprefix("unresolved_") not in confirmed]
         if unresolved and any(check.status == "unavailable" and check.via in unresolved for check in checks):
             return finish("inconclusive", "incomplete")
         if best.differences or unresolved:
