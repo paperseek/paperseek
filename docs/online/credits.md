@@ -8,8 +8,8 @@
 2. Enter a research question, select a data source, and choose a search budget.
 3. Click **Start search**. The submission bar displays the task's credit cost and your remaining daily balance.
 
-- **Models & pre-ranking:** Searches and reviews execute using PaperSeek's built-in **Default** model configuration; preliminary ranking options can be adjusted under **Settings → Model service**.
-- **Web of Science and Wanfang Data:** Because Clarivate and Wanfang licenses are user-specific, save your own API key under **Settings → Model service** to query those two databases while using PaperSeek Service.
+- **Models & pre-ranking:** Under **Settings → Model service**, choose models separately for **Search & scoring** and **Review writing**. Their defaults may differ. Expand **More models** to see the remaining options. You can also adjust pre-ranking here.
+- **Web of Science and Wanfang Data:** Save your Web of Science API key or Wanfang AppKey under **Settings → Data sources**. Until you save the corresponding key, the source appears as unavailable in settings and is omitted from the search menu.
 
 ## Credit allowance and billing rules
 

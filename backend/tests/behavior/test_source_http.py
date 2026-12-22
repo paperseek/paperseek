@@ -224,6 +224,21 @@ class M2ProviderHttpContractTest(unittest.IsolatedAsyncioTestCase):
             await source.search(self.request_for("datacite"))
         self.assertNotIn("mailto:", client.calls[0]["headers"]["User-Agent"])
 
+    async def test_datacite_sends_query_syntax_as_plain_words(self) -> None:
+        source, client = self.source_case("datacite", (200, b'{"meta":{"total":0},"data":[]}', "application/json"))
+        await source.search(SourceSearchRequest(query='COVID-19: "sea ice" (v2) [data] AND AI/ML - notes?'))
+        self.assertEqual(client.calls[0]["params"]["query"], "COVID-19 sea ice v2 data AI ML notes")
+
+    async def test_datacite_only_preserves_bounded_groups(self) -> None:
+        for query, expected in [
+            ('("ice loss" OR "glaciers") AND ("warming")', '("ice loss" OR "glaciers") AND ("warming")'),
+            ('("ice" OR *:*) AND ("warming")', "ice warming"),
+            ('("ice" OR "title:weather")', "ice title weather"),
+        ]:
+            source, client = self.source_case("datacite", (200, b'{"meta":{"total":0},"data":[]}', "application/json"))
+            await source.search(SourceSearchRequest(query=query))
+            self.assertEqual(client.calls[0]["params"]["query"], expected)
+
     async def test_arxiv_exact_request_and_mapping(self) -> None:
         transport, client = self.transport(
             {ArxivSource.BASE_URL: text_route("arxiv.xml", "application/atom+xml")}
