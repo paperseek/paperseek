@@ -37,6 +37,7 @@ Deploy the Community edition locally or on your own server with your preferred L
 - [How it works](#how-it-works)
 - [Data sources](#data-sources)
 - [Models and ranking](#models-and-ranking)
+- [Reference Verification](#reference-verification)
 - [Bibliometrics and reviews](#bibliometrics-and-reviews)
 - [CLI, MCP, HTTP API, and Agent Skill](#cli-mcp-http-api-and-agent-skill)
 - [Community vs. online](#community-vs-online)
@@ -168,6 +169,14 @@ Before main LLM scoring, **candidate pre-ranking** filters large retrieved pools
 
 Full setup instructions: [Models & ranking guide](https://docs.paperseek.app/guide/models).
 
+## Reference Verification
+
+Open **Reference Verification** at `/verification`. Paste one APA, MLA, Chicago, GB/T 7714, Vancouver, or AMA citation per line, paste BibTeX, or import a TXT, BibTeX, RIS, CSV, TSV, or Excel (.xlsx) file. Each batch accepts up to 500 entries and 5 MiB. A spreadsheet can contain one citation per row or named fields such as `title`, `authors`, `year`, and `doi`. Choose a worksheet or column, preview the parse, and correct any fields before starting.
+
+PaperSeek looks up DOIs through Crossref and DataCite, arXiv IDs through arXiv, and PMIDs through PubMed. Title searches also use OpenAlex, Semantic Scholar, NSSD, and Wanfang (with a configured key), depending on language and publication type. Open a row to compare the cited fields with individual records and follow the evidence links. A conflicting identifier remains visible even if a title search recovers the work.
+
+You can send hard-to-read citations to your default model for parsing. Pause, resume, or retry a batch and export your results as CSV or JSON before leaving the page.
+
 ## Bibliometrics and reviews
 
 - **Bibliometrics:** Analyze the complete retrieved and deduplicated candidate set from any completed search — publication trends by year, venue rankings (CAS / JCR / CCF), top authors, institutions, countries, keyword co-occurrence networks, and bibliographic coupling networks — without additional LLM calls. See [Bibliometrics](https://docs.paperseek.app/guide/bibliometrics).
@@ -287,6 +296,10 @@ PaperSeek also builds upon the following open-source projects and data resources
 - [paper-search-cli](https://github.com/dr-dumpling/paper-search-cli) — reference for CLI design and literature-search workflows.
 - [openclaw-paper-search](https://github.com/Lloyd-Jahn/openclaw-paper-search) — reference for paper-search tool organization.
 - [wosstarter_python_client](https://github.com/clarivate/wosstarter_python_client) — reference for calling the Web of Science Starter API.
+- [RefChecker](https://github.com/markrussinovich/refchecker) — reference for separating model-assisted extraction from source-backed verification.
+- [paper-preflight](https://github.com/Fanglei-Liu/paper-preflight) — reference for identifier lookup, title recovery, and candidate disambiguation.
+- [refaudit](https://github.com/uw-share-lab/refaudit) — reference for telling missing records from unavailable services and for handling conflicting identifiers.
+- [AnyStyle](https://github.com/inukshuk/anystyle) — reference for separating citation field parsing from normalization.
 
 See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for bundled dependencies and attributions.
 

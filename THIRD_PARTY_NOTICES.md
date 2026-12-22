@@ -9,6 +9,9 @@ PaperSeek 使用 Apache License 2.0 发布。本页说明直接 Python 运行依
 | Project | License | PaperSeek usage |
 | --- | --- | --- |
 | [Alembic](https://github.com/sqlalchemy/alembic) | MIT | Database migrations. |
+| [bibtexparser](https://github.com/sciunto-org/python-bibtexparser) | MIT | BibTeX import and LaTeX decoding. |
+| [defusedxml](https://github.com/tiran/defusedxml) | PSF | XML safeguards for spreadsheet import. |
+| [openpyxl](https://openpyxl.readthedocs.io/) | MIT | Read-only Excel reference import. |
 | [cryptography](https://github.com/pyca/cryptography) | Apache-2.0 OR BSD-3-Clause | Authenticated encryption of saved and run credentials. |
 | [FastAPI](https://github.com/fastapi/fastapi) | MIT | HTTP API and OpenAPI schema. |
 | [httpx](https://github.com/encode/httpx) | BSD-3-Clause | Model and academic-source HTTP clients. |

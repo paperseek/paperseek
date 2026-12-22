@@ -49,6 +49,9 @@ class ArxivSource:
             "sortBy": "submittedDate" if request.lane == "recent" else "relevance",
             "sortOrder": "descending",
         }
+        if not request.field_ids and re.fullmatch(r"id:(?:[a-z][a-z.-]+/\d{7}|\d{4}\.\d{4,5})(?:v\d+)?", query, re.I):
+            params.pop("search_query")
+            params["id_list"] = query[3:]
         response, self.last_response_info = await self.transport.request(
             self.name,
             "GET",
@@ -99,7 +102,7 @@ class ArxivSource:
 
     def _to_record(self, entry: ET.Element) -> PaperRecord:
         url = self._text(entry, "atom:id")
-        arxiv_id = url.rstrip("/").split("/")[-1]
+        arxiv_id = url.rstrip("/").rsplit("/abs/", 1)[-1]
         authors = [PaperAuthor(display_name=self._clean(node.findtext("atom:name", default="", namespaces=self.ATOM_NS))) for node in entry.findall("atom:author", self.ATOM_NS)]
         authors = [author for author in authors if author.display_name]
         pdf = ""

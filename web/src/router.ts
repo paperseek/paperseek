@@ -17,6 +17,7 @@ export const router = createRouter({
     { path: "/runs/:runId/results", name: "results", component: ResultsView, props: { reviewsEnabled: true } },
     { path: "/runs/:runId/citation-map", name: "citation-map", component: CitationMapView },
     { path: "/history", name: "history", component: HistoryView },
+    { path: "/verification", name: "verification", component: () => import("./features/verification/ReferenceVerification.vue") },
     { path: "/bibliometrics", name: "bibliometrics", component: () => import("./features/bibliometrics/BiblioNew.vue") },
     { path: "/bibliometrics/history", name: "analyses", component: () => import("./features/bibliometrics/AnalysisList.vue") },
     { path: "/bibliometrics/:analysisId", name: "analysis", component: () => import("./features/bibliometrics/AnalysisWorkspace.vue") },

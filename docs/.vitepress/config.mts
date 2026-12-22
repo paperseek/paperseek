@@ -19,7 +19,8 @@ const sections: SidebarSection[] = [
       ['Results & history', '结果与历史', 'guide/results'],
       ['Citation maps', '引用图谱', 'guide/citation-map'],
       ['Bibliometrics', '文献计量', 'guide/bibliometrics'],
-      ['Reviews · Experimental', '综述 · 实验性', 'guide/reviews']
+      ['Reviews · Experimental', '综述 · 实验性', 'guide/reviews'],
+      ['Reference Verification', '文献核验', 'guide/verification'],
     ]],
     ['Setup', '配置', [
       ['Data sources', '数据源', 'guide/sources'],

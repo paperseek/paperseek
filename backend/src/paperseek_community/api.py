@@ -29,6 +29,7 @@ from paperseek_community.api_routes.journal_metrics import register_journal_metr
 from paperseek_community.api_routes.review_events import register_review_events
 from paperseek_community.api_routes.reviews import register_review_routes
 from paperseek_community.api_routes.settings import register_settings_routes
+from paperseek_community.api_routes.verification import register_community_verification
 from paperseek_community.api_routes.workspace_data import register_workspace_data_routes
 from paperseek_community.artifacts import FileArtifactStore
 from paperseek_community.credentials import EncryptedRunCredentialStore
@@ -47,7 +48,7 @@ class SpaStaticFiles(StaticFiles):
     @staticmethod
     def _is_spa_route(path: str) -> bool:
         parts = [part for part in path.replace("\\", "/").strip("/").split("/") if part]
-        if not parts or parts == ["search"] or parts == ["history"] or parts == ["reviews"] or parts == ["bibliometrics"]:
+        if not parts or len(parts) == 1 and parts[0] in {"search", "history", "reviews", "bibliometrics", "verification"}:
             return True
         if len(parts) == 2 and parts[0] in {"reviews", "bibliometrics"}:
             return True
@@ -152,6 +153,7 @@ def create_app(
     api_dependencies.register_error_handlers(app)
     system_routes.register_system_routes(app, database=database, settings=settings, workspace=workspace)
     register_settings_routes(app, settings=settings, store=workspace)
+    register_community_verification(app, settings, workspace)
     run_routes.register_run_routes(
         app,
         database=database,

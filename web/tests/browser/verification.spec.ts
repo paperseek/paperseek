@@ -1,0 +1,96 @@
+import { expect, test } from "@playwright/test";
+import { noHorizontalOverflow, open } from "./workspace-helpers";
+
+test("preview keeps duplicates, verifies each unique citation once, and exports the evidence", async ({ page }) => {
+  await open(page, "/search");
+  await page.getByRole("link", { name: "文献核验" }).click();
+  const raw = "10.1038/nature14539";
+  const reference = { row: 1, raw, doi: raw, style: "identifier" };
+  let calls = 0;
+  await page.route("**/verification/preview?*", route => {
+    expect(route.request().postData()).toBe([raw, raw].join("\n"));
+    return route.fulfill({ json: { references: [reference, { ...reference, row: 2 }], columns: [], sheets: [] } });
+  });
+  await page.route("**/verification/check", route => {
+    calls++;
+    expect(route.request().postDataJSON().use_model).toBe(false);
+    return route.fulfill({ json: {
+      reference, model: "off", verdict: "identifier_only", issues: ["identifier_only"],
+      checks: [{ source: "crossref", via: "doi", status: "found", count: 1 }],
+      candidates: [{ title: "Deep learning", doi: raw, source: "crossref", via: "doi", link: "https://doi.org/" + raw, differences: [] }],
+    } });
+  });
+  await page.getByRole("textbox", { name: /每行一条/ }).fill([raw, raw].join("\n"));
+  await page.getByRole("button", { name: "预览引文" }).click();
+  await expect(page.locator(".entry")).toHaveCount(2);
+  expect(calls).toBe(0);
+  await page.getByRole("button", { name: "开始核验" }).click();
+  await expect(page.locator(".entry .identifier_only")).toHaveCount(2);
+  expect(calls).toBe(1);
+  await page.locator("summary").last().click();
+  await expect(page.getByText("与第 1 行重复")).toBeVisible();
+  await expect(page.getByRole("link", { name: "查看来源" })).toHaveAttribute("href", "https://doi.org/" + raw);
+  const exported = page.waitForEvent("download");
+  await page.getByRole("button", { name: "导出 CSV" }).click();
+  expect((await exported).suggestedFilename()).toMatch(/verification\.csv$/);
+  await page.setViewportSize({ width: 375, height: 780 });
+  expect(await noHorizontalOverflow(page)).toBe(true);
+});
+
+test("sheet and column selection re-preview the original file in English", async ({ page }) => {
+  await open(page, "/verification", undefined, "en");
+  await expect(page.locator(".hdr h1")).toHaveText("Reference Verification");
+  const seen: string[] = [];
+  await page.route("**/verification/preview?*", route => {
+    const params = new URL(route.request().url()).searchParams;
+    seen.push([params.get("format"), params.get("sheet"), params.get("column")].join("/"));
+    return route.fulfill({ json: { references: [{ row: 2, raw: "sample" }], sheets: ["A", "B"], columns: ["ID", "Ref"] } });
+  });
+  await page.locator('input[type="file"]').setInputFiles({ name: "input.xlsx", mimeType: "application/octet-stream", buffer: Buffer.from("fixture") });
+  await expect(page.locator('input[type="file"]')).toHaveValue("");  // The same file can be chosen again after Remove.
+  await page.getByRole("button", { name: "Preview references" }).click();
+  await page.getByRole("combobox", { name: /Sheet/ }).selectOption("1");
+  await page.getByRole("combobox", { name: /Citation column/ }).selectOption("1");
+  await expect.poll(() => seen).toEqual(["xlsx/0/-1", "xlsx/1/-1", "xlsx/1/1"]);
+  await page.locator("summary").click();
+  await page.getByLabel("Title", { exact: true }).fill("A corrected title");
+  await expect(page.locator("summary")).toContainText("A corrected title");
+});
+
+test("an invalid citation points to its fields and can be corrected", async ({ page }) => {
+  await open(page, "/verification");
+  await page.route("**/verification/preview?*", route => route.fulfill({
+    json: { references: [{ row: 1, raw: "PMID:42", pmid: "42" }], sheets: [], columns: [] },
+  }));
+  await page.route("**/verification/check", route => route.fulfill({ status: 422, json: {} }));
+  await page.getByRole("textbox", { name: /每行一条/ }).fill("PMID:42");
+  await page.getByRole("button", { name: "预览引文" }).click();
+  await page.getByRole("button", { name: "开始核验" }).click();
+  await expect(page.locator(".entry .error")).toHaveCount(1);
+  await page.locator("summary").click();
+  await expect(page.getByRole("alert")).toHaveText("引文信息格式有误，请修改后重试。");
+  await page.getByLabel("PMID", { exact: true }).fill("43");
+  await expect(page.locator(".entry .pending")).toHaveCount(1);
+});
+
+test("field comparison is distinct from parsing and the time limit is distinct from a source failure", async ({ page }) => {
+  await open(page, "/verification");
+  const reference = { row: 1, raw: "Chen et al. (2025). Open source innovation.", title: "Open source innovation" };
+  await page.route("**/verification/preview?*", route => route.fulfill({
+    json: { references: [reference], sheets: [], columns: [] },
+  }));
+  await page.route("**/verification/check", route => route.fulfill({ json: {
+    reference, model: "assisted", parsing_model: "off", wording_model: "assisted",
+    verdict: "inconclusive", issues: ["incomplete"], candidates: [],
+    checks: [{ source: "openalex", via: "title", status: "budget_exhausted", count: 0 }],
+  } }));
+  await page.getByRole("textbox", { name: /每行一条/ }).fill(reference.raw);
+  await page.getByRole("button", { name: "预览引文" }).click();
+  await page.locator('.verification input[type="checkbox"]').check();
+  await page.getByRole("button", { name: "开始核验" }).click();
+  await expect(page.locator(".entry .inconclusive")).toHaveCount(1);
+  await page.locator("summary").click();
+  await expect(page.locator(".entry")).toContainText("AI 已比对作者或出处的写法");
+  await expect(page.locator(".entry")).not.toContainText("AI 辅助识别");
+  await expect(page.locator(".attempt")).toContainText("已达核验时限");
+});
