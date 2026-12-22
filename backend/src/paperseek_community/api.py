@@ -50,7 +50,7 @@ class SpaStaticFiles(StaticFiles):
         parts = [part for part in path.replace("\\", "/").strip("/").split("/") if part]
         if not parts or len(parts) == 1 and parts[0] in {"search", "history", "reviews", "bibliometrics", "verification"}:
             return True
-        if len(parts) == 2 and parts[0] in {"reviews", "bibliometrics"}:
+        if len(parts) == 2 and parts[0] in {"reviews", "bibliometrics", "verification"}:
             return True
         if parts == ["settings"] or (
             len(parts) == 2 and parts[0] == "settings"

@@ -287,6 +287,8 @@ class M4SubmissionProductEntryContractTest(unittest.TestCase):
                 f"/runs/{run_id}/results",
                 f"/runs/{run_id}/citation-map",
                 "/history",
+                "/verification/history",
+                "/verification/617b9380-a9b0-4dfe-8dcd-97d0861dc188",
                 "/settings",
                 "/settings/models",
                 "/settings/sources",
