@@ -510,6 +510,7 @@ class QueryLoopPipeline:
         )
         retrieval = RetrievalRequest(
             question=state.question,
+            search_intent=state.search_plan.intent,
             query=state.current_query,
             primary_hits=state.primary_hits,
             primary_page=state.primary_page,

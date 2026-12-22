@@ -69,10 +69,12 @@ class RankingPipeline:
         observer: WorkflowObserver,
         *,
         cancellation: CancellationToken = NEVER_CANCELLED,
+        on_scored: Callable[[list[RankedPaper]], None] | None = None,
     ):
         self.llm = llm
         self.observer = observer
         self.cancellation = cancellation
+        self.on_scored = on_scored
         self.codec = RankingOutputCodec()
         self.scorer = RankingScorer(llm)
 
@@ -338,6 +340,8 @@ class RankingPipeline:
                 "paper_count": papers, "concurrency": concurrency,
             })
 
+        if self.on_scored is not None:
+            self.on_scored(self._rank_from_scores(documents, scores, {}))
         scores = await self.scorer.attach_reasons(
             question,
             documents,

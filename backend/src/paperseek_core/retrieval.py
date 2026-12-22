@@ -288,7 +288,7 @@ class RetrievalPipeline:
             else:
                 try:
                     response = await self.source.search(SourceSearchRequest(
-                        query=request.question if lane == RetrievalLane.SEMANTIC else request.query,
+                        query=self._lane_query(request, lane),
                         limit=page_size, page=page, lane=lane, field_ids=request.field_ids,
                     ))
                     self.cancellation.raise_if_cancelled()
@@ -403,11 +403,19 @@ class RetrievalPipeline:
             )
         )
 
+    def _lane_query(self, request: RetrievalRequest, lane: str) -> str:
+        if lane != RetrievalLane.SEMANTIC:
+            return request.query
+        # OpenAlex rejects semantic queries over 1,500 characters on standard plans.
+        if self.source.name == "openalex" and len(request.question) > 1500:
+            return (request.search_intent.strip() or request.question)[:1500]
+        return request.question
+
     def _lane_idempotency_key(self, request: RetrievalRequest, lane: str) -> str:
         payload = {
             "source": self.source.name,
             "lane": lane,
-            "query": request.question if lane == RetrievalLane.SEMANTIC else request.query,
+            "query": self._lane_query(request, lane),
             "limit": self._effective_lane_limit(request, lane),
             "field_ids": request.field_ids,
         }
