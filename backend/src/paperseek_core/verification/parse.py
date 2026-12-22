@@ -21,11 +21,12 @@ YEAR = re.compile(r"(?<!\d)((?:1[5-9]|20)\d{2})[a-z]?(?!\d)", re.I)
 GB_TYPE = re.compile(r"\[(?:J|M|C|D|A|R|DB|DS|CP|N|S|P|EB|Z|G)(?:/[A-Z]+)?\]", re.I)
 LABEL = re.compile(r"^\s*(?:\[\d+\]|\(\d+\)|\d{1,3}(?:\.(?!\d)|[)、]))\s*")
 URL = re.compile(r"https?://\S+", re.I)
+MAX_RAW = 16384
 
 
 class Reference(CoreModel):
     row: int = Field(ge=1, le=1000000)
-    raw: str = Field(min_length=1, max_length=16384)
+    raw: str = Field(min_length=1, max_length=MAX_RAW)
     style: Style = "auto"
     title: Text = ""
     authors: Text = ""
@@ -86,6 +87,8 @@ def _medical(body: str) -> dict[str, str] | None:
 
 
 def parse_line(raw: str, row: int, style: Style = "auto") -> Reference:
+    if len(raw) > MAX_RAW:
+        raise ValueError("long_field")
     value = LABEL.sub("", clean(raw))
     identifiers = ids(value)
     body = URL.sub("", value)
@@ -99,7 +102,8 @@ def parse_line(raw: str, row: int, style: Style = "auto") -> Reference:
         return Reference(row=row, raw=raw, style="ama" if style == "ama" else "vancouver", **fields, **identifiers)
     year = year_of(body)
     marker = GB_TYPE.search(body)
-    quoted = re.search(r'["“「](.{2,}?)["”」]', body)
+    # Only the first opening quote can start the title. Retrying at every later one is quadratic.
+    quoted = re.match(r'([^"“「]*)["“「](.{2,}?)["”」]', body)
     dated = re.search(r"(?:\(((?:1[5-9]|20)\d{2})[a-z]?(?:,[^)]{1,36})?\)|(?<=\s)((?:1[5-9]|20)\d{2})[a-z]?)\s*[.。]\s*", body)
     authors = title = tail = kind = ""
     uncertain = False
@@ -114,7 +118,7 @@ def parse_line(raw: str, row: int, style: Style = "auto") -> Reference:
             authors, title = parts if len(parts) == 2 else ("", front)
             year = year_of(tail) or year
     elif quoted and not (dated and dated[1] and style in {"auto", "apa"}):
-        authors, title, tail = body[:quoted.start()], quoted[1], body[quoted.end():]
+        authors, title, tail = quoted[1], quoted[2], body[quoted.end():]
         year = year_of(authors) or year_of(tail)
         authors = YEAR.sub("", authors)
         if style == "auto":

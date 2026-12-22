@@ -13,7 +13,7 @@ from bibtexparser.model import Entry, String
 from openpyxl import load_workbook
 
 from paperseek_core.models import CoreModel
-from .parse import ARXIV, Reference, Style, clean, doi_value, ids, parse_line, year_of
+from .parse import ARXIV, MAX_RAW, Reference, Style, clean, doi_value, ids, parse_line, year_of
 
 MAX_BYTES = 5 * 1024 * 1024
 MAX_ROWS = 500
@@ -76,7 +76,7 @@ def _bibtex(text: str) -> Iterable[Reference]:
         line += text.count("\n", previous, start.start())
         previous = start.start()
         raw = text[previous:blocks[index + 1].start() if index + 1 < len(blocks) else None].strip()
-        if len(raw) > 16384:
+        if len(raw) > MAX_RAW:
             raise ValueError("long_field")
         kind = start[1].lower()
         if kind in ("preamble", "comment"):
@@ -177,7 +177,8 @@ def _xlsx(data: bytes, sheet: int, column: int, style: Style, sheets: list[str],
         files = archive.infolist()
         if len(files) > 512 or sum(item.file_size for item in files) > 24 * 1024 * 1024:
             raise ValueError("oversized_workbook")
-        if any(item.filename.lower().endswith(".bin") or "externalLinks/" in item.filename for item in files):
+        # Excel also stores printer settings and embedded objects as .bin files.
+        if any(item.filename.lower().endswith("vbaproject.bin") or "externalLinks/" in item.filename for item in files):
             raise ValueError("external_workbook")
     workbook = load_workbook(io.BytesIO(data), read_only=True, data_only=False, keep_links=False)
     try:
