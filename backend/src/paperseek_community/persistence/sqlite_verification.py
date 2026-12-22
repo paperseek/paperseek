@@ -1,0 +1,69 @@
+from sqlalchemy import text
+
+from paperseek_app.verification_history import VerificationDetail, VerificationRow
+from paperseek_community.persistence.sqlite_base import SQLiteRepositoryBase
+from paperseek_core.verification.engine import VerificationResult
+from paperseek_core.verification.parse import Reference
+
+
+class SQLiteVerificationStore(SQLiteRepositoryBase):
+    def create(self, record, references):
+        with self._transaction() as db:
+            db.execute(text("""INSERT INTO verifications (id,title,created_at,paper_count,use_model)
+                VALUES (:id,:title,:created_at,:paper_count,:use_model)"""), record.model_dump(mode="json"))
+            db.execute(text("""INSERT INTO verification_rows (batch,number,citation)
+                VALUES (:id,:number,:citation)"""), [
+                dict(id=record.id, number=ref.row, citation=ref.model_dump_json()) for ref in references
+            ])
+
+    def list(self, query, offset, limit):
+        where = "instr(paperseek_casefold(title), :query) > 0"
+        params = dict(query=query.casefold(), offset=offset, limit=limit)
+        with self._transaction() as db:
+            total = db.scalar(text(f"SELECT count(*) FROM verifications WHERE {where}"), params)
+            items = db.execute(text(f"""SELECT * FROM verifications WHERE {where}
+                ORDER BY created_at DESC,id DESC LIMIT :limit OFFSET :offset"""), params).mappings().all()
+            return items, total
+
+    def get(self, identity):
+        with self._transaction() as db:
+            record = db.execute(text("SELECT * FROM verifications WHERE id=:id"), dict(id=identity)).mappings().first()
+            if not record:
+                return None
+            rows = db.execute(text("""SELECT citation,result FROM verification_rows
+                WHERE batch=:id ORDER BY number"""), dict(id=identity))
+            return VerificationDetail(**record, rows=[
+                VerificationRow(citation=Reference.model_validate_json(citation),
+                                result=VerificationResult.model_validate_json(result) if result else None)
+                for citation, result in rows
+            ])
+
+    def matches(self, identity, ref, use_model):
+        with self._transaction() as db:
+            citation = db.scalar(text("""SELECT citation FROM verification_rows JOIN verifications ON id=batch
+                WHERE batch=:id AND number=:number AND use_model=:use_model"""),
+                dict(id=identity, number=ref.row, use_model=use_model))
+            return citation and Reference.model_validate_json(citation).raw == ref.raw
+
+    def save(self, identity, ref, result):
+        with self._transaction() as db:
+            return db.execute(text("""UPDATE verification_rows SET citation=:citation,result=:result
+                WHERE batch=:id AND number=:number"""), dict(id=identity, number=ref.row,
+                citation=ref.model_dump_json(), result=result.model_dump_json())).rowcount
+
+    def rename(self, identity, title):
+        with self._transaction() as db:
+            return db.execute(text("UPDATE verifications SET title=:title WHERE id=:id"),
+                              dict(id=identity, title=title)).rowcount
+
+    def remove(self, identity):
+        with self._transaction() as db:
+            return db.execute(text("DELETE FROM verifications WHERE id=:id"), dict(id=identity)).rowcount
+
+    def count(self):
+        with self._transaction() as db:
+            return db.scalar(text("SELECT count(*) FROM verifications"))
+
+    def clear(self):
+        with self._transaction() as db:
+            return db.execute(text("DELETE FROM verifications")).rowcount

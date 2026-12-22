@@ -9,12 +9,12 @@ const u = useUi();
 const message = useVerificationMessages();
 watchEffect(() => setHeader(u("verification")));
 const { input, file, style, sheet, column, sheets, columns, rows, useModel, error, importing, active, running,
-  completed, reset, preview, pause, run } = useBatch();
+  completed, reset, preview, pause, run, recordId, loading } = useBatch();
 const filter = ref("");
 const page = ref(1);
 const pageSize = 25;
 const retryable = computed(() => rows.value.some(row => row.error || row.result?.verdict === "inconclusive"));
-const started = computed(() => completed.value > 0 || running.value);
+const started = computed(() => Boolean(recordId.value));
 function modelNotes(result: NonNullable<Row["result"]>) {
   const notes = [];
   const parsing = result.parsing_model ?? result.model;
@@ -48,11 +48,6 @@ function chooseFile(event: Event) {
   picker.value = "";  // Lets the same file be chosen again after it is removed.
   reset();
 }
-function clear() {
-  file.value = undefined;
-  input.value = "";
-  reset();
-}
 function edit(row: Row) {
   row.citation.uncertain = false;
   row.result = undefined;
@@ -63,7 +58,9 @@ function edit(row: Row) {
 
 <template>
   <main class="page verification">
-    <form v-if="!rows.length" class="card create-card" @submit.prevent="preview">
+    <p v-if="loading" role="status">{{ message("loading") }}</p>
+    <p v-else-if="recordId && !rows.length" role="alert">{{ message("loadFailed") }}</p>
+    <form v-else-if="!rows.length" class="card create-card" @submit.prevent="preview">
       <div class="ch">
         <h2>{{ message('importTitle') }}</h2>
       </div>
@@ -110,7 +107,7 @@ function edit(row: Row) {
           <h2 v-else>{{ message('preview') }} ({{ rows.length }})</h2>
           <div class="row">
             <button v-if="!started" class="btn btn-ghost btn-sm" :disabled="importing" @click="reset">{{ message('back') }}</button>
-            <button v-else-if="!running" class="btn btn-ghost btn-sm" @click="clear">{{ message('reset') }}</button>
+            <RouterLink v-else-if="!running" class="btn btn-ghost btn-sm" to="/verification">{{ u('newVerification') }}</RouterLink>
             <template v-if="completed">
               <button class="btn btn-outline btn-sm" @click="download(rows, 'csv')">{{ message('exportCsv') }}</button>
               <button class="btn btn-outline btn-sm" @click="download(rows, 'json')">JSON</button>
@@ -132,7 +129,7 @@ function edit(row: Row) {
           </label>
         </div>
         <label v-if="!started" class="row">
-          <input v-model="useModel" type="checkbox" />
+          <input v-model="useModel" type="checkbox" :disabled="importing" />
           {{ message('allowModel') }}
         </label>
         <div class="row spread">
@@ -143,11 +140,12 @@ function edit(row: Row) {
           </select>
           <button v-if="running" class="btn btn-outline" @click="pause">{{ message('pause') }}</button>
           <button v-else-if="completed < rows.length" class="btn" :disabled="importing" @click="run()">
-            {{ completed ? (message('resume')) : (message('run')) }}
+            {{ started ? (message('resume')) : (message('run')) }}
           </button>
           <button v-else-if="retryable" class="btn btn-outline" @click="run(true)">{{ message('retry') }}</button>
         </div>
-        <p v-if="completed" class="help">{{ message('exportHint') }}</p>
+        <p v-if="error" class="failure" role="alert">{{ message(error) }}</p>
+        <p v-else class="help">{{ message(started ? 'saved' : 'saveHint') }}</p>
       </section>
       <section class="entries">
         <details v-for="row in visible" :key="rows.indexOf(row)" class="entry">

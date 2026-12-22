@@ -2,6 +2,8 @@ import { saveDownload } from "../../api/downloads";
 import { api, download } from "../../api/client";
 import { metricsApi } from "../bibliometrics/api";
 import { reviewApi } from "../review/api";
+import { verificationApi } from "../verification/api";
+import type { VerificationSummary } from "../../api/generated";
 import type { WorkspaceModule } from "./state";
 
 export interface HistoryRecord {
@@ -17,6 +19,10 @@ export interface HistoryRecord {
 export interface HistoryBatch {
   items: HistoryRecord[];
   next: string | number | null;
+}
+export function verificationRecord(item: VerificationSummary): HistoryRecord {
+  return { id: item.id, title: item.title, path: `/verification/${item.id}`, date: item.created_at,
+    count: item.paper_count, status: "", active: false };
 }
 export async function loadRecords(
   module: WorkspaceModule,
@@ -61,6 +67,10 @@ export async function loadRecords(
       next: page.next_offset ?? null,
     };
   }
+  if (module === "verification") {
+    const page = await verificationApi.list(query, Number(cursor || 0), signal);
+    return { items: page.items.map(verificationRecord), next: page.next_offset };
+  }
   const page = await reviewApi.list(Number(cursor || 0), query, signal);
   return {
     items: page.items.map((item) => ({
@@ -92,11 +102,13 @@ export async function renameRecord(
 ) {
   if (module === "search") await api.renameHistory(id, title);
   else if (module === "bibliometrics") await metricsApi.rename(id, title);
+  else if (module === "verification") await verificationApi.rename(id, title);
   else await reviewApi.rename(id, title);
 }
 export async function removeRecord(module: WorkspaceModule, id: string) {
   if (module === "search") await api.deleteHistoryRun(id);
   else if (module === "bibliometrics") await metricsApi.remove(id);
+  else if (module === "verification") await verificationApi.remove(id);
   else await reviewApi.remove(id, (await reviewApi.get(id)).version);
 }
 export async function exportRecord(module: WorkspaceModule, id: string) {
@@ -106,7 +118,10 @@ export async function exportRecord(module: WorkspaceModule, id: string) {
     );
   else if (module === "bibliometrics")
     saveDownload(await metricsApi.export(id, "json"));
-  else
+  else if (module === "verification") {
+    const { download, restoreRows } = await import("../verification/batch");
+    download(restoreRows(await verificationApi.get(id)), "json");
+  } else
     saveDownload(
       await reviewApi.export(id, (await reviewApi.get(id)).version, "bibtex"),
     );

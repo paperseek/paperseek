@@ -495,6 +495,35 @@ class VerificationTests(unittest.IsolatedAsyncioTestCase):
 
 
 class ApiTests(unittest.TestCase):
+    def test_history_survives_restart_and_binds_results_to_the_imported_rows(self):
+        history = "/api/v1/verification/history"
+        check = "/api/v1/verification/check"
+        reference = parse_line(APA, 1).model_dump()
+        with TemporaryDirectory() as temp:
+            db = Path(temp) / "verification.db"
+            with TestClient(create_app(db), base_url="http://localhost") as client:
+                self.assertEqual(client.post(history, json={"references": [reference, reference]}).status_code, 422)
+                record = client.post(history, json={"references": [reference, dict(reference, row=2)]}).json()
+                url = history + "/" + record["id"]
+                payload = {"record_id": record["id"], "reference": reference}
+                with patch("paperseek_community.api_routes.verification.create_lookup", return_value=AsyncMock(return_value=[paper()])) as lookup:
+                    self.assertEqual(client.post(check, json=dict(payload, use_model=True)).status_code, 404)
+                    self.assertEqual(client.post(check, json=dict(payload, reference=dict(reference, raw="other"))).status_code, 404)
+                    lookup.assert_not_called()
+                    result = client.post(check, json=payload).json()
+                    self.assertEqual(result["verdict"], "verified")
+                self.assertEqual(client.patch(url, json={"title": "Title 100%"}).status_code, 204)
+            with TestClient(create_app(db), base_url="http://localhost") as client:
+                page = client.get(history, params={"query": "title 100%"}).json()
+                self.assertEqual(page["items"][0]["paper_count"], 2)
+                rows = client.get(url).json()["rows"]
+                self.assertEqual(rows[0]["result"], result)
+                self.assertIsNone(rows[1]["result"])
+                self.assertEqual(client.delete(url).status_code, 204)
+                self.assertEqual(client.get(url).status_code, 404)
+                self.assertEqual(client.post(check, json=payload).status_code, 404)
+                self.assertEqual(client.get(history).json()["total_count"], 0)
+
     def test_local_model_and_keyless_sources(self):
         from paperseek_community.settings import CommunityDeploymentSettings
         module = "paperseek_community.api_routes.verification"

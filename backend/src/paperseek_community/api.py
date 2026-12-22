@@ -153,7 +153,7 @@ def create_app(
     api_dependencies.register_error_handlers(app)
     system_routes.register_system_routes(app, database=database, settings=settings, workspace=workspace)
     register_settings_routes(app, settings=settings, store=workspace)
-    register_community_verification(app, settings, workspace)
+    register_community_verification(app, settings, workspace, database)
     run_routes.register_run_routes(
         app,
         database=database,

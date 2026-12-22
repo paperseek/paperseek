@@ -5,7 +5,7 @@ import Icon, { type IconName } from "../../components/Icon.vue";
 import { useUi } from "../../locales/ui";
 import { runState } from "../../state/run";
 import { reviewDraft } from "../review/review-draft";
-import { currentModule, invalidateHistory, listPaths, modulePaths, type WorkspaceModule } from "./state";
+import { currentModule, invalidateHistory, listPaths, modulePaths, verificationDraft, type WorkspaceModule } from "./state";
 import { useHistory } from "./use-history";
 import type { HistoryRecord } from "./history-api";
 import WorkspaceSettingsMenu from "./WorkspaceSettingsMenu.vue";
@@ -15,17 +15,23 @@ const emit = defineEmits<{ navigate: [] }>();
 const route = useRoute();
 const u = useUi();
 const settings = computed(() => route.name === "settings");
-const verification = computed(() => route.name === "verification");
 const module = computed(() => currentModule(route));
-const { page, load, search } = useHistory(module, computed(() => props.visible && !verification.value && props.historyEnabled !== false));
+const { page, load, search } = useHistory(module, computed(() => props.visible && props.historyEnabled !== false));
 const searching = ref(false);
 const searchInput = ref<HTMLInputElement>();
-const modules: Array<{ id: WorkspaceModule; icon: IconName; label: "search" | "bibliometrics" | "reviews" }> = [
+const modules: Array<{ id: WorkspaceModule; icon: IconName; label: WorkspaceModule }> = [
   { id: "search", icon: "search", label: "search" },
   { id: "bibliometrics", icon: "chart", label: "bibliometrics" },
   { id: "reviews", icon: "file-text", label: "reviews" },
+  { id: "verification", icon: "check", label: "verification" },
 ];
-const newLabel = computed(() => u(module.value === "search" ? "newSearch" : module.value === "bibliometrics" ? "newAnalysis" : "newReview"));
+const newLabel = computed(() => u(({
+  search: "newSearch", bibliometrics: "newAnalysis", reviews: "newReview", verification: "newVerification",
+} as const)[module.value]));
+function create() {
+  if (route.path === "/verification") verificationDraft.reset++;
+  emit("navigate");
+}
 
 watch(() => runState.run?.status, (status, previous) => {
   if (previous && status !== previous) invalidateHistory("search");
@@ -69,6 +75,7 @@ function icon(record: HistoryRecord): IconName {
       failed: "fail", cancelled: "circle-minus" } as Record<string, IconName>)[value] || "text-search";
   }
   if (module.value === "bibliometrics") return "chart";
+  if (module.value === "verification") return "check";
   if (record.active) return "loader";
   return value === "reviewGeneratedNeedsCheck" || value === "reviewPhase_needs_attention" ? "warn" : "file";
 }
@@ -94,26 +101,23 @@ function current(record: HistoryRecord): boolean {
       <RouterLink class="sb-brand" to="/search" aria-label="PaperSeek" @click="emit('navigate')"><img src="/paperseek-lockup.svg" alt="PaperSeek" style="height: 22px; width: auto; display: block" /></RouterLink>
     </div>
     <div class="sb-group" style="gap: 8px">
-      <div v-if="!verification" class="sb-new">
-        <RouterLink class="sb-btn" :to="modulePaths[module]" @click="emit('navigate')"><Icon name="circle-plus" />{{ newLabel }}</RouterLink>
+      <div class="sb-new">
+        <RouterLink class="sb-btn" :to="modulePaths[module]" @click="create"><Icon name="circle-plus" />{{ newLabel }}</RouterLink>
       </div>
       <nav class="stack" style="gap: 4px" :aria-label="u('modules')">
         <RouterLink
           v-for="item in modules"
           :key="item.id"
           class="sb-btn"
-          :class="{ active: !settings && !verification && module === item.id }"
+          :class="{ active: !settings && module === item.id }"
           :to="modulePaths[item.id]"
-          :aria-current="!settings && !verification && module === item.id ? 'page' : undefined"
+          :aria-current="!settings && module === item.id ? 'page' : undefined"
           @click="emit('navigate')"
           ><Icon :name="item.icon" />{{ u(item.label) }}<span v-if="item.id === 'reviews'" class="sb-badge muted">{{ u("experimental") }}</span></RouterLink
         >
-        <RouterLink v-if="$router.hasRoute('verification')" class="sb-btn" :class="{ active: verification }"
-          to="/verification" @click="emit('navigate')"><Icon name="check" />{{ u("verification") }}</RouterLink>
       </nav>
     </div>
-    <div v-if="verification" class="sb-scroll"></div>
-    <div v-else-if="historyEnabled !== false" class="sb-group sb-scroll">
+    <div v-if="historyEnabled !== false" class="sb-group sb-scroll">
       <div class="sb-label">
         <span>{{ u(`history_${module}`) }}</span>
         <span class="row" style="gap: 2px; flex-wrap: nowrap">

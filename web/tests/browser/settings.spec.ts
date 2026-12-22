@@ -130,7 +130,7 @@ test("clearing history stops running tasks first and then deletes every record",
   await open(page, "/settings/user", state);
   await page.getByRole("button", { name: "清空历史" }).click();
   const dialog = page.getByRole("dialog", { name: "清空全部历史记录？" });
-  await expect(dialog).toContainText("将永久删除 2 条检索、0 个计量分析和 0 篇综述");
+  await expect(dialog).toContainText("将永久删除 2 条检索、0 个计量分析、0 篇综述和 0 批核验");
   await expect(dialog).toContainText("正在运行的任务会先被停止。");
   await dialog.getByLabel("输入「清空」以确认").fill("清空");
   await dialog.getByRole("button", { name: "清空历史" }).click();

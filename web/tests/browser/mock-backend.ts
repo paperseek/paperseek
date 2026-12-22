@@ -269,6 +269,10 @@ export async function mockBackend(page: Page, state: MockState = createState()):
       return respond(route, null, 204);
     }
 
+    if (path === "/verification/history") {
+      if (method === "POST") return respond(route, { id: "saved-check" });
+      return respond(route, { items: [], total_count: 0, next_offset: null });
+    }
     if (path === "/history" && method === "GET") {
       const query = (url.searchParams.get("query") || "").toLowerCase();
       const items = historyItems(state).filter((item) => !query || item.question.toLowerCase().includes(query));

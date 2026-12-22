@@ -1,6 +1,41 @@
 import { expect, test } from "@playwright/test";
 import { noHorizontalOverflow, open } from "./workspace-helpers";
 
+test("saved verification resumes pending rows and the black new button always starts empty", async ({ page }) => {
+  await open(page, "/verification");
+  const saved = { id: "saved-check", title: "History test", created_at: new Date().toISOString(), paper_count: 2, use_model: false };
+  const rows = [1, 2].map(row => ({ row, raw: "Reference " + row }));
+  const checked = (reference: typeof rows[number]) => ({
+    reference, verdict: "verified", model: "off", checks: [], issues: [], candidates: [],
+  });
+  await page.route("**/verification/history?*", route => route.fulfill({ json: { items: [saved], total_count: 1, next_offset: null } }));
+  await page.route("**/verification/history/saved-check", route => route.fulfill({ json: {
+    ...saved, rows: [{ citation: rows[0], result: checked(rows[0]) }, { citation: rows[1] }],
+  } }));
+  const calls: number[] = [];
+  await page.route("**/verification/check", route => {
+    const { record_id, reference } = route.request().postDataJSON();
+    expect(record_id).toBe(saved.id);
+    calls.push(reference.row);
+    return route.fulfill({ json: checked(reference) });
+  });
+  await page.reload();
+  const create = page.locator(".sb-new").getByRole("link", { name: "新建核验" });
+  await expect(create).toBeVisible();
+  await page.locator(".sb-scroll").getByText(saved.title).click();
+  await page.reload();
+  await expect(page.locator(".entry .verified")).toHaveCount(1);
+  await page.getByRole("button", { name: "继续核验" }).click();
+  await expect(page.locator(".entry .verified")).toHaveCount(2);
+  expect(calls).toEqual([2]);
+  await create.click();
+  await page.locator("textarea").fill("draft");
+  await create.click();
+  await expect(page.locator("textarea")).toHaveValue("");
+  await page.locator(".sb-label a").click();
+  await expect(page.locator("table").getByText(saved.title)).toBeVisible();
+});
+
 test("preview keeps duplicates, verifies each unique citation once, and exports the evidence", async ({ page }) => {
   await open(page, "/search");
   await page.getByRole("link", { name: "文献核验" }).click();

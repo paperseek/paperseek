@@ -1,7 +1,10 @@
 import { saveDownload } from "../../api/downloads";
-import { computed, onBeforeUnmount, ref } from "vue";
+import { computed, onBeforeUnmount, ref, watch } from "vue";
+import { useRoute, useRouter } from "vue-router";
 import { ApiError, json } from "../../api/client";
-import type { Reference, VerificationPreview, VerificationResult } from "../../api/generated";
+import type { Reference, VerificationDetail, VerificationPreview, VerificationResult } from "../../api/generated";
+import { verificationApi } from "./api";
+import { invalidateHistory, verificationDraft } from "../workspace/state";
 
 export const fields = ["title", "authors", "year", "venue", "doi", "arxiv", "pmid", "volume", "issue", "pages"] as const;
 
@@ -46,7 +49,32 @@ function checkError(status: number) {
   return "failedCheck";
 }
 
+function citationKey(citation: Reference) {
+  return JSON.stringify({ ...citation, row: 0 });
+}
+
+function reuse(row: Row, result: VerificationResult) {
+  row.duplicate = result.reference.row;
+  row.result = { ...result, reference: { ...result.reference, row: row.citation.row } };
+}
+
+export function restoreRows(record: VerificationDetail): Row[] {
+  const checked = new Map<string, VerificationResult>();
+  return record.rows.map(({ citation, result }) => {
+    const row: Row = { citation, result: result ?? undefined };
+    const key = citationKey(citation);
+    const saved = checked.get(key);
+    if (result) checked.set(key, result);
+    else if (saved) reuse(row, saved);
+    return row;
+  });
+}
+
 export function useBatch() {
+  const router = useRouter();
+  const route = useRoute();
+  const recordId = ref("");
+  const loading = ref(false);
   const input = ref("");
   const file = ref<File>();
   const style = ref("auto");
@@ -74,6 +102,35 @@ export function useBatch() {
     cache.clear();
   }
 
+  watch([() => route.params.recordId, () => verificationDraft.reset], async ([value]) => {
+    const id = String(value || "");
+    if (id && id === recordId.value) return;
+    pause();
+    reset();
+    input.value = "";
+    file.value = undefined;
+    useModel.value = importing.value = false;
+    style.value = "auto";
+    recordId.value = id;
+    loading.value = Boolean(id);
+    if (!id) return;
+    const request = new AbortController();
+    controller = request;
+    try {
+      const record = await verificationApi.get(id, request.signal);
+      if (request.signal.aborted) return;
+      useModel.value = record.use_model;
+      rows.value = restoreRows(record);
+      for (const row of rows.value) {
+        if (row.result && !row.duplicate) cache.set(citationKey(row.citation), row.result);
+      }
+    } catch {
+      if (!request.signal.aborted) error.value = "loadFailed";
+    } finally {
+      if (!request.signal.aborted) loading.value = false;
+    }
+  }, { immediate: true });
+
   async function preview() {
     const body = file.value || new Blob([input.value]);
     if (!body.size || body.size > 5 * 1024 * 1024) {
@@ -84,20 +141,23 @@ export function useBatch() {
     const params = new URLSearchParams({ format, style: style.value, sheet: String(sheet.value), column: String(column.value) });
     importing.value = true;
     error.value = "";
-    controller = new AbortController();
+    const request = new AbortController();
+    controller = request;
     try {
       const result = await json<VerificationPreview>("/api/v1/verification/preview?" + params, {
-        method: "POST", headers: { "Content-Type": "application/octet-stream" }, body, signal: controller.signal,
+        method: "POST", headers: { "Content-Type": "application/octet-stream" }, body, signal: request.signal,
       });
+      if (request.signal.aborted) return;
       sheets.value = result.sheets;
       columns.value = result.columns;
       rows.value = result.references.map(citation => ({ citation }));
       cache.clear();
     } catch (reason) {
+      if (request.signal.aborted) return;
       error.value = reason instanceof ApiError ? reason.code : "network";
       rows.value = [];
     } finally {
-      importing.value = false;
+      if (!request.signal.aborted) importing.value = false;
     }
   }
 
@@ -108,9 +168,26 @@ export function useBatch() {
   onBeforeUnmount(pause);
 
   async function run(retry = false) {
-    if (running.value || importing.value) return;
+    if (running.value || importing.value || loading.value || !rows.value.length) return;
     const batch = new AbortController();
     controller = batch;
+    if (!recordId.value) {
+      importing.value = true;
+      error.value = "";
+      try {
+        const record = await verificationApi.create(rows.value.map(row => row.citation), useModel.value, batch.signal);
+        if (batch.signal.aborted) return;
+        recordId.value = record.id;
+        invalidateHistory("verification");
+        await router.replace("/verification/" + record.id);
+        if (batch.signal.aborted) return;
+      } catch {
+        if (!batch.signal.aborted) error.value = "saveFailed";
+        return;
+      } finally {
+        if (!batch.signal.aborted) importing.value = false;
+      }
+    }
     if (retry) {
       cache.clear();
       for (const row of rows.value) {
@@ -124,17 +201,16 @@ export function useBatch() {
     for (const [index, row] of rows.value.entries()) {
       if (row.result || row.error) continue;
       active.value = index;
-      const key = JSON.stringify({ ...row.citation, row: 0, useModel: useModel.value });
+      const key = citationKey(row.citation);
       const saved = cache.get(key);
       if (saved) {
-        row.duplicate = saved.reference.row;
-        row.result = { ...saved, reference: { ...saved.reference, row: row.citation.row } };
+        reuse(row, saved);
         continue;
       }
       try {
         const result = await json<VerificationResult>("/api/v1/verification/check", {
           method: "POST", headers: { "Content-Type": "application/json" }, signal: batch.signal,
-          body: JSON.stringify({ reference: row.citation, use_model: useModel.value }),
+          body: JSON.stringify({ reference: row.citation, use_model: useModel.value, record_id: recordId.value }),
         });
         if (batch.signal.aborted) return;
         row.result = result;
@@ -149,5 +225,5 @@ export function useBatch() {
   }
 
   return { input, file, style, sheet, column, sheets, columns, rows, useModel, error, importing, active, running,
-    completed, reset, preview, pause, run };
+    completed, reset, preview, pause, run, loading, recordId };
 }

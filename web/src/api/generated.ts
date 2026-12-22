@@ -241,6 +241,7 @@ export interface components {
         "reviews"?: number;
         "searches"?: number;
         "status" : "stopping" | "cleared";
+        "verifications"?: number;
       };
     "HistoryItem": {
         "created_at" : string;
@@ -884,12 +885,33 @@ export interface components {
         "status" : "untested" | "ok" | "failed";
         "tested_at"?: string | null;
       };
+    "VerificationCreate": {
+        "references" : Array<components["schemas"]["Reference"]>;
+        "use_model"?: boolean;
+      };
+    "VerificationDetail": {
+        "created_at" : string;
+        "id" : string;
+        "paper_count" : number;
+        "rows" : Array<components["schemas"]["VerificationRow"]>;
+        "title" : string;
+        "use_model" : boolean;
+      };
+    "VerificationPage": {
+        "items" : Array<components["schemas"]["VerificationSummary"]>;
+        "next_offset" : number | null;
+        "total_count" : number;
+      };
     "VerificationPreview": {
         "columns" : Array<string>;
         "references" : Array<components["schemas"]["Reference"]>;
         "sheets" : Array<string>;
       };
+    "VerificationRename": {
+        "title" : string;
+      };
     "VerificationRequest": {
+        "record_id"?: string | null;
         "reference" : components["schemas"]["Reference"];
         "use_model"?: boolean;
       };
@@ -903,6 +925,17 @@ export interface components {
         "verdict" : "verified" | "identifier_only" | "metadata_mismatch" | "identifier_conflict" | "suspected_not_found" | "inconclusive" | "parse_failed";
         "wording_model" : "off" | "unavailable" | "assisted" | "fallback";
       };
+    "VerificationRow": {
+        "citation" : components["schemas"]["Reference"];
+        "result"?: components["schemas"]["VerificationResult"] | null;
+      };
+    "VerificationSummary": {
+        "created_at" : string;
+        "id" : string;
+        "paper_count" : number;
+        "title" : string;
+        "use_model" : boolean;
+      };
     "WorkspaceSettingsOutput": {
         "connections" : Array<components["schemas"]["ConnectionOutput"]>;
         "defaults" : components["schemas"]["DefaultsOutput"];
@@ -915,6 +948,7 @@ export interface components {
         "location"?: string;
         "reviews" : number;
         "searches" : number;
+        "verifications" : number;
       };
     "WrittenSection": {
         "author" : "model" | "user";
@@ -1037,9 +1071,15 @@ export type SourceSettingOutput = components["schemas"]["SourceSettingOutput"];
 export type SourceSettingsInput = components["schemas"]["SourceSettingsInput"];
 export type SupportFinding = components["schemas"]["SupportFinding"];
 export type TestOutput = components["schemas"]["TestOutput"];
+export type VerificationCreate = components["schemas"]["VerificationCreate"];
+export type VerificationDetail = components["schemas"]["VerificationDetail"];
+export type VerificationPage = components["schemas"]["VerificationPage"];
 export type VerificationPreview = components["schemas"]["VerificationPreview"];
+export type VerificationRename = components["schemas"]["VerificationRename"];
 export type VerificationRequest = components["schemas"]["VerificationRequest"];
 export type VerificationResult = components["schemas"]["VerificationResult"];
+export type VerificationRow = components["schemas"]["VerificationRow"];
+export type VerificationSummary = components["schemas"]["VerificationSummary"];
 export type WorkspaceSettingsOutput = components["schemas"]["WorkspaceSettingsOutput"];
 export type WorkspaceSummary = components["schemas"]["WorkspaceSummary"];
 export type WrittenSection = components["schemas"]["WrittenSection"];
