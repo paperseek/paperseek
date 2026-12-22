@@ -48,6 +48,11 @@ _PROMPT_BY_SOURCE = {
         "broaden": prompts.SYSTEM_CROSSREF_QUERY_BROADEN,
         "narrow": prompts.SYSTEM_CROSSREF_QUERY_NARROW,
     },
+    "datacite": {
+        "generate": prompts.SYSTEM_DATACITE_QUERY,
+        "broaden": prompts.SYSTEM_DATACITE_QUERY + "\nBroaden one restrictive term while preserving the core question.",
+        "narrow": prompts.SYSTEM_DATACITE_QUERY + "\nNarrow the query with one discriminating concept from the question.",
+    },
     "googlescholar": {
         "generate": prompts.SYSTEM_GOOGLE_SCHOLAR_QUERY_GENERATION,
         "broaden": prompts.SYSTEM_GOOGLE_SCHOLAR_QUERY_BROADEN,
@@ -84,6 +89,7 @@ _PROMPT_BY_SOURCE = {
 _SOURCE_LABELS = {
     "arxiv": "arXiv search_query string",
     "crossref": "Crossref bibliographic query string",
+    "datacite": "DataCite metadata query string",
     "googlescholar": "Google Scholar q string",
     "openalex": "OpenAlex search query string",
     "paperhub": "PaperHub search query string",

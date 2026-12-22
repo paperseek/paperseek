@@ -13,6 +13,7 @@ Use this guide to pick the best PaperSeek data source and flags for a research q
 | `googlescholar` | Broad Google Scholar snippets via Serper | `PAPERSEEK_GOOGLE_SCHOLAR_API_KEY` | Good for grey literature and broad keyword discovery; snippets rather than full abstracts |
 | `paperhub` | Top CS conferences (ICLR, ICML, NeurIPS, AAAI, NDSS…) | None | Combines PaperHub's curated index with accepted OpenReview papers and Oral/Spotlight/Poster tags |
 | `crossref` | DOI lookup and publisher bibliographic metadata | None | Comprehensive DOI registry; abstracts are frequently omitted by publishers |
+| `datacite` | Research datasets, software, reports and papers with DOIs | None | Search metadata with plain keywords; not limited to articles |
 | `wos` | Institution-licensed Web of Science Starter search | `PAPERSEEK_WOS_API_KEY` | Curated citation index metadata (`--wos-db`, default `WOS`) |
 | `wanfang` | Chinese journals, theses, and conference proceedings | `PAPERSEEK_WANFANG_API_KEY` | Searched natively in Chinese |
 | `nssd` | Chinese humanities & social sciences journals (国家哲社科) | None | Searched natively in Chinese; titles, subjects, and abstracts |

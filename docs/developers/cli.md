@@ -55,7 +55,7 @@ paperseek search "How does open-source funding affect maintenance?" \
 
 Common `paperseek search` options:
 
-- **`--source`:** `openalex`, `arxiv`, `crossref`, `semanticscholar`, `pubmed`, `googlescholar`, `paperhub`, `wos`, `wanfang`, `nssd`, or `yiigle`.
+- **`--source`:** `openalex`, `arxiv`, `crossref`, `datacite`, `semanticscholar`, `pubmed`, `googlescholar`, `paperhub`, `wos`, `wanfang`, `nssd`, or `yiigle`.
 - **`--search-budget`:** `fast`, `medium`, `high`, or `max`.
 - **Discipline filters & hints:**
   - Repeatable `--field-id` for sources with native category trees (`openalex`, `arxiv`, `wos`):

@@ -26,7 +26,7 @@ Docker Compose 或服务器部署可复制仓库根目录的 [.env.example](http
 | `PAPERSEEK_WOS_API_KEY` | *（检索 WoS 必填）* | Clarivate Web of Science Starter API Key |
 | `PAPERSEEK_WOS_DB` | `WOS` | Web of Science 数据库代码 |
 | `PAPERSEEK_WANFANG_API_KEY` | *（检索万方必填）* | 万方数据 AppKey |
-| `PAPERSEEK_CONTACT_EMAIL` | *（可选）* | 发送至支持礼貌访问池（Polite Pool）数据源（如 OpenAlex / Crossref / PubMed）的联系邮箱 |
+| `PAPERSEEK_CONTACT_EMAIL` | *（可选）* | 发送至支持礼貌访问池（Polite Pool）数据源（如 OpenAlex / Crossref / DataCite / PubMed）的联系邮箱 |
 | `PAPERSEEK_UNPAYWALL_EMAIL` | *（可选）* | 启用 Unpaywall 开放获取 PDF 查询所需的联系邮箱（Web 设置页保存的邮箱优先；均未填写则关闭查询） |
 | `PAPERSEEK_PROXY_URLS` | *（可选）* | HTTP(S) 代理地址池（以逗号或换行分隔；优先级高于 Web 设置页保存的代理） |
 | `PAPERSEEK_PROXY_SCOPE` | `models,ip_limited_sources,other_sources` | 指定通过 `PAPERSEEK_PROXY_URLS` 转发的请求范围 |
@@ -83,7 +83,7 @@ $env:PAPERSEEK_PROXY_SCOPE = "models,ip_limited_sources"
 | `PAPERSEEK_PROXY_SCOPE` 取值 | 代理转发流量范围 | 适用场景 |
 | --- | --- | --- |
 | `models` | LLM、Embedding、Reranker 与 System One 请求 *（`127.0.0.1` 与局域网地址始终直连）* | 本地网络无法直接连接外部模型服务接口 |
-| `ip_limited_sources` | arXiv、Crossref、PaperHub、OpenReview、国家哲社科、中华医学期刊库、GitHub 分区表下载（ShowJCR 与北大核心 / CSSCI），以及未配置密钥时的 OpenAlex 和 PubMed | 无法直连 GitHub / arXiv，或共享出口 IP 触发了数据源按网络地址限流 |
+| `ip_limited_sources` | arXiv、Crossref、DataCite、PaperHub、OpenReview、国家哲社科、中华医学期刊库、GitHub 分区表下载（ShowJCR 与北大核心 / CSSCI），以及未配置密钥时的 OpenAlex 和 PubMed | 无法直连 GitHub / arXiv，或共享出口 IP 触发了数据源按网络地址限流 |
 | `other_sources` | Semantic Scholar、Web of Science、Google Scholar（Serper）、万方数据，以及已配置密钥的 OpenAlex 和 PubMed | 此类接口按密钥计量配额，仅在网络无法直连对应接口时需要启用 |
 
 - **转发行为说明**：未勾选的流量范围沿用系统代理环境变量（`HTTPS_PROXY`、`NO_PROXY`）。配置多个代理地址时按请求轮换使用，同时维持各数据源的请求间隔与 `Retry-After` 冷却控制。已配置的代理连接失败时直接返回错误（HTTP `407` 表示代理认证失败，用户名与密码中的特殊字符需进行 URL 编码），不会自动回退至直连。

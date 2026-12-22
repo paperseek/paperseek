@@ -19,7 +19,7 @@ Open [http://127.0.0.1:8765](http://127.0.0.1:8765), configure an LLM connection
 
 ## Key features
 
-- **Eleven scholarly databases:** OpenAlex, arXiv, Crossref, Semantic Scholar, PubMed, Google Scholar (via Serper), PaperHub top CS conferences (+ accepted OpenReview papers), Web of Science Starter, and three Chinese databases (Wanfang Data, NSSD, and Chinese Medical Journals, queried in Chinese).
+- **Twelve scholarly databases:** OpenAlex, arXiv, Crossref, DataCite, Semantic Scholar, PubMed, Google Scholar (via Serper), PaperHub top CS conferences (+ accepted OpenReview papers), Web of Science Starter, and three Chinese databases (Wanfang Data, NSSD, and Chinese Medical Journals, queried in Chinese).
 - **Iterative retrieval & ranking:** Multi-round query refinement, optional OpenAlex citation expansion, local fusion / Embedding + Rerank / System One (Jev) pre-ranking, and LLM relevance scoring with explanations.
 - **Venue rankings & open-access links:** Automatic CAS tiers, JCR quartiles and Impact Factor, CCF classes (via ShowJCR), PKU Core / CSSCI labels, Oral / Spotlight / Poster conference badges, and optional Unpaywall open-access PDF lookup.
 - **Exports & history:** Persistent local SQLite history, interactive citation maps, bibliometric analysis over the retrieved candidate pool, and CSV, JSON, BibTeX, and RIS exports.

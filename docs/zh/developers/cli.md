@@ -55,7 +55,7 @@ paperseek search "不同资金支持机制如何影响开源软件的长期维�
 
 常用参数说明：
 
-- **`--source`（数据源 ID）**：`openalex`、`arxiv`、`crossref`、`semanticscholar`、`pubmed`、`googlescholar`、`paperhub`、`wos`、`wanfang`、`nssd`、`yiigle`。
+- **`--source`（数据源 ID）**：`openalex`、`arxiv`、`crossref`、`datacite`、`semanticscholar`、`pubmed`、`googlescholar`、`paperhub`、`wos`、`wanfang`、`nssd`、`yiigle`。
 - **`--search-budget`（检索预算）**：`fast`、`medium`、`high`、`max`。
 - **学科过滤与领域提示**：
   - 支持原生学科目录的数据源（`openalex`、`arxiv`、`wos`）可重复指定 `--field-id`：

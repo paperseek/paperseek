@@ -14,6 +14,7 @@ from paperseek_core.models import PaperRecord
 from paperseek_core.sources import SourceError, SourceSearchRequest, rate_limit
 from paperseek_core.sources.arxiv import ArxivSource
 from paperseek_core.sources.crossref import CrossrefSource
+from paperseek_core.sources.datacite import DataCiteSource
 from paperseek_core.sources.google_scholar import GoogleScholarSource
 from paperseek_core.sources.http import AsyncHttpTransport
 from paperseek_core.sources.nssd import NssdSource, nssd_expression
@@ -187,6 +188,56 @@ class M2ProviderHttpContractTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(CrossrefSource._to_record({"title": ["Science &amp;amp; Society"]}).title, "Science & Society")
         self.assertEqual(record.identifiers.issn, "1234-5678")
         self.assertEqual(record.citations[0].count, 9)
+
+    async def test_datacite_queries_and_metadata(self) -> None:
+        attrs = {
+            "doi": "https://doi.org/10.1234/ocean", "titles": [{"title": "Sea &amp; ice"}],
+            "creators": [{"name": "Ocean Observatory"}, {"givenName": "Ada", "familyName": "Lin"}],
+            "publicationYear": "2024", "publisher": "Example Archive", "types": {"resourceTypeGeneral": "Dataset"},
+            "subjects": [{"subject": "Climate"}], "citationCount": 12,
+            "descriptions": [{"descriptionType": "Methods", "description": "Methods"},
+                             {"descriptionType": "Abstract", "description": "<p>Sea ice.</p>"}],
+        }
+        payload = {"meta": {"total": 205}, "data": [{"attributes": attrs}, {"id": "10.1234/s", "attributes": {}}]}
+        for lane, sort in (("relevance", "relevance"), ("impact", "-citation-count"), ("recent", "-published")):
+            with self.subTest(lane=lane):
+                transport, client = self.transport({DataCiteSource.BASE_URL: (200, json.dumps(payload), "application/json")})
+                source = DataCiteSource(transport=transport, email="research@example.org")
+                result = await source.search(SourceSearchRequest(query="sea ice", limit=25, page=2, lane=lane))
+                self.assertEqual(client.calls[0]["params"], {"query": "sea ice", "page[number]": 2,
+                                                            "page[size]": 25, "sort": sort})
+                self.assertIn("research@example.org", client.calls[0]["headers"]["User-Agent"])
+                self.assertEqual(result.metadata.total, 205)
+                record, sparse = result.hits
+                self.assertEqual((record.uid, record.title), ("DOI:10.1234/ocean", "Sea & ice"))
+                self.assertEqual([author.display_name for author in record.names.authors], ["Ocean Observatory", "Ada Lin"])
+                self.assertEqual((record.source.source_title, record.source.publish_year), ("Example Archive", 2024))
+                self.assertEqual(record.abstract, "Sea ice.")
+                self.assertEqual(record.types, ["Dataset"])
+                self.assertEqual(record.keywords.author_keywords, ["Climate"])
+                self.assertEqual(record.citations[0].count, 12)
+                self.assertEqual(sparse.links.record, "https://doi.org/10.1234/s")
+
+    async def test_datacite_requires_a_valid_result_count(self) -> None:
+        source, client = self.source_case("datacite", (200, b'{"data":[]}', "application/json"))
+        with self.assertRaises(SourceError):
+            await source.search(self.request_for("datacite"))
+        self.assertNotIn("mailto:", client.calls[0]["headers"]["User-Agent"])
+
+    async def test_datacite_sends_query_syntax_as_plain_words(self) -> None:
+        source, client = self.source_case("datacite", (200, b'{"meta":{"total":0},"data":[]}', "application/json"))
+        await source.search(SourceSearchRequest(query='COVID-19: "sea ice" (v2) [data] AND AI/ML - notes?'))
+        self.assertEqual(client.calls[0]["params"]["query"], "COVID-19 sea ice v2 data AI ML notes")
+
+    async def test_datacite_only_preserves_bounded_groups(self) -> None:
+        for query, expected in [
+            ('("ice loss" OR "glaciers") AND ("warming")', '("ice loss" OR "glaciers") AND ("warming")'),
+            ('("ice" OR *:*) AND ("warming")', "ice warming"),
+            ('("ice" OR "title:weather")', "ice title weather"),
+        ]:
+            source, client = self.source_case("datacite", (200, b'{"meta":{"total":0},"data":[]}', "application/json"))
+            await source.search(SourceSearchRequest(query=query))
+            self.assertEqual(client.calls[0]["params"]["query"], expected)
 
     async def test_arxiv_exact_request_and_mapping(self) -> None:
         transport, client = self.transport(
@@ -528,6 +579,9 @@ class M2ProviderHttpContractTest(unittest.IsolatedAsyncioTestCase):
         if name == "crossref":
             transport, client = self.transport({CrossrefSource.BASE_URL: route})
             return CrossrefSource(transport=transport), client
+        if name == "datacite":
+            transport, client = self.transport({DataCiteSource.BASE_URL: route})
+            return DataCiteSource(transport=transport), client
         if name == "arxiv":
             transport, client = self.transport({ArxivSource.BASE_URL: route})
             return ArxivSource(transport=transport, throttle_seconds=0), client
@@ -554,8 +608,8 @@ class M2ProviderHttpContractTest(unittest.IsolatedAsyncioTestCase):
         query = "TS=(governance)" if name == "wos" else "governance"
         return SourceSearchRequest(query=query)
 
-    async def test_final_http_status_classification_for_all_eight_sources(self) -> None:
-        names = ("openalex", "crossref", "arxiv", "semanticscholar", "pubmed", "googlescholar", "paperhub", "wos")
+    async def test_final_http_status_classification_for_all_sources(self) -> None:
+        names = ("openalex", "crossref", "datacite", "arxiv", "semanticscholar", "pubmed", "googlescholar", "paperhub", "wos")
         for name in names:
             for status in (401, 403, 429, 503):
                 with self.subTest(source=name, status=status):
@@ -570,8 +624,8 @@ class M2ProviderHttpContractTest(unittest.IsolatedAsyncioTestCase):
                         expected = 6
                     self.assertEqual(len(client.calls), expected)
 
-    async def test_transport_failure_classification_for_all_eight_sources(self) -> None:
-        names = ("openalex", "crossref", "arxiv", "semanticscholar", "pubmed", "googlescholar", "paperhub", "wos")
+    async def test_transport_failure_classification_for_all_sources(self) -> None:
+        names = ("openalex", "crossref", "datacite", "arxiv", "semanticscholar", "pubmed", "googlescholar", "paperhub", "wos")
         for name in names:
             with self.subTest(source=name):
                 failure = httpx.TimeoutException("fixture timeout", request=httpx.Request("GET", "https://fixture.invalid"))
@@ -583,8 +637,8 @@ class M2ProviderHttpContractTest(unittest.IsolatedAsyncioTestCase):
                 expected = 3
                 self.assertEqual(len(client.calls), expected)
 
-    async def test_invalid_payload_classification_for_all_eight_sources(self) -> None:
-        names = ("openalex", "crossref", "arxiv", "semanticscholar", "pubmed", "googlescholar", "paperhub", "wos")
+    async def test_invalid_payload_classification_for_all_sources(self) -> None:
+        names = ("openalex", "crossref", "datacite", "arxiv", "semanticscholar", "pubmed", "googlescholar", "paperhub", "wos")
         for name in names:
             with self.subTest(source=name):
                 source, _ = self.source_case(name, (200, b"not-a-payload", "text/plain"))
@@ -594,11 +648,12 @@ class M2ProviderHttpContractTest(unittest.IsolatedAsyncioTestCase):
                 if name == "wos":
                     self.assertEqual(raised.exception.status, 200)
 
-    async def test_empty_result_semantics_for_all_eight_sources(self) -> None:
+    async def test_empty_result_semantics_for_all_sources(self) -> None:
         empty_atom = b'<?xml version="1.0"?><feed xmlns="http://www.w3.org/2005/Atom" xmlns:opensearch="http://a9.com/-/spec/opensearch/1.1/"><opensearch:totalResults>0</opensearch:totalResults></feed>'
         simple_cases = {
             "openalex": (200, b'{"meta":{"count":0},"results":[]}', "application/json"),
             "crossref": (200, b'{"message":{"total-results":0,"items":[]}}', "application/json"),
+            "datacite": (200, b'{"meta":{"total":0},"data":[]}', "application/json"),
             "arxiv": (200, empty_atom, "application/atom+xml"),
             "semanticscholar": (200, b'{"total":0,"data":[]}', "application/json"),
             "pubmed": (200, b'{"esearchresult":{"count":"0","idlist":[]}}', "application/json"),

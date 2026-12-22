@@ -44,7 +44,7 @@ PaperSeek 是一款面向学术调研场景的开源文献研究工作区。输�
 
 - **自然语言检索规划**：使用中文或英文描述研究对象、方法、群体或研究问题，系统自动构建符合目标数据库语法的检索式，并根据返回结果多轮调整检索范围。
 - **检索过程可观测**：实时展示每轮检索式、数据源命中数、引用扩展进度与模型评分批次，所有记录均持久化保存以供复查。
-- **11 个中英文学术数据源**：集成 OpenAlex、arXiv、Crossref、Semantic Scholar、PubMed、Google Scholar（通过 Serper）、计算机顶会（PaperHub + OpenReview）、Web of Science Starter，以及万方数据、国家哲学社会科学学术期刊数据库、中华医学期刊库。
+- **12 个中英文学术数据源**：集成 OpenAlex、arXiv、Crossref、DataCite、Semantic Scholar、PubMed、Google Scholar（通过 Serper）、计算机顶会（PaperHub + OpenReview）、Web of Science Starter，以及万方数据、国家哲学社会科学学术期刊数据库、中华医学期刊库。
 - **多模型协议与预设**：内置 DeepSeek、阿里云百炼（DashScope）、硅基流动（SiliconFlow）、Moonshot、智谱、火山引擎、腾讯混元、百度千帆、魔搭、中国科技云、OpenAI、Anthropic、Google Gemini、OpenRouter 及本地 Ollama 等服务商预设。
 - **期刊分区、会议录用与开放获取链接**：结果自动匹配中科院分区、JCR 分区与影响因子、CCF 推荐目录、北大核心与 CSSCI，以及顶会 Oral / Spotlight / Poster 标签；配置联系邮箱后可通过 Unpaywall 查询合法开放获取 PDF 链接。
 - **标准题录格式导出**：支持将全量或所选结果导出为 BibTeX、RIS、CSV 或 JSON，可直接导入 Zotero、EndNote、JabRef。
@@ -131,6 +131,7 @@ Python 包位于 `backend/` 目录；如需修改 `web/` 目录下的前端源�
 | OpenAlex | 跨学科综合检索，支持前向与后向引用扩展 | 建议配置（免费申请，可避免公共匿名池限流） |
 | arXiv | 计算机、物理、数学、统计、定量生物等预印本 | 无需密钥 |
 | Crossref | 出版商书目元数据与 DOI 校验 | 无需密钥 |
+| DataCite | 有 DOI 的数据集、软件与研究成果 | 无需密钥 |
 | Semantic Scholar | 跨学科学术图谱与被引元数据 | 可选（高频检索建议配置） |
 | PubMed | 生物医学与生命科学文献 | NCBI Key 可选 |
 | Google Scholar（通过 Serper） | 通过 Serper API 检索 Google Scholar | 需配置 Serper Key |

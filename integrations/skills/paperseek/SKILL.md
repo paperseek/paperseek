@@ -11,7 +11,7 @@ Execute local literature searches and workspace diagnostics with PaperSeek Commu
 
 ## Reference files
 
-- `references/source-routing.md` — choosing among the 11 scholarly databases, field filters, and OpenAlex citation expansion.
+- `references/source-routing.md` — choosing among the 12 scholarly databases, field filters, and OpenAlex citation expansion.
 - `references/cli-contract.md` — subcommands, flags, and JSON output fields for the `paperseek` CLI.
 - `references/management-layer.md` — isolated virtual-environment setup, `PAPERSEEK_*` configuration, `doctor` diagnostics, `0.2.x` migration, and local Web / MCP setup.
 - If command flags differ from these reference files, follow `paperseek <command> --help` or `/openapi.json` from the installed package.

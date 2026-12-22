@@ -5,7 +5,7 @@
 ## Capabilities covered
 
 - **CLI execution:** Running `paperseek version`, `doctor`, `search`, `serve`, `worker`, and `migrate` from an isolated Python 3.12+ virtual environment.
-- **Source routing:** Selecting among PaperSeek's 11 scholarly databases (OpenAlex, arXiv, PubMed, PaperHub, Crossref, Semantic Scholar, Google Scholar, Web of Science, Wanfang Data, NSSD, and Chinese Medical Journals) and applying discipline filters or OpenAlex citation expansion.
+- **Source routing:** Selecting among PaperSeek's 12 scholarly databases (OpenAlex, arXiv, PubMed, PaperHub, Crossref, DataCite, Semantic Scholar, Google Scholar, Web of Science, Wanfang Data, NSSD, and Chinese Medical Journals) and applying discipline filters or OpenAlex citation expansion.
 - **Web UI & MCP integration:** Starting the local Web server (`/api/v1`) for interactive filtering, bibliometrics, and review drafting, or configuring the version-matched `paperseek-mcp` package when an MCP client is used.
 
 ## Local installation

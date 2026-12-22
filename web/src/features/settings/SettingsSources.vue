@@ -42,7 +42,7 @@ const optionLabels: Record<string, () => string> = {
   pubmed_tool: () => u("pubmedTool"), pubmed_email: () => u("pubmedEmail"), wos_db: () => u("wosDb"),
 };
 const abbreviations: Record<string, string> = {
-  openalex: "OA", semanticscholar: "S2", pubmed: "PM", arxiv: "ar", crossref: "CR", paperhub: "CS", wos: "WS", googlescholar: "GS", wanfang: "万", nssd: "社", yiigle: "医",
+  openalex: "OA", semanticscholar: "S2", pubmed: "PM", arxiv: "ar", crossref: "CR", datacite: "DC", paperhub: "CS", wos: "WS", googlescholar: "GS", wanfang: "万", nssd: "社", yiigle: "医",
 };
 function initials(item: SourceDescriptor) {
   return abbreviations[item.id] || item.label.slice(0, 2);

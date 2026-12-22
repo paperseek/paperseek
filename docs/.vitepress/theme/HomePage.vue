@@ -16,7 +16,7 @@ const link = (path: string) => withBase((zh.value ? '/zh/' : '/') + path)
 let stopSnap: (() => void) | undefined
 onMounted(() => { document.documentElement.classList.add('ps-snap'); stopSnap = pageSnap() })
 onBeforeUnmount(() => { document.documentElement.classList.remove('ps-snap'); stopSnap?.() })
-const sources = computed(() => ['OpenAlex', 'arXiv', 'Crossref', 'Semantic Scholar', 'PubMed', 'Google Scholar', 'OpenReview', 'Web of Science',
+const sources = computed(() => ['OpenAlex', 'arXiv', 'Crossref', 'DataCite', 'Semantic Scholar', 'PubMed', 'Google Scholar', 'OpenReview', 'Web of Science',
   t('Wanfang Data', '万方数据'), t('NSSD', '国家哲社科期刊数据库'), t('Chinese Medical Journals', '中华医学期刊库')])
 // The names stay on one row and scroll only when the row is wider than the page.
 const strip = ref<HTMLElement>()
@@ -65,7 +65,7 @@ onBeforeUnmount(() => stripObserver?.disconnect())
       <FeatureSection id="feature-search" index="01" :eyebrow="t('Literature search', '文献检索')"
         :title="t('Ask a question. Get a reading list.', '提出问题，得到一份阅读清单。')"
         :body="t('PaperSeek turns your question into search strategies, refines them over several rounds, follows citations, and ranks every candidate with a reason you can read.', 'PaperSeek 把研究问题转化为检索式，多轮迭代、沿引用扩展，再为每篇候选文献评分，并写明排序理由。')"
-        :points="[t('Eleven scholarly sources, from OpenAlex to Wanfang Data', '十一个学术数据源，从 OpenAlex 到万方数据'), t('Every stage of the search visible while it runs', '检索的每个阶段都实时可见'), t('A score and a written reason for each paper', '每篇文献都有评分和排序理由')]"
+        :points="[t('Twelve scholarly sources, from OpenAlex to Wanfang Data', '十二个学术数据源，从 OpenAlex 到万方数据'), t('Every stage of the search visible while it runs', '检索的每个阶段都实时可见'), t('A score and a written reason for each paper', '每篇文献都有评分和排序理由')]"
         :href="link('guide/search')" :link-text="t('How search works', '了解检索流程')">
         <SearchDemo :zh="zh" />
       </FeatureSection>

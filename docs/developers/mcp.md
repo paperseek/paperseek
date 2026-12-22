@@ -40,7 +40,7 @@ Add `paperseek` to your client's MCP configuration file. Because `paperseek-mcp`
 
 | Tool | Description |
 | --- | --- |
-| `list_sources` | List all 11 scholarly databases and their current availability |
+| `list_sources` | List all 12 scholarly databases and their current availability |
 | `get_source_capabilities` | Inspect supported discipline filter IDs, citation expansion capability, and source options |
 | `start_search` | Submit a persistent search (`question`, `source`, `search_budget`) and return `run_id` immediately |
 | `get_search_status` | Query current stage and status (`queued`, `running`, `completed`, `completed_with_warnings`, `failed`, `cancelled`) |

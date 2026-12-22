@@ -46,7 +46,7 @@ PaperSeek requires one language-model (LLM) connection for query planning and re
 
 Select **Search** in the left sidebar to open a new search form:
 
-1. **Select a data source:** **OpenAlex**, **arXiv**, **Crossref**, **PaperHub** (top CS conferences), **NSSD**, and **Chinese Medical Journals** work without configuring a data-source key.
+1. **Select a data source:** **OpenAlex**, **arXiv**, **Crossref**, **DataCite**, **PaperHub** (top CS conferences), **NSSD**, and **Chinese Medical Journals** work without configuring a data-source key.
 2. **Set Search budget:** Keep the default **Auto** option so PaperSeek selects a budget according to question complexity.
 3. **Enter a research question**, for example:
 

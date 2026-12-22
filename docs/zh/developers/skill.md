@@ -9,7 +9,7 @@
 Skill 目录位于仓库的 [integrations/skills/paperseek](https://github.com/paperseek/paperseek/tree/main/integrations/skills/paperseek)：
 
 1. 通过 Agent 客户端的 Skill 安装入口添加该目录，或将完整的 `paperseek/` 文件夹复制到客户端规定的用户级或项目级 Skills 目录。
-2. 保持 `SKILL.md` 与 `references/` 子目录在同一层级（`references/` 包含跨平台虚拟环境安装步骤、CLI 参数契约及 11 个数据库的选型规则）。
+2. 保持 `SKILL.md` 与 `references/` 子目录在同一层级（`references/` 包含跨平台虚拟环境安装步骤、CLI 参数契约及 12 个数据库的选型规则）。
 3. 按客户端要求刷新 Skill 列表，确认已识别到名称 **`paperseek`**。
 
 *（可在安装 PaperSeek 前预先添加该 Skill；首次调用时，Skill 会引导 Agent 在独立的 Python 3.12+ 虚拟环境中完成安装。）*

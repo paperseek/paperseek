@@ -1,6 +1,6 @@
 # 数据源
 
-PaperSeek 集成了 **11 个中英文学术数据库**。不同数据源在学科范围、摘要完整度、筛选维度与访问凭据上存在差异，建议在发起检索前按研究领域选择对应的数据源。
+PaperSeek 集成了 **12 个中英文学术数据库**。不同数据源在学科范围、摘要完整度、筛选维度与访问凭据上存在差异，建议在发起检索前按研究领域选择对应的数据源。
 
 ## 数据源目录
 
@@ -9,6 +9,7 @@ PaperSeek 集成了 **11 个中英文学术数据库**。不同数据源在学�
 | [OpenAlex](https://openalex.org/) | 跨学科综合检索与引用网络 | 建议配置 *（免费）* | 必填 | 覆盖面广，支持官方学科筛选及前向/后向引用扩展 |
 | [arXiv](https://arxiv.org/) | 计算机、物理、数学、统计等预印本 | 无需密钥 | 无需密钥 | 支持分类过滤（如 `cs.CL`），提供完整摘要与 PDF 直链 |
 | [Crossref](https://www.crossref.org/) | 出版商书目元数据与 DOI 核查 | 无需密钥 | 无需密钥 | 出版商 DOI 注册库（部分出版商未开放摘要字段） |
+| [DataCite](https://support.datacite.org/docs/queries) | 有 DOI 的数据集、软件、报告和论文 | 无需密钥 | 待上线 | 每个必选概念命中一个同义词即可，概念之间取交集。 |
 | [Semantic Scholar](https://www.semanticscholar.org/) | 跨学科学术图谱检索 | 可选 | 必填 | 摘要、被引次数与跨库标识符（DOI / PMID / arXiv）覆盖较完整 |
 | [PubMed](https://pubmed.ncbi.nlm.nih.gov/) | 生物医学、临床研究与生命科学 | NCBI Key 可选 | 必填 | 生物医学文献索引，提供 PMID 与结构化摘要 |
 | Google Scholar（经 [Serper](https://serper.dev/)） | Google Scholar 网页学术检索 | 需配置 Serper Key | 必填 | 通过 Serper API 检索，返回结果以网页摘要片段为主 |
@@ -20,8 +21,8 @@ PaperSeek 集成了 **11 个中英文学术数据库**。不同数据源在学�
 
 ### 各版本密钥规则
 
-- **社区版（本地 / 自部署）**：**arXiv**、**Crossref**、**PaperHub**、**国家哲社科**与**中华医学期刊库**无需配置密钥；**OpenAlex**、**PubMed** 与 **Semantic Scholar** 支持匿名访问，高频检索时建议配置免费申请的 API Key，以避免公共匿名限流。
-- **在线版（PaperSeek 服务）**：常规数据源访问由平台统一提供；如需检索 **Web of Science** 或**万方数据**，需在 **设置 → 模型服务** 中保存个人密钥。
+- **社区版（本地 / 自部署）**：**arXiv**、**Crossref**、**DataCite**、**PaperHub**、**国家哲社科**与**中华医学期刊库**无需配置密钥；**OpenAlex**、**PubMed** 与 **Semantic Scholar** 支持匿名访问，高频检索时建议配置免费申请的 API Key，以避免公共匿名限流。
+- **在线版（PaperSeek 服务）**：常规数据源访问由平台统一提供；如需检索 **Web of Science** 或**万方数据**，需在 **设置 → 数据源** 中保存个人密钥。
 - **在线版（自带密钥）**：除 arXiv、Crossref、PaperHub 外，凡支持密钥的数据源（包括 OpenAlex、PubMed、Semantic Scholar）均需在 **设置 → 数据源** 中配置自有密钥。
 
 ## 数据源选型建议

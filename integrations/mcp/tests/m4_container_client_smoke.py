@@ -100,7 +100,7 @@ async def run(url: str, token: str, origin: str, host: str, run_id: str | None) 
                 if names != EXPECTED_TOOLS:
                     raise AssertionError(names)
                 sources = _payload(await session.call_tool("list_sources"))["sources"]
-                if len(sources) != 11:
+                if len(sources) != 12 or not any(source["id"] == "datacite" and source["api_key"] == "not_required" for source in sources):
                     raise AssertionError(sources)
                 if run_id is not None:
                     status = _payload(
