@@ -19,14 +19,14 @@ Select all that apply:
 
 List the checks you ran:
 
-- [ ] `uv run --directory backend --locked ruff check --config pyproject.toml src ../integrations/mcp/src`
+- [ ] `uv run --directory backend --locked ruff check --config pyproject.toml src tests scripts setup.py ../integrations/mcp/src ../integrations/mcp/tests ../.github/scripts`
 - [ ] `uv run --directory backend --locked python -m unittest discover -s tests/behavior -p "test_*.py"`
 - [ ] `uv run --directory backend --locked python -m unittest discover -s tests/integration -p "*integration.py"`
 - [ ] `uv run --directory backend --locked python -m unittest discover -s tests/migration -p "*.py"`
 - [ ] `uv run --directory backend --locked python tests/import_boundaries.py`
 - [ ] `uv run --directory integrations/mcp --locked python -m unittest discover -s tests -p "test_*.py"`
 - [ ] `python -m unittest discover -s .github/scripts -p "test_*.py"` (release workflow changes; requires `packaging`)
-- [ ] `npm run docs:build` (documentation changes)
+- [ ] `npm run docs:check && npm run docs:lint && npm run docs:build` (documentation changes)
 - [ ] `npm --prefix web run typecheck && npm --prefix web run build`
 - [ ] Manual smoke test:
 

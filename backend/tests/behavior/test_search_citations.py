@@ -280,7 +280,7 @@ class M2CitationExpansionContractTest(unittest.IsolatedAsyncioTestCase):
                 start=1,
             )
         ]
-        ranked = [(document, score) for document, score in zip(candidates, (10, 9, 8, 6, 5, 4))]
+        ranked = list(zip(candidates, (10, 9, 8, 6, 5, 4), strict=True))
 
         plans = build_seed_plans(ranked, candidates, seed_limit=6, depth=2)
 

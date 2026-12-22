@@ -1,4 +1,4 @@
-"""Research-core package boundary for the v1.0.0b1 cutover."""
+"""Research workflows, scholarly sources, and shared paper models."""
 
 from paperseek_core.models import (
     PaperAuthor,
@@ -11,7 +11,7 @@ from paperseek_core.models import (
     PaperSource,
 )
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"
 
 __all__ = [
     "PaperAuthor",

@@ -255,7 +255,7 @@ class M3CrashLeaseCheckpointRecoveryContractTest(unittest.IsolatedAsyncioTestCas
         self.assertFalse(llm.release.is_set())
 
     async def test_crash_during_final_upload_resumes_exact_result_without_model_calls(self) -> None:
-        run = self._create()
+        self._create()
         store = self.execution_service.artifact_store
         original_put = store.put
         committed = []

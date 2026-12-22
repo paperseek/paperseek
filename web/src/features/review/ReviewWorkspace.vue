@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { paperUrl } from "../../api/paper-url";
+import { saveDownload } from "../../api/downloads";
 import { computed, ref, watch, watchEffect } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import AppDialog from "../../components/AppDialog.vue";
@@ -10,7 +12,7 @@ import { useLocale } from "../../locales";
 import { useUi } from "../../locales/ui";
 import { connectionOptions } from "../settings/store";
 import { invalidateHistory, listPaths, setHeader } from "../workspace/state";
-import { paperUrl, reviewApi, saveDownload, type CitationStyle, type Revision } from "./api";
+import { reviewApi, type CitationStyle, type Revision } from "./api";
 import ReviewDocument from "./ReviewDocument.vue";
 import ReviewEvidence from "./ReviewEvidence.vue";
 import ReviewOutlineEditor from "./ReviewOutlineEditor.vue";
@@ -192,7 +194,6 @@ function tabLabel(step: Tab) {
           </template>
           <span v-else-if="tab === 'evidence'" class="sm muted row" style="gap: 4px">
             <RouterLink class="link" :to="`/runs/${review.source_run_id}/results`">{{ u("sourceSearch") }}</RouterLink>
-            <button class="btn btn-ghost btn-icon btn-xs" type="button" :aria-label="u('explain')" :title="u('relationNote')" style="width: 24px; height: 24px"><Icon name="info" size="sm" /></button>
           </span>
         </div>
       </div>

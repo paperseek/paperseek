@@ -20,7 +20,6 @@ const initialSearchDraft = {
   defaultsApplied: false,
 };
 export const searchDraft = reactive(structuredClone(initialSearchDraft));
-export type SearchDraft = typeof searchDraft;
 
 export function resetSearchDraft() {
   Object.assign(searchDraft, structuredClone(initialSearchDraft));

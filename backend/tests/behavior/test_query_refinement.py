@@ -40,7 +40,7 @@ class QueryRefinementContract(unittest.IsolatedAsyncioTestCase):
         source = SequenceSource(
             *(
                 source_result([record] if total else [], total=total)
-                for record, total in zip(records, totals)
+                for record, total in zip(records, totals, strict=True)
             )
         )
         responses = []

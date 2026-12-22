@@ -1,9 +1,10 @@
 <script setup lang="ts">
+import { paperUrl } from "../../api/paper-url";
 import type { CitationMap } from "../../api/types";
 import Icon from "../../components/Icon.vue";
 import { useUi } from "../../locales/ui";
 import CitationMapView from "../citation-map/CitationMapView.vue";
-import { paperUrl, type Review } from "./api";
+import { type Review } from "./api";
 
 defineProps<{ review: Review; view: "claims" | "relations" }>();
 const u = useUi();

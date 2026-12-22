@@ -1,9 +1,10 @@
 <script setup lang="ts">
+import { paperUrl } from "../../api/paper-url";
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import Icon from "../../components/Icon.vue";
 import { useLocale } from "../../locales";
 import { useUi } from "../../locales/ui";
-import { paperUrl, type Citation, type Review } from "./api";
+import { type Citation, type Review } from "./api";
 
 const props = defineProps<{ review: Review; disabled: boolean }>();
 const emit = defineEmits<{ edit: [id: string]; rewrite: [id: string]; versions: [id: string] }>();

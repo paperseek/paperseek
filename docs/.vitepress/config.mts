@@ -1,4 +1,5 @@
 import { defineConfig, type DefaultTheme } from 'vitepress'
+import { writeRedirects } from './redirects.mjs'
 
 const base = process.env.DOCS_BASE || '/'
 
@@ -37,7 +38,7 @@ const sections: SidebarSection[] = [
   ]],
   ['Self-hosting', '自部署', [
     ['Deployment', '部署与运维', 'self-hosting/'],
-    ['Upgrade to 1.0.0', '升级至 1.0.0', 'self-hosting/upgrade']
+    ['Upgrade to 1.1.0', '升级至 1.1.0', 'self-hosting/upgrade']
   ]],
   ['Developers', '开发者', [
     ['Integrations', '集成接口', [
@@ -104,6 +105,7 @@ export default defineConfig({
   description: 'From a research question to a reading list. Open-source literature search, citation maps, and abstract-based reviews.',
   base,
   cleanUrls: true,
+  buildEnd: writeRedirects,
   lastUpdated: true,
   srcExclude: ['README.md', 'public/**/*.md'],
   outDir: process.env.DOCS_OUT_DIR,
@@ -118,7 +120,7 @@ export default defineConfig({
   ],
   transformHead({ pageData }) {
     const path = pageData.relativePath.replace(/index\.md$/, '').replace(/\.md$/, '')
-    return [['link', { rel: 'canonical', href: `https://docs.paperseek.app/${path}` }]]
+    return [['link', { rel: 'canonical', href: `https://docs.paperseek.app${base}${path}` }]]
   },
   locales: {
     root: { label: 'English', lang: 'en', themeConfig: navigation() },

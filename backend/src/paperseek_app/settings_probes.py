@@ -82,7 +82,7 @@ async def probe_connection(
                 response = await client.post(url, json=body, headers=headers, timeout=timeout)
                 if response.status_code not in {400, 422} or index == len(requests) - 1:
                     break
-    except Exception as exc:  # noqa: BLE001 - every failure is reported, never raised
+    except Exception as exc:
         return {"ok": False, "latency_ms": int((time.perf_counter() - started) * 1000), "code": _probe_code(exc)}
     latency = int((time.perf_counter() - started) * 1000)
     if 200 <= response.status_code < 300:
@@ -112,6 +112,6 @@ async def probe_source(
     except SourceError as exc:
         code = f"http_{exc.status}" if exc.status else (exc.failure_kind.value if exc.failure_kind else "request_failed")
         return {"ok": False, "latency_ms": int((time.perf_counter() - started) * 1000), "code": code}
-    except Exception as exc:  # noqa: BLE001 - every failure is reported, never raised
+    except Exception as exc:
         return {"ok": False, "latency_ms": int((time.perf_counter() - started) * 1000), "code": _probe_code(exc)}
     return {"ok": True, "latency_ms": int((time.perf_counter() - started) * 1000), "code": ""}

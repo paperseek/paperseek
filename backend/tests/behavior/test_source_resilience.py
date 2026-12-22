@@ -4,6 +4,7 @@ import gzip
 import json
 import time
 import unittest
+from itertools import pairwise
 from unittest.mock import AsyncMock, patch
 
 import httpx
@@ -306,7 +307,7 @@ class SourceRateLimitContract(FreshSourceLimits):
         await asyncio.gather(*(asyncio.to_thread(run_in_own_loop) for _ in range(3)))
         sent.sort()
         self.assertEqual(len(sent), 3)
-        self.assertTrue(all(later - earlier >= 0.28 for earlier, later in zip(sent, sent[1:])))
+        self.assertTrue(all(later - earlier >= 0.28 for earlier, later in pairwise(sent)))
 
     def test_429_backoff_is_set_per_source(self):
         self.assertEqual(rate_limit_backoff('arxiv'), 6.2)

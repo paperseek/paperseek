@@ -8,7 +8,7 @@ import StageQueryBody from "./StageQueryBody.vue";
 import StageRankingBody from "./StageRankingBody.vue";
 import StageResultsBody from "./StageResultsBody.vue";
 import StageSearchBody from "./StageSearchBody.vue";
-import { eventStage, localizedDecision, localizedRefinementStop } from "./workflow-format";
+import { eventStage, lastPayload, localizedDecision, localizedRefinementStop } from "./workflow-format";
 
 type Disclosure = "auto" | "manually_open" | "manually_closed";
 const { t } = useLocale();
@@ -71,32 +71,26 @@ const stageEvents = computed(() => {
   }
   return lists;
 });
-function lastPayload(prefix: string): Record<string, unknown> | null {
-  for (let index = runState.events.length - 1; index >= 0; index -= 1) {
-    if (runState.events[index].event_type.startsWith(prefix)) return runState.events[index].payload || {};
-  }
-  return null;
-}
-const resultCount = computed(() => runState.run?.result_count ?? Number(lastPayload("workflow.completed")?.result_count ?? NaN));
+const resultCount = computed(() => runState.run?.result_count ?? Number(lastPayload(runState.events, "workflow.completed")?.result_count ?? NaN));
 function summary(key: StageKey): string {
   if (key === "query") {
-    const planned = lastPayload("query.planned");
+    const planned = lastPayload(runState.events, "query.planned");
     return planned ? String(planned.intent || planned.current_query || "") : "";
   }
   if (key === "search") {
-    const stopped = lastPayload("query.refinement_stopped");
+    const stopped = lastPayload(runState.events, "query.refinement_stopped");
     if (stopped) return localizedRefinementStop(t, stopped.code);
-    const selected = lastPayload("query.selected");
+    const selected = lastPayload(runState.events, "query.selected");
     if (selected) return t("querySelectionReason").replace("{n}", String(selected.selected_iteration));
-    const latest = lastPayload("query.progress");
+    const latest = lastPayload(runState.events, "query.progress");
     if (!latest) return "";
     return [`${Number(latest.iteration) || 0} ${t("iterations")}`, localizedDecision(t, latest.decision), `${t("retrievedPapers")} ${Number(latest.hit_count ?? 0)}`].join(" · ");
   }
   if (key === "ranking") {
     const parts: string[] = [];
-    const retrieval = lastPayload("retrieval.completed");
+    const retrieval = lastPayload(runState.events, "retrieval.completed");
     if (retrieval) parts.push(`${t("fusedCandidates")} ${Number(retrieval.total_candidates ?? 0)}`);
-    const ranking = lastPayload("ranking.completed") || lastPayload("ranking.");
+    const ranking = lastPayload(runState.events, "ranking.completed") || lastPayload(runState.events, "ranking.");
     if (ranking && ranking.scored_count !== undefined) parts.push(`${t("sentToLlm")} ${Number(ranking.scored_count)}`);
     return parts.join(" · ");
   }

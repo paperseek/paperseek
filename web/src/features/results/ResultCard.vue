@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { paperUrl } from "../../api/paper-url";
 import { computed, ref } from "vue";
 import type { Acceptance, JournalPartitions, OpenAccess, PaperResult } from "../../api/types";
 import AppDialog from "../../components/AppDialog.vue";
@@ -6,7 +7,6 @@ import Icon from "../../components/Icon.vue";
 import UiMenu from "../../components/UiMenu.vue";
 import { useLocale } from "../../locales";
 import { useUi } from "../../locales/ui";
-import { paperUrl } from "../review/api";
 import { cnCoreListings, formatNumber, venueBadges } from "./venue-labels";
 
 const props = defineProps<{ paper: PaperResult; identity: string; selected: boolean; expanded: ReadonlySet<string> }>();

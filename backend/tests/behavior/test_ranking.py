@@ -233,7 +233,7 @@ class M2RankingPipelineContractTest(unittest.TestCase):
         llm = FixtureLLM(read_fixture("llm/query_invalid.txt"))
         scores = [
             {"uid": record.uid, "score": score, "reasoning": "stale"}
-            for record, score in zip(documents(), (9.0, 6.0, 3.0))
+            for record, score in zip(documents(), (9.0, 6.0, 3.0), strict=True)
         ]
 
         output = asyncio.run(RankingScorer(llm).attach_reasons(QUESTION, documents(), scores, "{}"))
@@ -247,7 +247,7 @@ class M2RankingPipelineContractTest(unittest.TestCase):
             '{"reasons":[[1,"First paper fits the question."],[2,"Second paper is rel',
             '{"reasons":[[1,"Second paper fits too."],[2,"Third paper is adjacent."]]}',
         )
-        scores = [{"uid": record.uid, "score": score} for record, score in zip(documents(), (9.0, 6.0, 3.0))]
+        scores = [{"uid": record.uid, "score": score} for record, score in zip(documents(), (9.0, 6.0, 3.0), strict=True)]
         scorer = RankingScorer(llm)
 
         output = asyncio.run(scorer.attach_reasons(QUESTION, documents(), scores, "{}"))

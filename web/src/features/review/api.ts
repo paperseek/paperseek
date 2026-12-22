@@ -35,15 +35,3 @@ export const reviewApi = {
   export: (id: string, version: number, format: "md" | "docx" | "bibtex", style: CitationStyle = "numeric") =>
     download(`${root}/${id}/export?version=${version}&format=${format}&citation_style=${style}`, `review.${format}`),
 };
-
-export function saveDownload(file: { blob: Blob; filename: string }) {
-  const url = URL.createObjectURL(file.blob);
-  const link = document.createElement("a");
-  link.href = url; link.download = file.filename; link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
-export function paperUrl(value: string): string | undefined {
-  try { const url = new URL(value); return ["http:", "https:"].includes(url.protocol) ? url.href : undefined; }
-  catch { return undefined; }
-}

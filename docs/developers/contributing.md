@@ -25,7 +25,7 @@ PaperSeek `1.0` uses a **modular monolith with a durable task executor**, separa
 - **`paperseek_core`** implements query planning, multi-lane retrieval, candidate fusion, citation expansion, pre-ranking, LLM scoring, review drafting, and HTTP clients (`httpx` + `Pydantic`). It does not depend on FastAPI, user authentication, or SQLite.
 - **`paperseek_app`** coordinates run submission, worker leases, cancellation, checkpoints, and queries through explicit storage ports.
 - **`paperseek_community`** supplies SQLite repositories (with Alembic migrations), local file artifacts, credential encryption, FastAPI routes, and the six-command CLI. The published `paperseek` wheel bundles `paperseek_core`, `paperseek_app`, `paperseek_community`, and the prebuilt `web/` assets.
-- **`paperseek-mcp`** is a separate, version-matched package (`"paperseek==1.0.0"`) exposing MCP tools over `paperseek_app`.
+- **`paperseek-mcp`** is a separate, version-matched package (`"paperseek==1.1.0"`) exposing MCP tools over `paperseek_app`.
 
 ### Durable run lifecycle
 
@@ -56,7 +56,7 @@ For frontend development with hot module replacement, keep `paperseek serve` run
 ## Verification checks
 
 ```sh
-uv run --directory backend --locked ruff check --config pyproject.toml src ../integrations/mcp/src
+uv run --directory backend --locked ruff check --config pyproject.toml src tests scripts setup.py ../integrations/mcp/src ../integrations/mcp/tests ../.github/scripts
 uv run --directory backend --locked mypy
 uv run --directory backend --locked python tests/import_boundaries.py
 uv run --directory backend --locked python -m unittest discover -s tests/behavior -p "test_*.py"
@@ -65,7 +65,7 @@ npm --prefix web run typecheck
 npm --prefix web run build
 ```
 
-- **Linting & type checking:** `ruff` checks `backend/src` and `integrations/mcp/src`; `mypy` checks the shared transport, key-rotation, credential, and settings modules listed in `backend/pyproject.toml`; `web` runs strict `vue-tsc`.
+- Ruff checks the backend, MCP adapter, tests and project scripts. Mypy checks the modules listed in `backend/pyproject.toml`. The web workspace runs `vue-tsc` in strict mode.
 - **Test isolation:** Keep live provider experiments separate from deterministic automated suites, and never run integration or migration tests against a production database.
 
 ### Test scope and maintenance {#test-scope-and-maintenance}
@@ -107,19 +107,19 @@ npm run docs:lint
 npm run docs:build
 ```
 
-Run the Playwright homepage and outline navigation check from `web/`:
+Run the navigation and link checks from `web/` after building the site.
 
 ```sh
 cd web
-npx playwright test --config playwright.docs.config.ts scrolling.spec.ts
+npx playwright test --config playwright.docs.config.ts
 ```
 
-- **Bilingual parity:** English pages live under `docs/` and Chinese pages mirror them file-for-file under `docs/zh/`. `npm run docs:check` verifies parity, redirect stubs, and version pins (`1.0.0`).
+- Update both `docs/` and `docs/zh/`. Run `npm run docs:check` to check the page pairs, published URL destinations and release pins (`1.1.0`).
 - **Writing conventions:**
   - Use task-oriented headings and concise technical prose with concrete commands and configuration examples (including `macOS / Linux` and `Windows PowerShell` tabs where shell syntax differs).
   - Match UI labels defined in `web/src/locales/ui.ts` (for example, **Settings → Model APIs** in Community, **Settings → Model service** online, and search budgets **Auto / Fast / Balanced / Deep / Exhaustive**).
   - State feature scope where relevant (for example, bibliometrics analyzes the retrieved candidate pool, and reviews synthesize available abstracts rather than full-text PDFs).
-- **Published URL stability:** When moving or retiring a page, leave a `noindex` redirect stub at the old path (see `docs/user-manual.md`). VitePress fails the build on broken links or missing anchors.
+- Link directly to current pages in both languages. After moving a published page, update every internal link and preserve the original public URL in `docs/.vitepress/redirects.mjs`. The docs browser tests check built links, section IDs, and assets.
 
 ## Submitting a pull request
 

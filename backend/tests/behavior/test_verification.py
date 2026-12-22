@@ -287,8 +287,9 @@ class VerificationTests(unittest.IsolatedAsyncioTestCase):
         llm = AsyncMock()
         llm.chat_json.return_value = '{"venue":true}'
         result = await verify(ref, AsyncMock(return_value=[paper()]), use_model=True, llm=llm)
-        fields = json.loads(llm.chat_json.await_args.args[0][1]["content"])
-        self.assertEqual(list(fields), ["venue"])
+        system, user = (message["content"] for message in llm.chat_json.await_args.args[0])
+        self.assertEqual(list(json.loads(user)), ["venue"])
+        self.assertIn('{"venue": true or false}', system)
         self.assertEqual((result.verdict, result.candidates[0].differences), ("metadata_mismatch", ["authors"]))
 
     async def test_slow_model_shares_one_budget_and_leaves_time_for_lookups(self):

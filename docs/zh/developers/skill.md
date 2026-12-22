@@ -30,7 +30,7 @@ Agent 通过子进程调用 `paperseek` 命令行工具，请在本地终端环�
 
 Skill 引导的执行步骤：
 
-1. 检查 `paperseek version`（优先复用已有的独立虚拟环境；若缺失则在 Python 3.12+ 虚拟环境中安装 `"paperseek==1.0.0"`）。
+1. 检查 `paperseek version`（优先复用已有的独立虚拟环境；若缺失则在 Python 3.12+ 虚拟环境中安装 `"paperseek==1.1.0"`）。
 2. 执行 `paperseek doctor --json` 进行离线配置校验，确保必需的模型或数据源参数已就绪。
 3. 按学科领域选择数据源（如 `openalex`、`arxiv`、`paperhub`、`pubmed`、`wanfang`、`nssd` 或 `yiigle`），调用 `paperseek search ... --output json` 执行检索。
 4. 输出 `run_id`、警告信息、结果数量，以及高相关论文的标题、作者、年份、分区标签、排序理由与链接。

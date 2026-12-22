@@ -5,6 +5,13 @@ This reference maps workspace feature responsibilities across `backend/src/` and
 - PaperSeek online consumes the Community Python packages and `web/` components directly — shared workflow logic and UI pages reside here rather than in deployment adapters.
 - For CSS tokens, UI primitives, and layout rules, see [Interface guidelines](design-system.md).
 
+## Dependencies and execution
+
+- `paperseek_core` implements search, ranking and verification. `query_compiler.py` compiles search plans for individual sources. `workflow/research.py` coordinates retrieval, ranking and metadata enrichment.
+- `paperseek_app` defines submission, execution and storage interfaces. `paperseek_community` wires SQLite, sources, models and HTTP routes. The online service uses the same task interfaces and signals an active search to the shared UI through `ActiveRunExists`.
+- Reference Verification starts in `web/src/features/verification/`. `paperseek_app/verification.py` handles imports and request limits. `paperseek_community/api_routes/verification.py` supplies sources and model connections. `paperseek_core/verification/` parses citations, retrieves candidates and compares fields.
+- `backend/tests/import_boundaries.py` checks cross-layer dependencies, direct database imports and unconditional import cycles. MCP wires Community through `integrations/mcp/src/paperseek_mcp/application.py`.
+
 ## Source module map
 
 *(Python paths are relative to `backend/src/`; frontend paths are relative to the repository root.)*
@@ -15,8 +22,8 @@ This reference maps workspace feature responsibilities across `backend/src/` and
 | Bibliometric distributions & field coverage | `paperseek_core/bibliometrics/statistics.py` |
 | Keyword co-occurrence & bibliographic coupling networks | `paperseek_core/bibliometrics/networks.py` |
 | Bibliometric analysis create/read/export/delete services | `paperseek_app/bibliometrics/services.py` |
-| Bibliometric storage ports & record models | `paperseek_app/bibliometrics/ports.py`, `models.py` |
-| Community SQLite persistence & FastAPI routes | `paperseek_community/persistence/sqlite_bibliometrics.py`, `api_routes/bibliometrics.py` |
+| Bibliometric storage ports & record models | `paperseek_app/bibliometrics/ports.py`, `paperseek_app/bibliometrics/models.py` |
+| Community SQLite persistence & FastAPI routes | `paperseek_community/persistence/sqlite_bibliometrics.py`, `paperseek_community/api_routes/bibliometrics.py` |
 | Venue ranking matching (ShowJCR, PKU Core, CSSCI) & acceptance | `paperseek_core/journal_metrics.py`, `paperseek_core/acceptance.py`, `paperseek_core/sources/openreview.py` |
 | Shared settings validation & connectivity probes | `paperseek_app/settings.py`, `paperseek_app/settings_probes.py` |
 | Review structured output parsing & JSON repair | `paperseek_core/review/structured.py` |

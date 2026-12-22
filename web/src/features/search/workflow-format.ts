@@ -1,6 +1,14 @@
 import type { RunEvent } from "../../api/types";
 export { eventStage } from "../../state/run";
 
+export function lastPayload(events: readonly RunEvent[], prefix: string): Record<string, unknown> | null {
+  for (let index = events.length - 1; index >= 0; index -= 1) {
+    const event = events[index];
+    if (event.event_type.startsWith(prefix)) return event.payload || {};
+  }
+  return null;
+}
+
 export interface StructuredRow {
   sequence: number;
   label: string;

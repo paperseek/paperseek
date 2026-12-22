@@ -74,9 +74,8 @@ class RankingScorer:
         self.missing_reason_count = 0
         self.reason_failures = []
         slots = asyncio.Semaphore(max(1, int(concurrency)))
-        # One pass in moderate groups, then one retry for whatever a group left out in smaller ones.
-        # Groups are independent, so up to `concurrency` of them run at once.
-        for phase, size in (("reasons", 32), ("reasons_retry", 12)):
+
+        async def write_phase(phase: str, size: int) -> None:
             pending = [
                 document
                 for document in reason_documents
@@ -84,7 +83,7 @@ class RankingScorer:
             ]
             groups = [pending[start : start + size] for start in range(0, len(pending), size)]
             if not groups:
-                continue
+                return
             finished = 0
             if on_progress is not None:
                 on_progress(phase, 0, len(groups), len(pending))
@@ -108,6 +107,9 @@ class RankingScorer:
             async with asyncio.TaskGroup() as running:
                 for batch in groups:
                     running.create_task(write(batch))
+
+        await write_phase("reasons", 32)
+        await write_phase("reasons_retry", 12)
         self.missing_reason_count = sum(
             document_identity(document) not in reason_by_uid
             for document in reason_documents

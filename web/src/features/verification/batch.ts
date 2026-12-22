@@ -1,3 +1,4 @@
+import { saveDownload } from "../../api/downloads";
 import { computed, onBeforeUnmount, ref } from "vue";
 import { ApiError, json } from "../../api/client";
 import type { Reference, VerificationPreview, VerificationResult } from "../../api/generated";
@@ -35,11 +36,7 @@ function csv(rows: Row[]) {
 export function download(rows: Row[], format: "csv" | "json") {
   const blob = format === "csv" ? new Blob([csv(rows)], { type: "text/csv;charset=utf-8" })
     : new Blob([JSON.stringify(rows, null, 2)], { type: "application/json" });
-  const link = document.createElement("a");
-  link.href = URL.createObjectURL(blob);
-  link.download = "paperseek-verification." + format;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  saveDownload({ blob, filename: "paperseek-verification." + format });
 }
 
 function checkError(status: number) {
