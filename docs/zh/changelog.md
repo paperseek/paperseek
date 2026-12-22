@@ -6,7 +6,7 @@ outline: 2
 
 从首个演示版本到 PaperSeek 1.1.0，记录各版本的功能、改进与升级事项。
 
-## 1.1.0（待发布） {#v1-1-0}
+## 1.1.0 {#v1-1-0}
 
 - 新增[文献核验](guide/verification.md)。可逐行粘贴 APA、MLA、Chicago、GB/T 7714、Vancouver 或 AMA 引文，或导入 BibTeX、RIS、TXT、Excel、CSV 和 TSV。核验记录可导出为 CSV 或 JSON。
 - 通过 Crossref、DataCite、arXiv、PubMed 等来源比对标识符与文献信息。作者名单支持“等”和“et al.”，来源标记名单截断时显示“未确认”。勾选模型辅助后，默认模型还可判断作者、出处的不同写法是否一致，相应字段标注“AI 判定一致”。批量处理可使用[核验 API](developers/api.md#verification)。
