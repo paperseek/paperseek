@@ -239,6 +239,7 @@ class M2QueryLoopContractTest(unittest.IsolatedAsyncioTestCase):
                 "query_view:evidence_reviews",
             },
         )
+        self.assertEqual(result.retrieval_request.search_intent, result.search_plan.intent)
         self.assertEqual(result.retrieval_request.primary_hits, records)
         self.assertEqual(result.retrieval_request.primary_page.raw_count, len(records))
         self.assertEqual(result.retrieval_request.primary_page.limit, source.requests[0].limit)

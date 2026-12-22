@@ -121,6 +121,7 @@ class SourceSearchMetadata(CoreModel):
 class RetrievalRequest(CoreModel):
     question: str
     query: str
+    search_intent: str = ""
     primary_hits: list[PaperRecord] = Field(default_factory=list)
     primary_page: SourceSearchMetadata | None = None
     supplemental_lanes: dict[str, list[PaperRecord]] = Field(default_factory=dict)

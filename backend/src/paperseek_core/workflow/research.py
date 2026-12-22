@@ -148,10 +148,18 @@ class ResearchWorkflow:
         )
         provenance = selection.provenance_by_identity
         self.cancellation.raise_if_cancelled()
-        ranking = await RankingPipeline(
+        labels = None
+
+        def start_labels(items):
+            nonlocal labels
+            # Spend the limited lookup budget in score order while reasons are written.
+            labels = asyncio.create_task(self._annotations(items))
+
+        ranking_work = RankingPipeline(
             self.llm,
             self.observer,
             cancellation=self.cancellation,
+            on_scored=start_labels if self.enrichment else None,
         ).run(
             RankingRequest(
                 question=request.question,
@@ -164,6 +172,14 @@ class ResearchWorkflow:
                 completed_batch_ids=resume.ranking_completed_batch_ids,
             )
         )
+        try:
+            ranking = await ranking_work
+            # A restored or unscored run may skip the reason writer entirely.
+            annotations = await labels if labels is not None else await self._annotations(ranking.items)
+        finally:
+            if labels is not None and not labels.done():
+                labels.cancel()
+                await asyncio.gather(labels, return_exceptions=True)
         warnings = list(
             dict.fromkeys(
                 [
@@ -175,7 +191,6 @@ class ResearchWorkflow:
                 ]
             )
         )
-        annotations = await self._annotations(ranking.items)
         self.cancellation.raise_if_cancelled()
         result = await asyncio.to_thread(FinalResultAssembler().assemble,
             ResearchAssemblyRequest(
@@ -229,9 +244,11 @@ class ResearchWorkflow:
     async def _annotations(self, items) -> dict[str, dict[str, Any]]:
         if self.enrichment is None or not items:
             return {}
+        self._event("enrichment.started", {"candidate_count": len(items)})
         try:
             annotations = await self.enrichment.annotate([item.document for item in items])
         except asyncio.CancelledError:
+            self._event("enrichment.cancelled", {})
             raise
         except Exception as exc:  # Labels are optional; the ranked results stand without them.
             self._event("enrichment.failed", {"error": type(exc).__name__})
