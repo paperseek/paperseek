@@ -5,8 +5,10 @@ from io import BytesIO
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
+import time
 import unittest
 from unittest.mock import AsyncMock, patch
+from zipfile import ZipFile
 
 import httpx
 from openpyxl import Workbook
@@ -91,6 +93,26 @@ class ImportTests(unittest.TestCase):
         self.assertEqual(result.references[0].title, TITLE)
         with self.assertRaisesRegex(ValueError, "formula_cell"):
             preview(output.getvalue(), "xlsx")
+
+    def test_printer_settings_are_accepted_and_macros_rejected(self):
+        workbook = Workbook()
+        workbook.active.append([APA])
+        output = BytesIO()
+        workbook.save(output)
+        with ZipFile(output, "a") as archive:
+            archive.writestr("xl/printerSettings/printerSettings1.bin", b"printer")
+        self.assertEqual(preview(output.getvalue(), "xlsx").references[0].title, TITLE)
+        with ZipFile(output, "a") as archive:
+            archive.writestr("xl/vbaProject.bin", b"macro")
+        with self.assertRaisesRegex(ValueError, "external_workbook"):
+            preview(output.getvalue(), "xlsx")
+
+    def test_long_lines_and_unclosed_quotes_stay_bounded(self):
+        with self.assertRaisesRegex(ValueError, "long_field"):
+            preview(b"x" * 16385, "txt")
+        start = time.perf_counter()
+        preview(("“" * 16384).encode(), "txt")
+        self.assertLess(time.perf_counter() - start, 2)
 
     def test_csv_and_limits(self):
         result = preview('题名,作者,年份,DOI\n"文章,题名",王某,2020,10.1234/XYZ'.encode("gb18030"), "csv")
