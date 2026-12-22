@@ -9,7 +9,7 @@
   <p>开源学术文献检索、文献计量分析与基于摘要的综述生成工具。</p>
   <p>
     <a href="LICENSE"><img alt="Apache 2.0 许可" src="https://img.shields.io/badge/license-Apache%202.0-171717?style=flat-square"></a>
-    <img alt="版本 1.1.0" src="https://img.shields.io/badge/version-1.1.0-171717?style=flat-square">
+    <img alt="版本 1.1.1" src="https://img.shields.io/badge/version-1.1.1-171717?style=flat-square">
     <img alt="Python 3.12+" src="https://img.shields.io/badge/python-3.12%2B-171717?style=flat-square">
     <img alt="Vue 3" src="https://img.shields.io/badge/frontend-Vue%203-171717?style=flat-square">
     <a href="https://modelscope.cn/studios/HongMingfeng/PaperSeek"><img alt="在魔搭体验" src="https://img.shields.io/endpoint?url=https%3A%2F%2Fapi.paperseek.app%2Fbadges%2Fmodelscope.json&style=flat-square"></a>
@@ -36,7 +36,7 @@ PaperSeek 是一款面向学术调研场景的开源文献研究工作区。输�
 - [文献计量与综述](#文献计量与综述)
 - [CLI、MCP、HTTP API 与 Agent Skill](#climcphttp-api-与-agent-skill)
 - [社区版与在线版对比](#社区版与在线版对比)
-- [1.1.0 版本更新](#110-版本更新)
+- [1.1.x 版本更新](#11x-版本更新)
 - [文档导航](#文档导航)
 - [架构与贡献](#架构与贡献)
 - [致谢与许可](#致谢与许可)
@@ -57,7 +57,7 @@ PaperSeek 是一款面向学术调研场景的开源文献研究工作区。输�
 环境要求：**Python 3.12 或更高版本**。安装包已内置前端静态资源，运行无需安装 Node.js。
 
 ```sh
-python -m pip install "paperseek==1.1.0"
+python -m pip install "paperseek==1.1.1"
 paperseek serve
 ```
 
@@ -71,14 +71,14 @@ paperseek serve
 git clone https://github.com/paperseek/paperseek.git
 cd paperseek
 cp .env.example .env
-PAPERSEEK_VERSION=1.1.0 docker compose up -d
+PAPERSEEK_VERSION=1.1.1 docker compose up -d
 ```
 
 Windows PowerShell 环境：
 
 ```powershell
 Copy-Item .env.example .env
-$env:PAPERSEEK_VERSION = "1.1.0"
+$env:PAPERSEEK_VERSION = "1.1.1"
 docker compose up -d
 ```
 
@@ -195,7 +195,7 @@ CLI 共提供 6 个子命令：`serve`、`worker`、`search`、`doctor`、`migra
 在同一 Python 环境中安装版本一致的 `paperseek-mcp`，即可接入 Claude Desktop、Cursor、VS Code、Windsurf 等 MCP 客户端：
 
 ```sh
-python -m pip install "paperseek-mcp==1.1.0"
+python -m pip install "paperseek-mcp==1.1.1"
 paperseek-mcp --transport stdio
 ```
 
@@ -224,7 +224,7 @@ paperseek-mcp --transport stdio
 
 [在线版使用指南 →](https://docs.paperseek.app/zh/online/)
 
-## 1.1.0 版本更新
+## 1.1.x 版本更新
 
 - **文献核验**支持粘贴引文和导入 BibTeX、RIS、Excel、CSV 等文件。逐条比对标识符、题名、作者和出处，导出 CSV 或 JSON。[查看使用指南](https://docs.paperseek.app/zh/guide/verification)。
 - **DataCite** 可检索有 DOI 的数据集、软件、报告和论文。同义词组内匹配任一词，同时保留每个必选概念。

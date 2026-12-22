@@ -1,8 +1,8 @@
-# 升级至 1.1.0
+# 升级至 1.1.1
 
 - **正在使用 1.0.0 或 1.0 测试版？** 请参见[从 1.0 升级](#from-an-earlier-1-0-beta)，支持直接原地更新，无需手动迁移数据库。
 - **使用 [PaperSeek 在线版](https://paperseek.app/)？** 在线版由平台单独更新。
-- **从本地 `0.2.x` 版本升级？** 请按[从 0.2.x 迁移至 1.1.0](#从-0-2-x-迁移至-1-0-0)执行一次性数据迁移。
+- **从本地 `0.2.x` 版本升级？** 请按[从 0.2.x 迁移至 1.1.1](#从-0-2-x-迁移至-1-0-0)执行一次性数据迁移。
 
 ---
 
@@ -19,22 +19,22 @@
 ### 升级步骤
 
 1. **停止进程并备份数据**：等待运行中的检索与综述任务完成（或手动取消），停止 `paperseek serve` / `worker` 或 Docker 容器，完整备份整个数据目录（包含 `paperseek.db`、`artifacts/`、`credentials.master.key` 及 `journal-metrics/`）。
-2. **安装 `1.1.0` 版本**：
+2. **安装 `1.1.1` 版本**：
    - **Python（`pip`）环境**：
 
      ```sh
-     python -m pip install --upgrade "paperseek==1.1.0"
+     python -m pip install --upgrade "paperseek==1.1.1"
      ```
 
-     *（如同时使用 MCP 服务，请一并升级：`python -m pip install --upgrade "paperseek==1.1.0" "paperseek-mcp==1.1.0"`。）*
-   - **Docker Compose 环境**：在 `.env` 中将 `PAPERSEEK_VERSION` 设为 `1.1.0`（若从 `beta1` 升级，请同步更新仓库最新的 `compose.yaml`），随后执行：
+     *（如同时使用 MCP 服务，请一并升级：`python -m pip install --upgrade "paperseek==1.1.1" "paperseek-mcp==1.1.1"`。）*
+   - **Docker Compose 环境**：在 `.env` 中将 `PAPERSEEK_VERSION` 设为 `1.1.1`（若从 `beta1` 升级，请同步更新仓库最新的 `compose.yaml`），随后执行：
 
      ```sh
      docker compose pull
      docker compose up -d
      ```
 
-3. **验证版本**：启动服务，在终端执行 `paperseek version` 确认版本号为 `1.1.0`。
+3. **验证版本**：启动服务，在终端执行 `paperseek version` 确认版本号为 `1.1.1`。
 
 ### 升级后行为说明
 
@@ -44,22 +44,22 @@
 
 ---
 
-## 从 0.2.x 迁移至 1.1.0 {#从-0-2-x-迁移至-1-0-0}
+## 从 0.2.x 迁移至 1.1.1 {#从-0-2-x-迁移至-1-0-0}
 
-与 `0.2.x` 相比，PaperSeek `1.1.0` 对 Python 3.12+ 后端架构、Vue 3 前端工作区、`/api/v1` 接口规范与 CLI 命令体系进行了重构。原有内部导入路径与旧接口不再保留，但**历史检索记录**与 **`.env` 环境变量文件**可通过 `paperseek migrate` 命令完成一次性迁移。
+与 `0.2.x` 相比，PaperSeek `1.1.1` 对 Python 3.12+ 后端架构、Vue 3 前端工作区、`/api/v1` 接口规范与 CLI 命令体系进行了重构。原有内部导入路径与旧接口不再保留，但**历史检索记录**与 **`.env` 环境变量文件**可通过 `paperseek migrate` 命令完成一次性迁移。
 
-| 变更范围 | 从 `0.2.x` 升级至 `1.1.0` 的要求 |
+| 变更范围 | 从 `0.2.x` 升级至 `1.1.1` 的要求 |
 | --- | --- |
 | **Python 运行时** | 需使用 **Python 3.12 或更高版本**，建议创建全新的虚拟环境 |
 | **CLI 子命令** | 统一为 `serve`、`worker`、`search`、`doctor`、`migrate`、`version` 六个子命令（请同步更新调用过废弃旧命令的脚本） |
-| **API 与 MCP** | HTTP 接口路径统一至 `/api/v1`；使用 MCP 时需安装同版本的 `"paperseek-mcp==1.1.0"` |
+| **API 与 MCP** | HTTP 接口路径统一至 `/api/v1`；使用 MCP 时需安装同版本的 `"paperseek-mcp==1.1.1"` |
 | **环境变量** | 通过 `paperseek migrate --legacy-env` 一次性转换为新版 `PAPERSEEK_*` 变量名称 |
 | **SQLite 数据库** | 停止 `0.2` 进程后，使用 `paperseek migrate --from-v0.2` 显式迁移数据库 |
 
-### 1. 备份旧版数据并安装 1.1.0
+### 1. 备份旧版数据并安装 1.1.1
 
 1. 等待或取消 `0.2` 中正在执行的任务，停止旧版服务进程，将旧数据库目录与 `.env` 文件复制备份至源码目录之外。
-2. 使用 Python 3.12+ 创建新的虚拟环境，安装 `"paperseek==1.1.0"`。
+2. 使用 Python 3.12+ 创建新的虚拟环境，安装 `"paperseek==1.1.1"`。
 
 ### 2. 迁移 0.2 数据库
 
@@ -96,4 +96,4 @@ paperseek serve --database /data/paperseek/paperseek.db
 
 ## 版本回退说明
 
-如需回退至旧版本，请先停止所有 `1.1.0` 进程，随后将**升级前备份的完整数据目录**与**对应的旧版运行环境/镜像标签**一并恢复。请勿使用旧版程序直接打开已向前迁移的 SQLite 数据库文件。
+如需回退至旧版本，请先停止所有 `1.1.1` 进程，随后将**升级前备份的完整数据目录**与**对应的旧版运行环境/镜像标签**一并恢复。请勿使用旧版程序直接打开已向前迁移的 SQLite 数据库文件。

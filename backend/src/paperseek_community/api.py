@@ -50,7 +50,7 @@ class SpaStaticFiles(StaticFiles):
         parts = [part for part in path.replace("\\", "/").strip("/").split("/") if part]
         if not parts or len(parts) == 1 and parts[0] in {"search", "history", "reviews", "bibliometrics", "verification"}:
             return True
-        if len(parts) == 2 and parts[0] in {"reviews", "bibliometrics"}:
+        if len(parts) == 2 and parts[0] in {"reviews", "bibliometrics", "verification"}:
             return True
         if parts == ["settings"] or (
             len(parts) == 2 and parts[0] == "settings"
@@ -153,7 +153,7 @@ def create_app(
     api_dependencies.register_error_handlers(app)
     system_routes.register_system_routes(app, database=database, settings=settings, workspace=workspace)
     register_settings_routes(app, settings=settings, store=workspace)
-    register_community_verification(app, settings, workspace)
+    register_community_verification(app, settings, workspace, database)
     run_routes.register_run_routes(
         app,
         database=database,

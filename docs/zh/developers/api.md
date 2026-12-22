@@ -58,6 +58,8 @@ curl -fsS "$base/preview?format=txt&style=auto" \
 ```
 
 - `POST /api/v1/verification/preview` 接收原始文件或文本字节，最多 5 MiB、500 条。查询参数 `format` 可用 `txt`、`bib`、`bibtex`、`ris`、`csv`、`tsv`、`xlsx`。可选 `style` 支持 `auto`、`apa`、`mla`、`chicago`、`gb`、`vancouver`、`ama`。工作表 `sheet` 和引文列 `column` 从 0 编号，默认第一个工作表、自动识别列（`-1`）。
+- 要保存进度，向 `POST /api/v1/verification/history` 提交 `references` 与 `use_model`。逐条核验时，将返回的 `id` 作为 `record_id` 传入，并保持行号、原始引文及模型辅助开关一致。省略该参数可单独核验，不保存记录。
+- 使用 `GET /api/v1/verification/history?query=&offset=0` 查询记录。对 `/api/v1/verification/history/{id}` 使用 `GET`、`PATCH`（提交 `title`）或 `DELETE` 可分别读取、重命名或删除记录。
 - `POST /api/v1/verification/check` 接收单条 `reference` 和可选的 `use_model`（默认 `false`），返回 `verdict`、`checks`、`issues`、`candidates` 及各字段比对。详见[文献核验](../guide/verification.md)。
   `parsing_model` 和 `wording_model` 分别记录引文解析和作者或出处比对的 AI 状态，值为 `off`、`unavailable`、`assisted` 或 `fallback`。`model` 汇总两步的状态。每个候选的 `assisted` 列出由 AI 确认一致的字段。
   单条核验限时 35 秒，其中引文解析和字段比对共用 15 秒的 AI 调用时间。达到核验时限的查询在 `checks` 中标为 `budget_exhausted`。直接查询未确认 DOI 时，会继续按题名查找带有该 DOI 的记录。

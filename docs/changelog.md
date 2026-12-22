@@ -4,7 +4,12 @@ outline: 2
 
 # Changelog
 
-Features, improvements, and upgrade notes, from the first demo to PaperSeek 1.1.0.
+Features, improvements, and upgrade notes, from the first demo to PaperSeek 1.1.1.
+
+## 1.1.1 {#v1-1-1}
+
+- [Reference Verification](guide/verification.md) saves each result to your workspace as it finishes. Reopen a batch to continue checking or export results without repeating completed checks.
+- Use **New verification** in the sidebar to start a separate batch. Search, rename, export or delete saved batches from verification history.
 
 ## 1.1.0 {#v1-1-0}
 

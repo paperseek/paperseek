@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 from fastapi import FastAPI
 from fastapi.concurrency import run_in_threadpool
 
@@ -7,6 +9,7 @@ from paperseek_app.settings import requires_key
 from paperseek_app.verification import VerificationRequest, register_verification_routes
 from paperseek_community.composition import build_source, deployment_source_key
 from paperseek_community.model_transport import create_http_client, is_loopback_model
+from paperseek_community.persistence.sqlite_verification import SQLiteVerificationStore
 from paperseek_community.settings import CommunityDeploymentSettings
 from paperseek_community.workspace_settings import WorkspaceSettingsStore
 from paperseek_core.execution import NEVER_CANCELLED
@@ -17,7 +20,14 @@ from paperseek_core.verification.lookup import create_lookup
 
 
 def register_community_verification(app: FastAPI, settings: CommunityDeploymentSettings,
-                                    workspace: WorkspaceSettingsStore) -> None:
+                                    workspace: WorkspaceSettingsStore, database: Path) -> None:
+    def history():
+        store = SQLiteVerificationStore(database)
+        try:
+            yield store
+        finally:
+            store.close()
+
     def configuration(payload: VerificationRequest):
         route, model_key = {}, ""
         if payload.use_model:
@@ -52,4 +62,4 @@ def register_community_verification(app: FastAPI, settings: CommunityDeploymentS
             ) if route else None
             return await verify(payload.reference, create_lookup(source), use_model=payload.use_model, llm=llm)
 
-    register_verification_routes(app, lambda: workspace, check)
+    register_verification_routes(app, lambda: workspace, check, history)

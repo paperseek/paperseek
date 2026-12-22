@@ -24,6 +24,7 @@ export function useHistory(
     search: empty(),
     bibliometrics: empty(),
     reviews: empty(),
+    verification: empty(),
   });
   const page = computed(() => pages[module.value]);
   let controller: AbortController | undefined;

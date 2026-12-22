@@ -3,11 +3,13 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Callable, Awaitable
 from typing import Any, Literal
+from uuid import UUID
 
-from fastapi import Depends, FastAPI, Request
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 
+from paperseek_app.verification_history import register_verification_history
 from paperseek_core.models import CoreModel
 from paperseek_core.verification.engine import VerificationResult
 from paperseek_core.verification.imports import MAX_BYTES, VerificationPreview, preview
@@ -17,11 +19,14 @@ from paperseek_core.verification.parse import Reference, Style
 class VerificationRequest(CoreModel):
     reference: Reference
     use_model: bool = False
+    record_id: UUID | None = None
 
 
 def register_verification_routes(
     app: FastAPI, context: Callable, check: Callable[[Any, VerificationRequest], Awaitable[VerificationResult]],
+    history: Callable,
 ) -> None:
+    register_verification_history(app, history)
     imports = asyncio.Semaphore(2)
     lookups = asyncio.Semaphore(8)
 
@@ -49,6 +54,14 @@ def register_verification_routes(
                 return JSONResponse({"error": {"code": code}}, status_code=422)
 
     @app.post("/api/v1/verification/check", response_model=VerificationResult)
-    async def check_reference(payload: VerificationRequest, account=Depends(context)):
+    async def check_reference(payload: VerificationRequest, account=Depends(context), store=Depends(history)):
         async with lookups:
-            return await check(account, payload)
+            if payload.record_id is None:
+                return await check(account, payload)
+            identity = str(payload.record_id)
+            if not await run_in_threadpool(store.matches, identity, payload.reference, payload.use_model):
+                raise HTTPException(404)
+            result = await check(account, payload)
+            if not await run_in_threadpool(store.save, identity, payload.reference, result):
+                raise HTTPException(404)
+            return result

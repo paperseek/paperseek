@@ -62,6 +62,8 @@ class WorkspaceDataTest(unittest.TestCase):
 
     def test_clearing_history_stops_running_tasks_first_then_deletes_everything(self):
         self.create_review()
+        self.client.post("/api/v1/verification/history", json={"references": [{"row": 1, "raw": "PMID:42"}]})
+        self.assertEqual(self.client.get("/api/v1/data/summary").json()["verifications"], 1)
         self.sql("UPDATE runs SET status='running' WHERE id=:id", id=self.source.id)
         stopping = self.client.post("/api/v1/data/history/clear").json()
         self.assertEqual((stopping["status"], stopping["active"]), ("stopping", 1))
@@ -70,7 +72,8 @@ class WorkspaceDataTest(unittest.TestCase):
         self.assertTrue(self.sql("SELECT cancel_requested_at FROM runs WHERE id=:id", id=self.source.id)[0][0])
         self.sql("UPDATE runs SET status='cancelled' WHERE id=:id", id=self.source.id)
         cleared = self.client.post("/api/v1/data/history/clear").json()
-        self.assertEqual(cleared, {"status": "cleared", "active": 0, "searches": 1, "analyses": 0, "reviews": 1})
+        self.assertEqual(cleared, {"status": "cleared", "active": 0, "searches": 1, "analyses": 0, "reviews": 1, "verifications": 1})
+        self.assertEqual(self.client.get("/api/v1/verification/history").json()["total_count"], 0)
         summary = self.client.get("/api/v1/data/summary").json()
         self.assertEqual([summary[key] for key in ("searches", "analyses", "reviews", "active")], [0, 0, 0, 0])
         self.assertEqual(self.client.get("/api/v1/history").json()["items"], [])

@@ -1,4 +1,4 @@
-# Upgrade to 1.1.0
+# Upgrade to 1.1.1
 
 - **Using 1.0.0 or a 1.0 beta?** Follow [Upgrading from 1.0](#from-an-earlier-1-0-beta) for an in-place update without manual database migration.
 - **Using [PaperSeek online](https://paperseek.app/)?** The hosted service updates separately.
@@ -19,15 +19,15 @@ Version 1.0.0 and the 1.0 betas upgrade in place. SQLite schema updates run auto
 ### Upgrade procedure
 
 1. **Stop processes and back up data:** Allow active searches and reviews to finish (or cancel them), stop `paperseek serve` / `worker` or the Docker container, and back up the entire data directory (`paperseek.db`, `artifacts/`, `credentials.master.key`, and `journal-metrics/`).
-2. **Install version `1.1.0`:**
+2. **Install version `1.1.1`:**
    - **Python (`pip`):**
 
      ```sh
-     python -m pip install --upgrade "paperseek==1.1.0"
+     python -m pip install --upgrade "paperseek==1.1.1"
      ```
 
-     *(If `paperseek-mcp` is installed, upgrade both packages together: `python -m pip install --upgrade "paperseek==1.1.0" "paperseek-mcp==1.1.0"`.)*
-   - **Docker Compose:** Set `PAPERSEEK_VERSION` to `1.1.0` in `.env` (and update `compose.yaml` from the `1.1.0` repository if upgrading from `beta1`), then run:
+     *(If `paperseek-mcp` is installed, upgrade both packages together: `python -m pip install --upgrade "paperseek==1.1.1" "paperseek-mcp==1.1.1"`.)*
+   - **Docker Compose:** Set `PAPERSEEK_VERSION` to `1.1.1` in `.env` (and update `compose.yaml` from the `1.1.1` repository if upgrading from `beta1`), then run:
 
      ```sh
      docker compose pull
@@ -46,20 +46,20 @@ Version 1.0.0 and the 1.0 betas upgrade in place. SQLite schema updates run auto
 
 ## Migrating from PaperSeek 0.2.x {#migrating-from-paperseek-0-2-x}
 
-Compared with `0.2.x`, PaperSeek `1.1.0` introduces a redesigned Python 3.12+ modular backend, Vue 3 workspace, `/api/v1` HTTP contract, and six-command CLI. Saved search history and `.env` configuration files migrate via dedicated `paperseek migrate` commands.
+Compared with `0.2.x`, PaperSeek `1.1.1` introduces a redesigned Python 3.12+ modular backend, Vue 3 workspace, `/api/v1` HTTP contract, and six-command CLI. Saved search history and `.env` configuration files migrate via dedicated `paperseek migrate` commands.
 
 | Area | Requirement when migrating from `0.2.x` |
 | --- | --- |
 | **Python runtime** | Requires **Python 3.12 or newer** in a clean virtual environment |
 | **CLI entry points** | Use `paperseek serve`, `worker`, `search`, `doctor`, `migrate`, and `version` (update scripts referencing retired `0.2` commands) |
-| **API & MCP** | HTTP endpoints are served under `/api/v1`; install `"paperseek-mcp==1.1.0"` when MCP is required |
+| **API & MCP** | HTTP endpoints are served under `/api/v1`; install `"paperseek-mcp==1.1.1"` when MCP is required |
 | **Environment variables** | Convert `0.2` `.env` files once via `paperseek migrate --legacy-env` |
 | **SQLite database** | Migrate `0.2` databases explicitly via `paperseek migrate --from-v0.2` after stopping `0.2` processes |
 
-### 1. Back up 0.2 data and install 1.1.0
+### 1. Back up 0.2 data and install 1.1.1
 
 1. Complete or cancel active `0.2` tasks, stop the `0.2` server, and copy your old database and `.env` file to a backup location outside the repository tree.
-2. Create a new Python 3.12+ virtual environment and install `"paperseek==1.1.0"`.
+2. Create a new Python 3.12+ virtual environment and install `"paperseek==1.1.1"`.
 
 ### 2. Migrate the 0.2 SQLite database
 
@@ -96,4 +96,4 @@ Open `http://127.0.0.1:8765`, confirm migrated history records open and export a
 
 ## Rollback procedure
 
-To revert to an earlier release, stop all `1.1.0` processes first and restore **both** the pre-upgrade data directory backup and the previous Python environment or container image tag. Never point an older PaperSeek runtime at a SQLite database that has already been migrated forward.
+To revert to an earlier release, stop all `1.1.1` processes first and restore **both** the pre-upgrade data directory backup and the previous Python environment or container image tag. Never point an older PaperSeek runtime at a SQLite database that has already been migrated forward.

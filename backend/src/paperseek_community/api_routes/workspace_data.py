@@ -14,17 +14,20 @@ from paperseek_community.api_routes.reviews import open_reviews
 from paperseek_community.artifacts import FileArtifactStore
 from paperseek_community.credentials import EncryptedRunCredentialStore
 from paperseek_community.persistence.sqlite_bibliometrics import SQLiteAnalysisStore
+from paperseek_community.persistence.sqlite_verification import SQLiteVerificationStore
 
 
 def register_workspace_data_routes(app: FastAPI, *, database: Path, credentials: EncryptedRunCredentialStore) -> None:
     @contextmanager
     def reset_service():
         analyses = SQLiteAnalysisStore(database)
+        verifications = SQLiteVerificationStore(database)
         try:
             with open_reviews(database, credentials) as store:
                 files = AnalysisService(analyses, FileArtifactStore(database.parent))
-                yield WorkspaceResetService(store, store, analyses, files.delete)
+                yield WorkspaceResetService(store, store, analyses, files.delete, verifications)
         finally:
+            verifications.close()
             analyses.close()
 
     folder = database.parent.resolve()

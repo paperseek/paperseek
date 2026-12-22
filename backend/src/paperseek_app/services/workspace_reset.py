@@ -18,10 +18,16 @@ class WorkspaceRuns(Protocol):
     def stage_run_deletion(self, run_id: str) -> DeletionReceipt: ...
 
 
+class VerificationHistory(Protocol):
+    def count(self) -> int: ...
+    def clear(self) -> int: ...
+
+
 class WorkspaceSummary(AppModel):
     searches: int
     analyses: int
     reviews: int
+    verifications: int
     active: int
     # Where a local deployment keeps its data; empty for hosted accounts.
     location: str = ""
@@ -34,12 +40,14 @@ class HistoryClearResult(AppModel):
     searches: int = 0
     analyses: int = 0
     reviews: int = 0
+    verifications: int = 0
 
 
 class WorkspaceResetService:
     def __init__(self, runs: WorkspaceRuns, reviews: ReviewStore, analyses: AnalysisStore,
-                 delete_analysis: Callable[[str], None]) -> None:
+                 delete_analysis: Callable[[str], None], verifications: VerificationHistory) -> None:
         self.runs, self.reviews, self.analyses = runs, reviews, analyses
+        self.verifications = verifications
         # Analysis deletion also removes its files, so the owning service performs it.
         self.delete_analysis = delete_analysis
 
@@ -48,6 +56,7 @@ class WorkspaceResetService:
             searches=len(self.runs.history_run_ids()),
             analyses=self.analyses.list_analyses("", 0, 1).total_count,
             reviews=self.reviews.list_reviews(0, 1).total_count,
+            verifications=self.verifications.count(),
             active=len(self.runs.active_run_ids()),
         )
 
@@ -75,4 +84,5 @@ class WorkspaceResetService:
         for run_id in self.runs.history_run_ids():
             self.runs.stage_run_deletion(run_id)
             searches += 1
-        return HistoryClearResult(status="cleared", searches=searches, analyses=analyses, reviews=reviews)
+        return HistoryClearResult(status="cleared", searches=searches, analyses=analyses, reviews=reviews,
+                                  verifications=self.verifications.clear())

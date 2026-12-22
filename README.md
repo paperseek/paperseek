@@ -9,7 +9,7 @@
   <p>Open-source literature search, bibliometric analysis, and abstract-based reviews.</p>
   <p>
     <a href="https://github.com/paperseek/paperseek/blob/main/LICENSE"><img alt="License: Apache 2.0" src="https://img.shields.io/badge/license-Apache%202.0-171717?style=flat-square"></a>
-    <img alt="Version 1.1.0" src="https://img.shields.io/badge/version-1.1.0-171717?style=flat-square">
+    <img alt="Version 1.1.1" src="https://img.shields.io/badge/version-1.1.1-171717?style=flat-square">
     <img alt="Python 3.12+" src="https://img.shields.io/badge/python-3.12%2B-171717?style=flat-square">
     <img alt="Vue 3" src="https://img.shields.io/badge/frontend-Vue%203-171717?style=flat-square">
     <a href="https://modelscope.cn/studios/HongMingfeng/PaperSeek"><img alt="Try it on ModelScope" src="https://img.shields.io/endpoint?url=https%3A%2F%2Fapi.paperseek.app%2Fbadges%2Fmodelscope.json&style=flat-square"></a>
@@ -41,7 +41,7 @@ Deploy the Community edition locally or on your own server with your preferred L
 - [Bibliometrics and reviews](#bibliometrics-and-reviews)
 - [CLI, MCP, HTTP API, and Agent Skill](#cli-mcp-http-api-and-agent-skill)
 - [Community vs. online](#community-vs-online)
-- [What's new in 1.1.0](#whats-new-in-110)
+- [What's new in 1.1.x](#whats-new-in-11x)
 - [Documentation](#documentation)
 - [Architecture and contributing](#architecture-and-contributing)
 - [Acknowledgements and license](#acknowledgements-and-license)
@@ -62,7 +62,7 @@ Deploy the Community edition locally or on your own server with your preferred L
 Requires **Python 3.12 or newer**. The published wheel includes the prebuilt Web UI and does not require Node.js.
 
 ```sh
-python -m pip install "paperseek==1.1.0"
+python -m pip install "paperseek==1.1.1"
 paperseek serve
 ```
 
@@ -76,14 +76,14 @@ paperseek serve
 git clone https://github.com/paperseek/paperseek.git
 cd paperseek
 cp .env.example .env
-PAPERSEEK_VERSION=1.1.0 docker compose up -d
+PAPERSEEK_VERSION=1.1.1 docker compose up -d
 ```
 
 On Windows PowerShell:
 
 ```powershell
 Copy-Item .env.example .env
-$env:PAPERSEEK_VERSION = "1.1.0"
+$env:PAPERSEEK_VERSION = "1.1.1"
 docker compose up -d
 ```
 
@@ -200,7 +200,7 @@ Available subcommands: `serve`, `worker`, `search`, `doctor`, `migrate`, and `ve
 Install the version-matched MCP package in the same Python environment to integrate with Claude Desktop, Cursor, VS Code, Windsurf, or other MCP clients:
 
 ```sh
-python -m pip install "paperseek-mcp==1.1.0"
+python -m pip install "paperseek-mcp==1.1.1"
 paperseek-mcp --transport stdio
 ```
 
@@ -229,7 +229,7 @@ Both editions run the same search core and Vue workspace, differing in storage l
 
 [Online edition guide →](https://docs.paperseek.app/online/)
 
-## What's new in 1.1.0
+## What's new in 1.1.x
 
 - **Reference Verification** checks identifiers, titles, authors and publication details for pasted citations, BibTeX, RIS and spreadsheets. Export the results as CSV or JSON. [Read the guide](https://docs.paperseek.app/guide/verification).
 - **DataCite** finds datasets, software, reports and papers with DOIs. Each required concept can match any of its synonyms.

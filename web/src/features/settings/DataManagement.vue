@@ -30,7 +30,8 @@ const keysDescription = computed(() => u("clearKeysConfirm", keyCounts.value) + 
 const historyDescription = computed(() => {
   const value = summary.value;
   if (!value) return "";
-  return u("clearHistoryConfirm", { searches: value.searches, analyses: value.analyses, reviews: value.reviews })
+  return u("clearHistoryConfirm", { searches: value.searches, analyses: value.analyses, reviews: value.reviews,
+    verifications: value.verifications ?? 0 })
     + (value.active ? u("runningStop") : "") + (props.historyNote || "") + u("irreversible");
 });
 
