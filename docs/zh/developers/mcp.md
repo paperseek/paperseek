@@ -4,10 +4,10 @@
 
 ## 1. 安装 `paperseek-mcp`
 
-在 **Python 3.12+** 环境中安装 `paperseek-mcp`（会自动安装版本一致的 `"paperseek==1.1.1"`）：
+在 **Python 3.12+** 环境中安装 `paperseek-mcp`（会自动安装版本一致的 `"paperseek==1.1.2"`）：
 
 ```sh
-python -m pip install "paperseek-mcp==1.1.1"
+python -m pip install "paperseek-mcp==1.1.2"
 ```
 
 ## 2. 配置客户端（推荐 `stdio` 模式）

@@ -13,7 +13,7 @@ macOS / Linux:
 
 ```sh
 python3 -m venv "$HOME/.local/share/paperseek/venv"
-"$HOME/.local/share/paperseek/venv/bin/python" -m pip install "paperseek==1.1.1"
+"$HOME/.local/share/paperseek/venv/bin/python" -m pip install "paperseek==1.1.2"
 "$HOME/.local/share/paperseek/venv/bin/paperseek" version
 "$HOME/.local/share/paperseek/venv/bin/paperseek" doctor --json
 ```
@@ -23,7 +23,7 @@ Windows PowerShell:
 ```powershell
 $paperseekVenv = Join-Path $env:LOCALAPPDATA 'PaperSeek/venv'
 py -3.12 -m venv $paperseekVenv
-& "$paperseekVenv/Scripts/python.exe" -m pip install "paperseek==1.1.1"
+& "$paperseekVenv/Scripts/python.exe" -m pip install "paperseek==1.1.2"
 & "$paperseekVenv/Scripts/paperseek.exe" version
 & "$paperseekVenv/Scripts/paperseek.exe" doctor --json
 ```
@@ -32,7 +32,7 @@ Invoke the virtual-environment executable directly by absolute path — global `
 
 ## 3. Optional MCP installation
 
-When configuring an MCP client, install `paperseek-mcp==1.1.1` in the same virtual environment and set the client command to the absolute path of `paperseek-mcp` (`Scripts/paperseek-mcp.exe` on Windows) with `--transport stdio` and the required `PAPERSEEK_*` `env` dictionary. Verify with `paperseek-mcp --help` and a `list_sources` call.
+When configuring an MCP client, install `paperseek-mcp==1.1.2` in the same virtual environment and set the client command to the absolute path of `paperseek-mcp` (`Scripts/paperseek-mcp.exe` on Windows) with `--transport stdio` and the required `PAPERSEEK_*` `env` dictionary. Verify with `paperseek-mcp --help` and a `list_sources` call.
 
 ## 4. Environment variables
 
