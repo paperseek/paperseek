@@ -4,7 +4,12 @@ outline: 2
 
 # Changelog
 
-Features, improvements, and upgrade notes, from the first demo to PaperSeek 1.1.1.
+Features, improvements, and upgrade notes, from the first demo to PaperSeek 1.1.2.
+
+## 1.1.2 {#v1-1-2}
+
+- Search compares title keywords in the same script. When too few terms are comparable, it skips the title check so a Chinese question can retrieve English papers without repeated narrowing.
+- Search no longer narrows because of title mismatches below the minimum result count. Queries above the retrieval pool limit still narrow.
 
 ## 1.1.1 {#v1-1-1}
 

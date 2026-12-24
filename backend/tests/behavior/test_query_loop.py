@@ -213,6 +213,39 @@ class M2QueryLoopContractTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(drift.action, "narrow")
         self.assertIn("off-intent", drift.message)
 
+    def test_title_feedback_uses_comparable_terms_and_respects_count_limits(self) -> None:
+        controller = QueryLoopController()
+        snapshot = QueryLoopSnapshot(
+            iteration=1, configured_iterations=5, adaptive_max_iterations=15,
+            target_min=5, target_max=50, retrieval_pool_min=5, retrieval_pool_max=3000,
+            total=244, query='TS=("algorithmic accountability" AND "public agencies")',
+            intent_terms=["算法问责制", "公共机构", "决策透明度"],
+            top_titles=["Algorithmic accountability", "Public agencies", "Accountability in government"],
+        )
+        for total, action in [(244, "accept_pool"), (70, "accept_pool"), (50, "accept"), (3001, "narrow")]:
+            with self.subTest(total=total):
+                self.assertEqual(controller.decide(snapshot.model_copy(update={"total": total})).action, action)
+
+        unrelated = snapshot.model_copy(update={"top_titles": ["Marine biology", "Ocean ecology", "Fish habitats"]})
+        self.assertEqual(controller.decide(unrelated).action, "narrow")
+        self.assertEqual(controller.decide(unrelated.model_copy(update={"total": 4})).action, "broaden")
+        for query in ["算法问责制 公共机构 决策透明度", "TS=(algorithmic OR accountability)"]:
+            with self.subTest(query=query):
+                self.assertEqual(controller.decide(unrelated.model_copy(update={"query": query})).action, "accept_pool")
+
+    def test_title_feedback_ignores_incompatible_intent_terms_in_both_directions(self) -> None:
+        snapshot = QueryLoopSnapshot(
+            iteration=1, configured_iterations=5, adaptive_max_iterations=15,
+            target_min=5, target_max=50, retrieval_pool_min=5, retrieval_pool_max=3000,
+            total=49, query="算法问责制 公共机构 决策透明度",
+            intent_terms=["public", "agencies", "algorithmic", "accountability", "transparent", "decision"],
+            top_titles=["算法问责制与治理", "公共机构的职责", "提高决策透明度"],
+        )
+        controller = QueryLoopController()
+        self.assertEqual(controller.decide(snapshot).action, "accept")
+        mixed = snapshot.model_copy(update={"intent_terms": [*snapshot.intent_terms, "算法问责制", "制度约束", "责任认定"]})
+        self.assertEqual(controller.decide(mixed).action, "accept")
+
     async def test_portfolio_queries_and_primary_page_reach_retrieval(self) -> None:
         records = golden_records()
         source = SequenceSource(*(source_result(records, total=5) for _ in range(4)))

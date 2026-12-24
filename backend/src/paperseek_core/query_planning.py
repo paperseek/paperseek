@@ -467,14 +467,16 @@ _TITLE_DRIFT_STOPWORDS = {
 _TITLE_TERM_RE = re.compile(r"[A-Za-z][A-Za-z0-9-]{1,}|[\u4e00-\u9fff]{2,}")
 
 
-def _title_signal_terms(terms: list[str], limit: int = 16) -> list[str]:
+def _title_signal_terms(terms: list[str], *, latin: bool, limit: int = 16) -> list[str]:
     output = []
     seen = set()
     for term in terms:
         for match in _TITLE_TERM_RE.findall(str(term or "")):
             clean = match.strip("-").lower()
             if (
-                (len(clean) < 3 and not match.isupper())
+                clean.isascii() != latin
+                or (len(clean) < 3 and not match.isupper())
+                or clean in _QUERY_STOPWORDS
                 or clean in _TITLE_DRIFT_STOPWORDS
                 or clean in seen
             ):
@@ -492,9 +494,18 @@ def _title_drift(snapshot: QueryLoopSnapshot) -> tuple[bool, str, str]:
         for title in snapshot.top_titles[:5]
         if str(title or "").strip()
     ]
+    # A missing literal match across scripts is not evidence of topic drift.
+    han_titles = [title for title in titles if re.search(r"[\u4e00-\u9fff]", title)]
+    latin_titles = [title for title in titles if title not in han_titles and re.search(r"[a-zA-Z]{2}", title)]
+    latin = len(latin_titles) >= 3
+    titles = latin_titles if latin else han_titles
     if len(titles) < 3:
         return False, "", ""
-    signal_terms = _title_signal_terms(list(snapshot.intent_terms or []) or [snapshot.query])
+    signal_terms = _title_signal_terms(snapshot.intent_terms, latin=latin)
+    if len(signal_terms) < 3:
+        # Exclude field tags such as WoS TS=, arXiv all: and PubMed [Title/Abstract].
+        query = re.sub(r"\b[A-Za-z_]+\s*[:=]|\[[^\]]*\]", " ", snapshot.query)
+        signal_terms = _title_signal_terms([query], latin=latin)
     if len(signal_terms) < 3:
         return False, "", ""
     title_text = " ".join(titles).lower()
@@ -540,24 +551,6 @@ class QueryLoopController:
                 adjustment="too few or zero records",
                 reason="Zero-result searches should broaden beyond the configured soft iteration count until the adaptive budget is exhausted.",
             )
-        drifted, adjustment, reason = _title_drift(snapshot)
-        if drifted and iteration < configured:
-            return QueryLoopDecision(
-                action="narrow",
-                message=(
-                    f"{total} records found, but the top returned titles appear off-intent; "
-                    "generated a redirected query."
-                ),
-                adjustment=adjustment,
-                reason=reason,
-            )
-        if target_min <= total <= target_max:
-            return QueryLoopDecision(
-                action="accept",
-                terminal=True,
-                message=f"Accepted {total} records within the target range.",
-                reason="The source count is inside the user-facing target range.",
-            )
         if total < target_min:
             if total < pool_min and iteration < adaptive:
                 return QueryLoopDecision(
@@ -578,6 +571,24 @@ class QueryLoopController:
                 ),
                 adjustment=f"below target minimum {target_min}",
                 reason="A small non-empty candidate pool can still be ranked after the adaptive budget is exhausted.",
+            )
+        drifted, adjustment, reason = _title_drift(snapshot)
+        if drifted and iteration < configured:
+            return QueryLoopDecision(
+                action="narrow",
+                message=(
+                    f"{total} records found, but the top returned titles appear off-intent; "
+                    "generated a redirected query."
+                ),
+                adjustment=adjustment,
+                reason=reason,
+            )
+        if target_min <= total <= target_max:
+            return QueryLoopDecision(
+                action="accept",
+                terminal=True,
+                message=f"Accepted {total} records within the target range.",
+                reason="The source count is inside the user-facing target range.",
             )
         if total > pool_max:
             previous = contiguous_narrow_totals(snapshot.history, pool_max)
