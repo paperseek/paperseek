@@ -41,6 +41,8 @@ const labels: Record<string, [string, string]> = {
   filter: ["筛选结果", "Filter results"],
   invalidCheck: ["引文信息格式有误，请修改后重试。", "Check the citation fields and retry."],
   authors_unconfirmed: ["作者名单未确认", "Author list unconfirmed"],
+  issueYear: ["卷期年", "Issue year"],
+  onlineYear: ["在线发表", "Published online"],
   unconfirmed: ["未确认", "Unconfirmed"],
   model_matched: ["作者或出处的写法差异由 AI 判定为一致", "AI judged the differently written authors or venue to be the same"],
   assisted: ["AI 判定一致", "Matched by AI"],

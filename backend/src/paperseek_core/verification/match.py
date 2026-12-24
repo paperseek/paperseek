@@ -10,8 +10,9 @@ from urllib.parse import quote, urlsplit
 
 from paperseek_core.models import CoreModel, PaperIdentifiers, PaperRecord, PaperSource
 from paperseek_core.ports import LLMPort
+from paperseek_core.sources.crossref import crossref_year
 from .lookup import FieldName
-from .parse import ARXIV, Reference, clean, doi_value
+from .parse import ARXIV, Reference, clean, doi_value, year_of
 
 CJK = re.compile(r"[\u3400-\u9fff]")
 OMITTED_AUTHORS = re.compile(r"(?:\bet\s+al\.?|\bothers|等(?:人)?|…+|\.{3})[\s,;。]*$", re.I)
@@ -23,6 +24,7 @@ class Evidence(CoreModel):
     title: str
     authors: str
     year: str
+    online_year: str = ""
     venue: str
     doi: str
     arxiv: str
@@ -217,16 +219,22 @@ def compare(ref: Reference, record: PaperRecord, source: str, via: FieldName) ->
     title = clean(unescape(re.sub(r"</?(?:[a-z]+:)?(?:i|b|sub|sup|italic|bold)>", "", record.title, flags=re.I)))
     if title in {identifiers.doi, identifiers.pmid}:
         title = ""
-    years = [str(publication.publish_year)] if publication.publish_year else []
-    for key in ("published-online", "published-print", "issued"):
-        date = record.raw.get(key)
-        if isinstance(date, dict) and (parts := date.get("date-parts")) and parts[0]:
-            year = str(parts[0][0])
-            if year.isdigit() and year not in years:
-                years.append(year)
+    year = str(publication.publish_year or "")
+    online_year = ""
+    if source == "crossref":
+        issue = record.raw.get("journal-issue")
+        issue = issue if isinstance(issue, dict) else {}
+        # Crossref's issued date can be the online-first date, even for a later issue.
+        year = str(crossref_year(issue.get("published-print")) or crossref_year(record.raw.get("published-print"))
+                   or crossref_year(issue.get("published-online")) or year)
+        online_year = str(crossref_year(record.raw.get("published-online")) or "")
+    elif source == "pubmed":
+        online_year = year_of(str(record.raw.get("epubdate") or ""))
+        year = year_of(str(record.raw.get("pubdate") or "")) or year
+    year = year or online_year
     cited_title, found_title = normalized(ref.title), normalized(title)
     similarity = SequenceMatcher(None, cited_title[:512], found_title[:512]).ratio() if cited_title and found_title else 0
-    fields = dict(title=title[:2048], authors="; ".join(authors[:15])[:2048], year=" / ".join(years),
+    fields = dict(title=title[:2048], authors="; ".join(authors[:15])[:2048], year=year,
                   venue=publication.source_title, volume=publication.volume, issue=publication.issue,
                   pages=_pages(publication.pages), doi=doi_value(identifiers.doi),
                   arxiv=identifiers.arxiv, pmid=identifiers.pmid)
@@ -250,7 +258,7 @@ def compare(ref: Reference, record: PaperRecord, source: str, via: FieldName) ->
             same = result == "same"
             author_wording = result == "wording" and observed == "; ".join(authors)
         elif name == "year":
-            same = cited in years
+            same = cited == year or (cited == online_year and not (ref.volume or ref.issue or ref.pages))
         elif name == "venue":
             same = _venue_agrees(cited, observed)
         elif name == "doi":
@@ -261,7 +269,7 @@ def compare(ref: Reference, record: PaperRecord, source: str, via: FieldName) ->
             found = _page_range(observed)
             same = _page_range(cited) in (found, found.split("-")[0])  # Some styles cite only the first page.
         (matches if same else differences).append(name)
-    item = Evidence(source=source, via=via, similarity=round(similarity, 4), matches=matches, differences=differences,
+    item = Evidence(source=source, via=via, online_year=online_year, similarity=round(similarity, 4), matches=matches, differences=differences,
                     missing=missing, link=_link(record, identifiers, via), **fields)
     return Comparison(item, author_wording)
 

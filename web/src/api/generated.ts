@@ -220,6 +220,7 @@ export interface components {
         "link" : string;
         "matches" : Array<string>;
         "missing" : Array<string>;
+        "online_year"?: string;
         "pages" : string;
         "pmid" : string;
         "similarity" : number;

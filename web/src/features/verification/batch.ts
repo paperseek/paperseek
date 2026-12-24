@@ -22,7 +22,7 @@ function csvCell(value: unknown) {
 }
 
 function csv(rows: Row[]) {
-  const lines = [["row", "raw", "verdict", "duplicate_of", ...fields, "issues", "checks", "candidate", "differences", "evidence"]];
+  const lines = [["row", "raw", "verdict", "duplicate_of", ...fields, "issues", "checks", "candidate", "differences", "evidence", "candidate_year", "online_year"]];
   for (const row of rows) {
     const result = row.result;
     const reference = result?.reference || row.citation;
@@ -31,7 +31,8 @@ function csv(rows: Row[]) {
       String(row.duplicate || ""), ...fields.map(field => reference[field] || ""), result?.issues.join(", ") || "",
       result?.checks.map(check => [check.source, check.via, check.status].join("/")).join(" | ") || "",
       evidence.map(item => item.title).join(" | "), evidence.map(item => item.differences.join(", ")).join(" | "),
-      evidence.map(item => item.link).join(" | ")]);
+      evidence.map(item => item.link).join(" | "), evidence.map(item => item.year).join(" | "),
+      evidence.map(item => item.online_year).join(" | ")]);
   }
   return "\uFEFF" + lines.map(line => line.map(csvCell).join(",")).join("\r\n");
 }

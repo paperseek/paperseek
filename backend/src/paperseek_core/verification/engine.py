@@ -224,7 +224,9 @@ async def verify(ref: Reference, lookup: Lookup, *, use_model: bool = False, llm
             strong = [item for item in candidates if strong_match(item)]
             if strong and not ambiguous(strong):
                 best = max(strong, key=rank)
-                if (pending.issubset(best.matches) and not best.differences
+                # A later index listing only the online year must not erase a known issue date.
+                online_only_difference = best.differences == ["year"] and ref.year == best.online_year
+                if (pending.issubset(best.matches) and (not best.differences or online_only_difference)
                         and not {"authors", "year"}.intersection(best.missing)):
                     break
     if conflict:

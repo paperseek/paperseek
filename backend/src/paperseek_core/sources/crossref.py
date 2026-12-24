@@ -19,6 +19,14 @@ from paperseek_core.sources.http import AsyncHttpTransport
 from paperseek_core.sources.normalization import normalize_doi
 
 
+def crossref_year(date: Any) -> int | None:
+    parts = date.get("date-parts") if isinstance(date, dict) else None
+    if not isinstance(parts, list) or not parts or not isinstance(parts[0], list) or not parts[0]:
+        return None
+    value = str(parts[0][0])
+    return int(value) if re.fullmatch(r"[1-9][0-9]{3}", value) else None
+
+
 class CrossrefSource:
     name = "crossref"
     BASE_URL = "https://api.crossref.org/works"
@@ -40,7 +48,7 @@ class CrossrefSource:
         )
         self.last_response_info: dict[str, Any] = {}
 
-    async def search(self, request: SourceSearchRequest) -> SourceSearchResult:
+    async def search(self, request: SourceSearchRequest, *, include_issue_dates: bool = False) -> SourceSearchResult:
         query = request.query.strip()
         if not query:
             raise SourceError(self.name, "Crossref search query is empty.")
@@ -50,8 +58,10 @@ class CrossrefSource:
             "rows": page_size,
             "offset": max(0, (int(request.page or 1) - 1) * page_size),
             "order": "desc",
-            "select": self.SELECT,
         }
+        # Crossref rejects journal-issue in select. Only verification needs the full record.
+        if not include_issue_dates:
+            params["select"] = self.SELECT
         if request.lane == "impact":
             params["sort"] = "is-referenced-by-count"
         elif request.lane == "recent":
@@ -103,15 +113,8 @@ class CrossrefSource:
             name = " ".join(part for part in (author.get("given") or "", author.get("family") or "") if part).strip() or author.get("name") or ""
             if name:
                 authors.append(PaperAuthor(display_name=name, wos_standard=name))
-        year = None
-        for key in ("published-print", "published-online", "issued"):
-            parts = ((item.get(key) or {}).get("date-parts") or [])
-            if parts and parts[0]:
-                try:
-                    year = int(parts[0][0])
-                    break
-                except (TypeError, ValueError):
-                    pass
+        year = (crossref_year(item.get("published-print")) or crossref_year(item.get("published-online"))
+                or crossref_year(item.get("issued")) or crossref_year(item.get("published")))
         work_type = item.get("type") or ""
         abstract = cls._clean_abstract(item.get("abstract") or "")
         url = item.get("URL") or (f"https://doi.org/{doi}" if doi else "")

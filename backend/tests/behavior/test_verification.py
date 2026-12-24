@@ -370,9 +370,92 @@ class VerificationTests(unittest.IsolatedAsyncioTestCase):
         wrong = await verify(parse_line(APA.replace("2020", "2019") + " " + DOI, 1), lookup)
         self.assertEqual(wrong.verdict, "metadata_mismatch")
         self.assertIn("year", wrong.candidates[0].differences)
-        lookup.return_value = [paper(raw={"published-online": {"date-parts": [[2019]]}})]
-        result = await verify(parse_line(APA.replace("2020", "2019") + " " + DOI, 1), lookup)
-        self.assertEqual(result.verdict, "verified")
+
+    async def test_issue_year_and_advance_online_year_are_distinct(self):
+        record = paper(raw={"published-print": {"date-parts": [[2020]]},
+                            "published-online": {"date-parts": [[2019]]}, "issued": {"date-parts": [[2019]]}})
+        lookup = AsyncMock(return_value=[record])
+        for citation, verdict in [
+            (APA, "verified"),
+            (APA.replace("2020", "2019"), "metadata_mismatch"),
+            (f"Smith, J. (2019). {TITLE}. Science. Advance online publication.", "verified"),
+            (f"Smith, J. (2018). {TITLE}. Science.", "metadata_mismatch"),
+        ]:
+            with self.subTest(citation=citation):
+                result = await verify(parse_line(citation + " " + DOI, 1), lookup)
+                self.assertEqual(result.verdict, verdict, result)
+                item = result.candidates[0]
+                self.assertEqual((item.year, item.online_year), ("2020", "2019"))
+                self.assertEqual("year" in item.differences, verdict == "metadata_mismatch")
+
+    async def test_crossref_issue_dates_reach_doi_and_title_verification(self):
+        entry = {"DOI": DOI, "title": [TITLE], "author": [{"given": "John", "family": "Smith"}],
+                 "volume": "12", "issue": "1", "page": "19-24", "container-title": ["Science"],
+                 "published-online": {"date-parts": [[2019]]}, "issued": {"date-parts": [[2019]]},
+                 "journal-issue": {"published-print": {"date-parts": [[2020]]}}}
+        calls = []
+
+        def respond(request):
+            calls.append(request)
+            if request.url.path == "/works":
+                selected = request.url.params.get("select")
+                item = {k: v for k, v in entry.items() if not selected or k in selected.split(",")}
+                return httpx.Response(200, json={"message": {"items": [item], "total-results": 1}})
+            return httpx.Response(200, json={"message": entry})
+
+        async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as client:
+            source = CrossrefSource(transport=AsyncHttpTransport(client=client))
+            lookup = create_lookup({"crossref": source}.get)
+            for citation in (APA, APA + " " + DOI):
+                result = await verify(parse_line(citation, 1), lookup)
+                self.assertEqual(result.verdict, "verified", result)
+                self.assertEqual((result.candidates[0].year, result.candidates[0].online_year), ("2020", "2019"))
+        self.assertEqual(len(calls), 2)
+
+    async def test_electronic_issue_and_individual_locators(self):
+        record = CrossrefSource._to_record({
+            "DOI": DOI, "title": [TITLE], "published-online": {"date-parts": [[2019]]},
+            "journal-issue": {"published-online": {"date-parts": [[2020]]}},
+        })
+        for field in ("volume", "issue", "pages"):
+            ref = Reference(row=1, raw="x", title=TITLE, doi=DOI, year="2019", **{field: "2"})
+            item = (await verify(ref, AsyncMock(return_value=[record]))).candidates[0]
+            self.assertEqual((item.year, item.online_year), ("2020", "2019"))
+            self.assertIn("year", item.differences)
+
+    async def test_title_search_keeps_issue_evidence_over_a_single_online_year(self):
+        async def lookup(source, field, query):
+            if source == "crossref":
+                return [paper(raw={"published-online": {"date-parts": [[2019]]}})]
+            return [paper(year=2019)]
+
+        result = await verify(parse_line(APA.replace("2020", "2019"), 1), lookup)
+        self.assertEqual(result.verdict, "metadata_mismatch")
+        self.assertEqual(result.candidates[0].year, "2020")
+
+    async def test_online_only_and_unlabelled_dates_do_not_invent_an_issue_year(self):
+        ref = parse_line(APA + " " + DOI, 1)
+        for key in ("published-online", "issued", "published"):
+            record = CrossrefSource._to_record({
+                "DOI": DOI, "title": [TITLE], key: {"date-parts": [[2020]]},
+                "created": {"date-parts": [[2018]]}, "published-print": {"date-parts": [[None]]},
+            })
+            result = await verify(ref, AsyncMock(return_value=[record]))
+            self.assertEqual(result.candidates[0].year, "2020")
+            self.assertIn("year", result.candidates[0].matches)
+        unknown = await verify(ref, AsyncMock(return_value=[paper(year=None, raw={"created": {"date-parts": [[2020]]}})]))
+        self.assertEqual(unknown.verdict, "inconclusive")
+
+    async def test_pubmed_issue_date_precedes_epub_note(self):
+        ref = parse_line(f"Smith J. {TITLE}. Science. 2020 Jan;12(1):19-24. Epub 2019 Dec 18. PMID:42", 1)
+        self.assertEqual((ref.year, ref.volume, ref.issue, ref.pages), ("2020", "12", "1", "19-24"))
+        record = PubMedSource._to_record("42", {
+            "title": TITLE, "authors": [{"name": "Smith J"}], "source": "Science", "volume": "12",
+            "issue": "1", "pages": "19-24", "pubdate": "2020 Jan", "epubdate": "2019 Dec 18",
+        }, "")
+        result = await verify(ref, AsyncMock(return_value=[record]))
+        self.assertEqual(result.verdict, "verified", result)
+        self.assertEqual((result.candidates[0].year, result.candidates[0].online_year), ("2020", "2019"))
 
     async def test_conflicting_doi_preserves_both_papers(self):
         async def lookup(source, field, value):

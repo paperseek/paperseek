@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 import { noHorizontalOverflow, open } from "./workspace-helpers";
 
@@ -70,6 +71,32 @@ test("preview keeps duplicates, verifies each unique citation once, and exports 
   expect((await exported).suggestedFilename()).toMatch(/verification\.csv$/);
   await page.setViewportSize({ width: 375, height: 780 });
   expect(await noHorizontalOverflow(page)).toBe(true);
+});
+
+test("verification displays and exports the issue and online years separately", async ({ page }) => {
+  await open(page, "/verification");
+  const reference = { row: 1, raw: "Example (2023) 35(2)", year: "2023", volume: "35", issue: "2" };
+  await page.route("**/verification/preview?*", route => route.fulfill({
+    json: { references: [reference], columns: [], sheets: [] },
+  }));
+  await page.route("**/verification/check", route => route.fulfill({ json: {
+    reference, verdict: "metadata_mismatch", model: "off", issues: ["fields_differ"], checks: [],
+    candidates: [{ title: "Example", source: "crossref", via: "title", year: "2024", online_year: "2023", differences: ["year"] }],
+  } }));
+  await page.getByRole("textbox", { name: /每行一条/ }).fill(reference.raw);
+  await page.getByRole("button", { name: "预览引文" }).click();
+  await page.getByRole("button", { name: "开始核验" }).click();
+  await expect(page.locator(".entry .metadata_mismatch")).toBeVisible();
+  await page.locator("summary").click();
+  const comparison = page.locator(".comparison");
+  await expect(comparison).toContainText("卷期年 2024");
+  await expect(comparison).toContainText("在线发表 2023");
+  await expect(comparison.locator(".failure")).toContainText("年份");
+  const exported = page.waitForEvent("download");
+  await page.getByRole("button", { name: "导出 CSV" }).click();
+  const csv = await readFile(await (await exported).path(), "utf8");
+  expect(csv).toContain('"candidate_year","online_year"');
+  expect(csv.trim()).toMatch(/"2024","2023"$/);
 });
 
 test("sheet and column selection re-preview the original file in English", async ({ page }) => {
