@@ -4,10 +4,10 @@
 
 ## 1. 安装 `paperseek-mcp`
 
-在 **Python 3.12+** 环境中安装 `paperseek-mcp`（会自动安装版本一致的 `"paperseek==1.1.2"`）：
+在 **Python 3.12+** 环境中安装 `paperseek-mcp`（会自动安装版本一致的 `"paperseek==1.1.3"`）：
 
 ```sh
-python -m pip install "paperseek-mcp==1.1.2"
+python -m pip install "paperseek-mcp==1.1.3"
 ```
 
 ## 2. 配置客户端（推荐 `stdio` 模式）
@@ -33,7 +33,7 @@ python -m pip install "paperseek-mcp==1.1.2"
 ```
 
 - **虚拟环境可执行文件路径**：桌面客户端通常不继承终端激活的虚拟环境 `PATH`，建议在 `"command"` 中填写可执行文件的**绝对路径**——例如 macOS/Linux 为 `"/Users/username/.local/share/paperseek/venv/bin/paperseek-mcp"`，Windows 为 `"C:/Users/username/AppData/Local/PaperSeek/venv/Scripts/paperseek-mcp.exe"`。
-- **配置预检**：连接前可在相同环境下执行 `paperseek doctor --json` 验证配置。*（在 Web 界面 **设置 → 通用 → 网络代理** 中保存的代理设置，会通过本地数据库自动供 MCP 进程复用。）*
+- **配置预检**：连接前可在相同环境下执行 `paperseek doctor --json` 验证配置。*（在 Web 界面 **设置 → 通用设置 → 网络代理** 中保存的代理设置，会通过本地数据库自动供 MCP 进程复用。）*
 - **密钥保护**：包含真实 API 密钥的客户端配置文件仅限本地保存，切勿提交至代码仓库。
 
 ## 3. 可用工具列表

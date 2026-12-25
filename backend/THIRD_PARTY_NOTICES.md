@@ -51,7 +51,7 @@ PaperSeek 的部分功能参考并改写自 [paper-search-pro](https://github.co
 
 ## Community interface assets
 
-The bundled Vue interface uses [Lucide](https://lucide.dev/) icons (ISC) and self-hosted [Geist / Geist Mono](https://github.com/vercel/geist-font) fonts (SIL Open Font License 1.1). Their license and copyright notices are distributed alongside the static assets in `static/third-party-notices.txt`. The styling follows shadcn/ui conventions; no shadcn/ui or React code is bundled.
+The bundled Vue interface uses [Lucide](https://lucide.dev/) icons (ISC), monochrome provider icons from [`@lobehub/icons-static-svg`](https://github.com/lobehub/lobe-icons) (MIT), and self-hosted [Geist / Geist Mono](https://github.com/vercel/geist-font) fonts (SIL Open Font License 1.1). Their license and copyright notices are distributed alongside the static assets in `static/third-party-notices.txt`. The styling follows shadcn/ui conventions; no shadcn/ui or React code is bundled.
 
 ## Bundled product interface / 产品界面
 
@@ -61,7 +61,12 @@ The bundled Vue interface uses [Lucide](https://lucide.dev/) icons (ISC) and sel
 | [Vue Router](https://github.com/vuejs/router) | MIT | Product navigation. |
 | [D3 force](https://github.com/d3/d3-force) | ISC | Citation and bibliometric graph layout. |
 | [Lucide](https://github.com/lucide-icons/lucide) | ISC | Interface icons. |
+| [@lobehub/icons-static-svg](https://github.com/lobehub/lobe-icons) | MIT | Monochrome provider icons in connection settings. |
 | [Geist / Geist Mono](https://github.com/vercel/geist-font) | OFL-1.1 | Self-hosted product fonts. |
+
+Third-party model, search, and sign-in provider marks shown in the interface identify their respective external services only. All trademarks and brand marks remain the property of their respective owners, do not imply endorsement or affiliation, and are excluded from PaperSeek’s Apache-2.0 license.
+
+界面中展示的第三方模型、搜索与登录服务商标志仅用于标识对应的外部服务；相关商标与品牌标志的权利归各自权利人所有，不代表原权利人背书或合作关系，且不适用 PaperSeek 的 Apache-2.0 许可证。
 
 ## Documentation site / 文档站
 

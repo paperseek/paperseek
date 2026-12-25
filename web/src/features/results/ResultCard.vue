@@ -82,7 +82,7 @@ const links = computed(() => ({
     <div class="body">
       <p v-if="paper.abstract" class="abstract" :class="{ 'clamp-2': !open }" style="cursor: pointer" :title="open ? undefined : t('expandAll')" @click="emit('expand', `${identity}:abstract`)">{{ paper.abstract }}</p>
       <p v-else class="abstract">{{ u("noAbstract") }}</p>
-      <p v-if="reasoning" class="sm" style="color: #404040"><span class="medium" style="color: var(--foreground)">{{ u("reasoning") }} · </span>{{ reasoning }}</p>
+      <p v-if="reasoning" class="sm" style="color: var(--quote-foreground)"><span class="medium" style="color: var(--foreground)">{{ u("reasoning") }} · </span>{{ reasoning }}</p>
       <div class="row" style="gap: 6px">
         <span class="badge" :class="scoreClass" data-testid="result-score">{{ score === null ? u("unscored") : `${score}/10` }}</span>
         <a v-if="paper.doi" class="badge badge-outline" :href="`https://doi.org/${paper.doi}`" target="_blank" rel="noopener">DOI</a>

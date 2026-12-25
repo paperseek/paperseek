@@ -1,5 +1,17 @@
-import { expect, test } from "@playwright/test";
+import { readFile } from "node:fs/promises";
+import { expect, test, type Page } from "@playwright/test";
+import { createState } from "./mock-backend";
 import { noHorizontalOverflow, open } from "./workspace-helpers";
+
+async function mockJob(page: Page, result: (job: any) => object) {
+  let record = {};
+  await page.route("**/verification/jobs", route => {
+    const job = route.request().postDataJSON();
+    record = { id: "saved-check", use_model: job.use_model, ...result(job) };
+    return route.fulfill({ status: 202, json: { id: "saved-check" } });
+  });
+  await page.route("**/verification/history/saved-check", route => route.fulfill({ json: record }));
+}
 
 test("saved verification resumes pending rows and the black new button always starts empty", async ({ page }) => {
   await open(page, "/verification");
@@ -9,15 +21,15 @@ test("saved verification resumes pending rows and the black new button always st
     reference, verdict: "verified", model: "off", checks: [], issues: [], candidates: [],
   });
   await page.route("**/verification/history?*", route => route.fulfill({ json: { items: [saved], total_count: 1, next_offset: null } }));
+  const calls: string[] = [];
   await page.route("**/verification/history/saved-check", route => route.fulfill({ json: {
-    ...saved, rows: [{ citation: rows[0], result: checked(rows[0]) }, { citation: rows[1] }],
+    ...saved, rows: rows.map(citation => ({ citation, result: calls.length || citation.row === 1 ? checked(citation) : null })),
   } }));
-  const calls: number[] = [];
-  await page.route("**/verification/check", route => {
-    const { record_id, reference } = route.request().postDataJSON();
-    expect(record_id).toBe(saved.id);
-    calls.push(reference.row);
-    return route.fulfill({ json: checked(reference) });
+  await page.route("**/verification/jobs", route => {
+    const job = route.request().postDataJSON();
+    calls.push(job.record_id);
+    expect(job.references).toEqual(rows);
+    return route.fulfill({ json: saved });
   });
   await page.reload();
   const create = page.locator(".sb-new").getByRole("link", { name: "新建核验" });
@@ -27,7 +39,7 @@ test("saved verification resumes pending rows and the black new button always st
   await expect(page.locator(".entry .verified")).toHaveCount(1);
   await page.getByRole("button", { name: "继续核验" }).click();
   await expect(page.locator(".entry .verified")).toHaveCount(2);
-  expect(calls).toEqual([2]);
+  expect(calls).toEqual([saved.id]);
   await create.click();
   await page.locator("textarea").fill("draft");
   await create.click();
@@ -46,30 +58,90 @@ test("preview keeps duplicates, verifies each unique citation once, and exports 
     expect(route.request().postData()).toBe([raw, raw].join("\n"));
     return route.fulfill({ json: { references: [reference, { ...reference, row: 2 }], columns: [], sheets: [] } });
   });
-  await page.route("**/verification/check", route => {
+  await mockJob(page, job => {
     calls++;
-    expect(route.request().postDataJSON().use_model).toBe(false);
-    return route.fulfill({ json: {
+    expect(job.use_model).toBe(false);
+    expect(job.references).toHaveLength(2);
+    const result = {
       reference, model: "off", verdict: "identifier_only", issues: ["identifier_only"],
       checks: [{ source: "crossref", via: "doi", status: "found", count: 1 }],
       candidates: [{ title: "Deep learning", doi: raw, source: "crossref", via: "doi", link: "https://doi.org/" + raw, differences: [] }],
-    } });
+    };
+    return { rows: [{ citation: reference, result }, { citation: job.references[1] }] };
   });
   await page.getByRole("textbox", { name: /每行一条/ }).fill([raw, raw].join("\n"));
   await page.getByRole("button", { name: "预览引文" }).click();
   await expect(page.locator(".entry")).toHaveCount(2);
   expect(calls).toBe(0);
   await page.getByRole("button", { name: "开始核验" }).click();
-  await expect(page.locator(".entry .identifier_only")).toHaveCount(2);
+  await expect(page.locator(".entry .verified")).toHaveCount(2);
   expect(calls).toBe(1);
   await page.locator("summary").last().click();
   await expect(page.getByText("与第 1 行重复")).toBeVisible();
   await expect(page.getByRole("link", { name: "查看来源" })).toHaveAttribute("href", "https://doi.org/" + raw);
   const exported = page.waitForEvent("download");
-  await page.getByRole("button", { name: "导出 CSV" }).click();
+  await page.getByRole("button", { name: "导出" }).click();
+  await page.getByRole("menuitem", { name: "导出 CSV" }).click();
   expect((await exported).suggestedFilename()).toMatch(/verification\.csv$/);
   await page.setViewportSize({ width: 375, height: 780 });
   expect(await noHorizontalOverflow(page)).toBe(true);
+});
+
+test("verification displays and exports the issue and online years separately", async ({ page }) => {
+  await open(page, "/verification");
+  const reference = { row: 1, raw: "Example (2023) 35(2)", year: "2023", volume: "35", issue: "2" };
+  await page.route("**/verification/preview?*", route => route.fulfill({
+    json: { references: [reference], columns: [], sheets: [] },
+  }));
+  await mockJob(page, () => ({ rows: [{ citation: reference, result: {
+    reference, verdict: "metadata_mismatch", model: "off", issues: ["fields_differ"], checks: [],
+    doi_checks: [{ doi: "10.1234/example", origin: "candidate", status: "resolved", publisher: false }],
+    candidates: [{ title: "Example", source: "crossref", via: "title", year: "2024", online_year: "2023", differences: ["year"] }],
+  } }] }));
+  await page.getByRole("textbox", { name: /每行一条/ }).fill(reference.raw);
+  await page.getByRole("button", { name: "预览引文" }).click();
+  await page.getByRole("button", { name: "开始核验" }).click();
+  await expect(page.locator("summary .status")).toHaveText("需人工核对");
+  await page.locator("summary").click();
+  await expect(page.getByRole("link", { name: /10.1234\/example/ })).toHaveAttribute("href", "https://doi.org/10.1234/example");
+  await expect(page.locator("p.attempt")).toContainText("候选 DOI");
+  await expect(page.locator("p.attempt")).toContainText("已解析 · 未获取到匹配的出版页记录");
+  const comparison = page.locator(".comparison");
+  await expect(comparison).toContainText("卷期年 2024");
+  await expect(comparison).toContainText("在线发表 2023");
+  await expect(comparison.locator(".failure")).toContainText("年份");
+  const exported = page.waitForEvent("download");
+  await page.getByRole("button", { name: "导出" }).click();
+  await page.getByRole("menuitem", { name: "导出 CSV" }).click();
+  const csv = await readFile(await (await exported).path(), "utf8");
+  expect(csv).toContain('"candidate_year","online_year"');
+  expect(csv.trim()).toContain('"2024","2023","candidate:10.1234/example:resolved:false"');
+});
+
+test("a merged record with only the first page never marks the cited range as different", async ({ page }) => {
+  await open(page, "/verification");
+  const reference = { row: 1, raw: "Cohen (1990) 128-152", year: "1990", pages: "128-152" };
+  await page.route("**/verification/preview?*", route => route.fulfill({
+    json: { references: [reference], columns: [], sheets: [] },
+  }));
+  await mockJob(page, () => ({ rows: [{ citation: reference, result: {
+    reference, verdict: "verified", model: "off", issues: ["last_page_unconfirmed"], checks: [],
+    candidates: [{ source: "openalex", sources: ["openalex", "crossref"], via: "title", year: "1990",
+      pages: "128", missing: ["last_page"], differences: [], field_sources: { year: "crossref", pages: "openalex" } }],
+  } }] }));
+  await page.getByRole("textbox", { name: /每行一条/ }).fill(reference.raw);
+  await page.getByRole("button", { name: "预览引文" }).click();
+  await page.getByRole("button", { name: "开始核验" }).click();
+  await expect(page.locator("summary .status")).toHaveText("已核实");
+  await page.locator("summary").click();
+  await expect(page.locator(".candidate strong")).toContainText("OpenAlex + Crossref");
+  await expect(page.locator(".comparison")).toContainText("1990 · Crossref");
+  await expect(page.locator(".comparison")).toContainText("128 · 起始页一致，尾页未确认 · OpenAlex");
+  await expect(page.locator(".comparison .failure")).toHaveCount(0);
+  const exported = page.waitForEvent("download");
+  await page.getByRole("button", { name: "导出" }).click();
+  await page.getByRole("menuitem", { name: "导出 CSV" }).click();
+  expect(await readFile(await (await exported).path(), "utf8")).toContain("last_page_unconfirmed");
 });
 
 test("sheet and column selection re-preview the original file in English", async ({ page }) => {
@@ -84,8 +156,10 @@ test("sheet and column selection re-preview the original file in English", async
   await page.locator('input[type="file"]').setInputFiles({ name: "input.xlsx", mimeType: "application/octet-stream", buffer: Buffer.from("fixture") });
   await expect(page.locator('input[type="file"]')).toHaveValue("");  // The same file can be chosen again after Remove.
   await page.getByRole("button", { name: "Preview references" }).click();
-  await page.getByRole("combobox", { name: /Sheet/ }).selectOption("1");
-  await page.getByRole("combobox", { name: /Citation column/ }).selectOption("1");
+  await page.getByRole("combobox", { name: "Sheet" }).click();
+  await page.getByRole("option", { name: "B", exact: true }).click();
+  await page.getByRole("combobox", { name: "Citation column" }).click();
+  await page.getByRole("option", { name: "2 · Ref" }).click();
   await expect.poll(() => seen).toEqual(["xlsx/0/-1", "xlsx/1/-1", "xlsx/1/1"]);
   await page.locator("summary").click();
   await page.getByLabel("Title", { exact: true }).fill("A corrected title");
@@ -97,13 +171,13 @@ test("an invalid citation points to its fields and can be corrected", async ({ p
   await page.route("**/verification/preview?*", route => route.fulfill({
     json: { references: [{ row: 1, raw: "PMID:42", pmid: "42" }], sheets: [], columns: [] },
   }));
-  await page.route("**/verification/check", route => route.fulfill({ status: 422, json: {} }));
+  await mockJob(page, job => ({ rows: [{ citation: job.references[0] }], progress: { running: false, failed: [1] } }));
   await page.getByRole("textbox", { name: /每行一条/ }).fill("PMID:42");
   await page.getByRole("button", { name: "预览引文" }).click();
   await page.getByRole("button", { name: "开始核验" }).click();
   await expect(page.locator(".entry .error")).toHaveCount(1);
   await page.locator("summary").click();
-  await expect(page.getByRole("alert")).toHaveText("引文信息格式有误，请修改后重试。");
+  await expect(page.getByRole("alert")).toHaveText("本条核验失败，请稍后重试。");
   await page.getByLabel("PMID", { exact: true }).fill("43");
   await expect(page.locator(".entry .pending")).toHaveCount(1);
 });
@@ -114,18 +188,273 @@ test("field comparison is distinct from parsing and the time limit is distinct f
   await page.route("**/verification/preview?*", route => route.fulfill({
     json: { references: [reference], sheets: [], columns: [] },
   }));
-  await page.route("**/verification/check", route => route.fulfill({ json: {
+  await mockJob(page, () => ({ rows: [{ citation: reference, result: {
     reference, model: "assisted", parsing_model: "off", wording_model: "assisted",
     verdict: "inconclusive", issues: ["incomplete"], candidates: [],
     checks: [{ source: "openalex", via: "title", status: "budget_exhausted", count: 0 }],
-  } }));
+  } }] }));
   await page.getByRole("textbox", { name: /每行一条/ }).fill(reference.raw);
   await page.getByRole("button", { name: "预览引文" }).click();
-  await page.locator('.verification input[type="checkbox"]').check();
+  await page.getByText("AI 辅助", { exact: true }).click();
+  await expect(page.getByRole("checkbox", { name: "联网核验" })).toBeDisabled();
   await page.getByRole("button", { name: "开始核验" }).click();
   await expect(page.locator(".entry .inconclusive")).toHaveCount(1);
   await page.locator("summary").click();
   await expect(page.locator(".entry")).toContainText("AI 已比对作者或出处的写法");
   await expect(page.locator(".entry")).not.toContainText("AI 辅助识别");
   await expect(page.locator(".attempt")).toContainText("已达核验时限");
+});
+
+for (const enabled of [false, true]) {
+  test("web verification requires batch consent: " + enabled, async ({ page }) => {
+    const state = createState();
+    Object.assign(state.defaults, { search: "test-search", web_mode: enabled ? "manual" : "automatic" });
+    await open(page, "/verification", state);
+    const references = [1, 2].map(row => ({ row, raw: "Reference " + row }));
+    await page.route("**/verification/preview?*", route => route.fulfill({ json: { references, columns: [], sheets: [] } }));
+    const calls: boolean[] = [];
+    await mockJob(page, job => {
+      calls.push(job.use_web);
+      return { rows: references.map(reference => ({ citation: reference, result: {
+        reference, verdict: reference.row === 2 && !job.use_web ? "inconclusive" : "verified",
+        model: "off", issues: [], checks: [], candidates: [],
+        web: job.use_web && reference.row === 2 ? { provider: "brave", model: "search", checked_at: "2026-12-25T08:00:00Z",
+          sources: [{ title: "Source page", url: "https://eric.ed.gov/?id=EJ406851", fields: ["pages"] }] } : null,
+      } })) };
+    });
+    await page.locator("textarea").fill("Reference 1\nReference 2");
+    await page.getByRole("button", { name: "预览引文" }).click();
+    await expect(page.getByRole("checkbox", { name: "联网核验" })).not.toBeChecked();
+    if (enabled) await page.getByText("联网核验", { exact: true }).click();
+    await page.getByRole("button", { name: "开始核验" }).click();
+    await expect(page.locator(".overview h2")).toContainText("2 / 2");
+    await page.locator("summary").last().click();
+    await expect(page.getByRole("button", { name: /补查|追加 AI/ })).toHaveCount(0);
+    if (!enabled) {
+      await expect(page.locator(".entry .inconclusive")).toBeVisible();
+      expect(calls).toEqual([false]);
+      return;
+    }
+    await expect(page.getByRole("link", { name: /Source page/ })).toHaveAttribute("href", "https://eric.ed.gov/?id=EJ406851");
+    expect(calls).toEqual([true]);
+  });
+}
+
+test("badges, counts and proportional segments cover all results independently of the filter", async ({ page }) => {
+  await open(page, "/verification");
+  const verdicts = ["verified", "identifier_only", "metadata_mismatch", "identifier_conflict", "suspected_not_found", "inconclusive", "parse_failed"];
+  const references = verdicts.map((raw, i) => ({ row: i + 1, raw }));
+  await page.route("**/verification/preview?*", route => route.fulfill({ json: { references, columns: [], sheets: [] } }));
+  await mockJob(page, () => ({ rows: references.map(reference => ({ citation: reference,
+    result: { reference, verdict: reference.raw, model: "off", issues: [], checks: [], candidates: [] } })) }));
+  await page.locator("textarea").fill(verdicts.join("\n"));
+  await page.getByRole("button", { name: "预览引文" }).click();
+  await page.getByRole("button", { name: "开始核验" }).click();
+  await expect(page.locator(".overview h2")).toContainText("7 / 7");
+  await expect(page.locator("summary .status")).toHaveText(["已核实", "已核实", "需人工核对", "需人工核对", "无法匹配", "需人工核对", "需人工核对"]);
+  const bar = page.getByRole("progressbar");
+  await expect(bar).toHaveAttribute("aria-valuenow", "7");
+  await expect(bar.locator("span")).toHaveCount(3);
+  const widths = () => bar.locator("span").evaluateAll(segments => segments.map(el =>
+    Math.round(el.getBoundingClientRect().width * 7 / el.parentElement!.getBoundingClientRect().width)));
+  expect(await widths()).toEqual([2, 4, 1]);
+  const filter = page.getByRole("combobox", { name: "筛选结果" });
+  await filter.click();
+  await expect(page.getByRole("option")).toHaveText(["全部 (7)", "已核实 (2)", "需人工核对 (4)", "无法匹配 (1)"]);
+  await page.getByRole("option", { name: "无法匹配 (1)" }).click();
+  await expect(page.locator("summary .status")).toHaveText("无法匹配");
+  expect(await widths()).toEqual([2, 4, 1]);
+});
+
+test("only completed searches with no plausible records show no match", async ({ page }) => {
+  await open(page, "/verification");
+  const miss = { source: "openalex", via: "title", status: "no_match", count: 0 };
+  const offline = { ...miss, source: "wanfang", status: "unavailable" };
+  const unrelated = { source: "openalex", via: "title", title: "Unrelated", similarity: 0.2, matches: [], differences: ["title"] };
+  const cases = [
+    { checks: [miss] },
+    { checks: [{ ...miss, count: 1 }, offline], candidates: [unrelated] },
+    { checks: [offline, { ...miss, status: "no_key" }] },
+    { checks: [{ ...miss, via: "doi" }, offline] },
+    { checks: [{ ...miss, status: "partial", count: 1 }], candidates: [{ ...unrelated, similarity: 0.8 }] },
+    { checks: [miss], web: { provider: "tavily", sources: [{ fields: ["title", "authors"] }] } },
+  ];
+  const references = cases.map((_, i) => ({ row: i + 1, raw: "Example " + i, title: "Example " + i }));
+  await page.route("**/verification/preview?*", route => route.fulfill({ json: { references, columns: [], sheets: [] } }));
+  await mockJob(page, () => ({ rows: references.map((reference, i) => ({ citation: reference,
+    result: { reference, verdict: "inconclusive", model: "off", issues: [], candidates: [], ...cases[i] } })) }));
+  await page.locator("textarea").fill(references.map(ref => ref.raw).join("\n"));
+  await page.getByRole("button", { name: "预览引文" }).click();
+  await page.getByRole("button", { name: "开始核验" }).click();
+  await expect(page.locator("summary .status")).toHaveText([
+    "无法匹配", "无法匹配", "需人工核对", "需人工核对", "需人工核对", "需人工核对",
+  ]);
+  await expect(page.getByRole("progressbar")).toHaveAttribute("aria-valuetext", "已核实 (0) · 需人工核对 (4) · 无法匹配 (2)");
+});
+
+test("retrying interrupted web verification preserves completed checks", async ({ page }) => {
+  const state = createState();
+  Object.assign(state.defaults, { search: "test-search" });
+  await open(page, "/verification", state);
+  const reference = { row: 1, raw: "Example" };
+  const result = { reference, verdict: "metadata_mismatch", model: "off", issues: [], checks: [], candidates: [] };
+  await page.route("**/verification/preview?*", route => route.fulfill({ json: { references: [reference], columns: [], sheets: [] } }));
+  const calls: Array<string | null> = [];
+  await mockJob(page, job => {
+    expect(job.use_web).toBe(true);
+    calls.push(job.record_id);
+    return calls.length === 1
+      ? { rows: [{ citation: reference, result }], progress: { running: false, use_web: true, web_current: 1, error: "web_timeout" } }
+      : { rows: [{ citation: reference, result: { ...result, verdict: "verified", web: { provider: "brave", sources: [] } } }] };
+  });
+  await page.locator("textarea").fill(reference.raw);
+  await page.getByRole("button", { name: "预览引文" }).click();
+  await page.getByText("联网核验", { exact: true }).click();
+  await page.getByRole("button", { name: "开始核验" }).click();
+  await expect(page.getByRole("alert")).toContainText("原核验结果已保留");
+  await expect(page.locator("summary .status")).toHaveText("需人工核对");
+  await page.reload();
+  await page.getByRole("button", { name: "继续核验" }).click();
+  await expect(page.locator("summary .status")).toHaveText("已核实");
+  expect(calls).toEqual([null, "saved-check"]);
+});
+
+test("leaving a running batch detaches without pausing, and reload only observes", async ({ page }) => {
+  await open(page, "/verification");
+  const citation = { raw: "Background verification", row: 1 };
+  const requests: string[] = [];
+  let running = true;
+  await page.route("**/verification/preview?*", route => route.fulfill({ json: { references: [citation], columns: [], sheets: [] } }));
+  await page.route("**/verification/jobs", route => {
+    requests.push("start");
+    return route.fulfill({ status: 202, json: { id: "running" } });
+  });
+  await page.route("**/verification/history/running", route => route.fulfill({ json: {
+    rows: [{ citation }], progress: { running, active: 1 }, use_model: false,
+  } }));
+  await page.route("**/verification/history/running/pause", route => {
+    requests.push("pause");
+    running = false;
+    return route.fulfill({ status: 204 });
+  });
+  await page.locator("textarea").fill(citation.raw);
+  await page.getByRole("button", { name: "预览引文" }).click();
+  await page.getByRole("button", { name: "开始核验" }).click();
+  await expect(page.getByText(/核验在后台运行/)).toBeVisible();
+  await page.getByRole("link", { name: "文献检索" }).click();
+  await page.goto("/verification/running");
+  await page.reload();
+  await expect(page.getByRole("button", { name: "暂停" })).toBeVisible();
+  expect(requests).toEqual(["start"]);
+  await page.getByRole("button", { name: "暂停" }).click();
+  await expect(page.getByRole("button", { name: "继续核验" })).toBeVisible();
+  expect(requests).toEqual(["start", "pause"]);
+});
+
+test("reopening a finished batch requires web consent and confirms a changed service", async ({ page }) => {
+  const state = createState();
+  Object.assign(state.defaults, { search: "active" });
+  const citation = { row: 1, raw: "Reference" };
+  const result = { reference: citation, model: "off", verdict: "inconclusive", issues: [], checks: [], candidates: [],
+    web: { provider: "brave", model: "search", sources: [] } };
+  const saved = { id: "retry", use_model: false, rows: [{ citation, result }] };
+  const requests: boolean[][] = [];
+  await open(page, "/verification", state);
+  await page.route("**/verification/history/retry", route => route.fulfill({ json: saved }));
+  await page.route("**/verification/jobs", route => {
+    const job = route.request().postDataJSON();
+    requests.push([job.use_web, job.confirm_web_change]);
+    if (job.use_web && !job.confirm_web_change) return route.fulfill({ status: 409, json: { error: { code: "web_changed" } } });
+    return route.fulfill({ status: 202, json: saved });
+  });
+  await page.goto("/verification/retry");
+  await page.reload();
+  await expect(page.getByRole("checkbox", { name: "联网核验" })).not.toBeChecked();
+  await page.getByText("重试未完成项").click();
+  await page.getByText("联网核验", { exact: true }).click();
+  await page.getByText("重试未完成项").click();
+  await expect(page.getByRole("alert")).toContainText("原搜索服务");
+  await page.getByText("确认使用当前服务").click();
+  await expect(page.getByText("重试未完成项")).toBeEnabled();
+  expect(requests).toEqual([[false, false], [true, false], [true, true]]);
+});
+
+test("legend pills filter rows, expand review items, and export verified-only vs all BibTeX cleanly", async ({ page }) => {
+  await open(page, "/verification");
+  const ref1 = { row: 1, raw: "10.1038/nature14539", doi: "10.1038/nature14539" };
+  const ref2 = { row: 2, raw: "Smith (2022). Sample study. J. Test.", title: "Sample study", authors: "John Smith", year: "2022", venue: "J. Test." };
+  const ref3 = { row: 3, raw: "Ghost paper (2099)", title: "Ghost paper", year: "2099" };
+  await page.route("**/verification/preview?*", route => route.fulfill({
+    json: { references: [ref1, ref2, ref3], columns: [], sheets: [] },
+  }));
+  await mockJob(page, () => ({
+    rows: [
+      {
+        citation: ref1,
+        result: {
+          reference: ref1, verdict: "identifier_only", model: "off", issues: ["identifier_only"], checks: [],
+          candidates: [{
+            title: "Deep learning", authors: "Yann LeCun, Yoshua Bengio, Geoffrey Hinton", year: "2015",
+            venue: "Nature", volume: "521", pages: "436-444", doi: "10.1038/nature14539",
+            source: "crossref", via: "doi", differences: [],
+          }],
+        },
+      },
+      {
+        citation: ref2,
+        result: {
+          reference: ref2, verdict: "metadata_mismatch", model: "off", issues: ["fields_differ"], checks: [],
+          candidates: [{ title: "Sample study", year: "2023", source: "crossref", via: "title", differences: ["year"] }],
+        },
+      },
+      {
+        citation: ref3,
+        result: {
+          reference: ref3, verdict: "suspected_not_found", model: "off", issues: [], checks: [], candidates: [],
+        },
+      },
+    ],
+  }));
+  await page.locator("textarea").fill([ref1.raw, ref2.raw, ref3.raw].join("\n"));
+  await page.getByRole("button", { name: "预览引文" }).click();
+  await page.getByRole("button", { name: "开始核验" }).click();
+  await expect(page.locator(".entry")).toHaveCount(3);
+  await expect(page.locator(".diff-hint")).toHaveText(["差异：年份"]);
+
+  await page.getByRole("button", { name: "展开需核对项" }).click();
+  await expect(page.locator("details.entry[open]")).toHaveCount(2);
+  await page.getByRole("button", { name: "全部收起" }).click();
+  await expect(page.locator("details.entry[open]")).toHaveCount(0);
+
+  const reviewPill = page.locator(".legend-pill", { hasText: "需人工核对 1" });
+  await reviewPill.click();
+  await expect(reviewPill).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".entry")).toHaveCount(1);
+  await expect(page.locator("summary .status")).toHaveText(["需人工核对"]);
+  await reviewPill.click();
+  await expect(page.locator(".entry")).toHaveCount(3);
+
+  const verifiedDownload = page.waitForEvent("download");
+  await page.getByRole("button", { name: "导出" }).click();
+  await page.getByRole("menuitem", { name: /BibTeX（仅已核实）/ }).click();
+  const verifiedFile = await verifiedDownload;
+  expect(verifiedFile.suggestedFilename()).toBe("paperseek-verified.bib");
+  const verifiedBib = await readFile(await verifiedFile.path(), "utf8");
+  expect(verifiedBib).toContain("@article{lecun2015deep,");
+  expect(verifiedBib).toContain("title = {Deep learning}");
+  expect(verifiedBib).toContain("pages = {436--444}");
+  expect(verifiedBib).not.toContain("Sample study");
+  expect(verifiedBib).not.toContain("Ghost paper");
+
+  const allDownload = page.waitForEvent("download");
+  await page.getByRole("button", { name: "导出" }).click();
+  await page.getByRole("menuitem", { name: /BibTeX（全部条目）/ }).click();
+  const allFile = await allDownload;
+  expect(allFile.suggestedFilename()).toBe("paperseek-verification.bib");
+  const allBib = await readFile(await allFile.path(), "utf8");
+  expect(allBib).toContain("title = {Deep learning}");
+  expect(allBib).toContain("year = {2022}");
+  expect(allBib).not.toContain("year = {2023}");
+  expect(allBib).toContain("note = {PaperSeek: Needs review (differs: year)}");
+  expect(allBib).toContain("note = {PaperSeek: No match}");
 });

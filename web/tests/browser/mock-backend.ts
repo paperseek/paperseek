@@ -114,7 +114,7 @@ export function createState() {
 export type MockState = ReturnType<typeof createState>;
 
 function settingsPayload(state: MockState) {
-  return { connections: state.connections, sources: state.sourceSettings, defaults: state.defaults };
+  return { connections: state.connections, sources: state.sourceSettings, defaults: state.defaults, proxy: { hosts: [], scope: [] } };
 }
 function historyItems(state: MockState) {
   return Object.values(state.runs).map((run) => ({

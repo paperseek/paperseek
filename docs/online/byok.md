@@ -4,10 +4,10 @@ Select **Your own key** on [paperseek.app](https://paperseek.app/) to run tasks 
 
 ## Configuration steps
 
-1. Open the account menu at the bottom-left of the sidebar and select **Your own key**.
-2. Navigate to **Settings → Model service → Add connection**, select a provider and model, enter your API key, optionally test connectivity, and click **Save** (see [Models & ranking](../guide/models.md) for provider presets and protocol specifications).
+1. Open the account menu at the bottom-left of the sidebar (or **Settings → General → Service**) and select **Your own key**.
+2. Navigate to **Settings → Model service → Add connection**, select a provider and model (for dual-region providers such as Kimi, Alibaba Model Studio, Z.ai / Zhipu, SiliconFlow, and Volcengine / BytePlus, verify that **Site** matches your API key's console), enter your API key, and click **Save** (see [Models & ranking](../guide/models.md) for regional endpoints and protocol specifications).
 3. Navigate to **Settings → Data sources** and configure keys for the databases you plan to query:
-   - **No key required:** **arXiv**, **Crossref**, and **PaperHub** (top CS conferences) work without a data-source key.
+   - **No key required:** **arXiv**, **Crossref**, **DataCite**, **PaperHub** (top CS conferences), **NSSD**, and **Chinese Medical Journals** work without a data-source key.
    - **Key required in online BYOK:** Save your own key for **OpenAlex** ([free key](https://openalex.org/settings/api)), **PubMed** ([free NCBI key](https://www.ncbi.nlm.nih.gov/books/NBK25497/)), **Semantic Scholar**, **Google Scholar (Serper)**, **Web of Science**, or **Wanfang Data**.
 
 ::: info Separate credentials

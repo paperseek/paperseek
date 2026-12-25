@@ -2,20 +2,24 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping, Sequence
 from typing import Literal
 from urllib.parse import SplitResult, urlsplit
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from paperseek_core.verification.web import SEARCH_PROTOCOLS, SEARCH_ROUTES
 from paperseek_app.configuration import (
     DECISION_ROUTE_DEFAULTS,
     EMBEDDING_ROUTE_DEFAULTS,
+    LEGACY_EMBEDDING_ROUTE_DEFAULTS,
+    LEGACY_LLM_ROUTE_DEFAULTS,
+    LEGACY_RERANKER_ROUTE_DEFAULTS,
     LLM_ROUTE_DEFAULTS,
     RERANKER_ROUTE_DEFAULTS,
 )
 
-ConnectionKind = Literal["llm", "embedding", "reranker", "decision"]
+ConnectionKind = Literal["llm", "embedding", "reranker", "decision", "search"]
 PreRankingMode = Literal["local_fusion", "embedding_rerank", "decision"]
 ProxyScope = Literal["models", "ip_limited_sources", "other_sources"]
 PROXY_SCOPE_DEFAULT: tuple[ProxyScope, ...] = ("models", "ip_limited_sources", "other_sources")
@@ -43,6 +47,7 @@ class ConnectionInput(BaseModel):
     api_type: str = Field(default="", max_length=64)
     base_url: str = Field(default="", max_length=2048)
     model: str = Field(default="", max_length=256)
+    key_source: str = Field(default="", max_length=64)
     # None keeps the stored key only for the same provider and base URL. An empty string clears it.
     api_key: str | None = Field(default=None, max_length=4096, repr=False)
 
@@ -55,6 +60,10 @@ class DefaultsInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     search_llm: str | None = Field(default=None, max_length=64)
+    verification_llm: str | None = Field(default=None, max_length=64)
+    search: str | None = Field(default=None, max_length=64)
+    web_mode: Literal["manual", "automatic"] | None = None
+    web_scope: Literal["academic", "all"] | None = None
     review_llm: str | None = Field(default=None, max_length=64)
     pre_ranking: PreRankingMode | None = None
     embedding: str | None = Field(default=None, max_length=64)
@@ -101,6 +110,7 @@ class ConnectionOutput(BaseModel):
     base_url: str
     model: str
     has_key: bool
+    key_source: str = ""
     # The key's last four characters, so a saved key can be recognised without revealing it.
     key_hint: str = ""
     requires_key: bool
@@ -122,6 +132,10 @@ class SourceSettingOutput(BaseModel):
 class DefaultsOutput(BaseModel):
     search_llm: str
     review_llm: str
+    verification_llm: str = ""
+    search: str = ""
+    web_mode: Literal["manual", "automatic"] = "manual"
+    web_scope: Literal["academic", "all"] = "academic"
     pre_ranking: PreRankingMode
     embedding: str
     reranker: str
@@ -152,12 +166,96 @@ class SecretsClearOutput(BaseModel):
 
 
 
+def can_reuse_search(row: Mapping) -> bool:
+    """Only the original provider's native endpoint can use an LLM connection for web search."""
+    if row["kind"] != "llm" or row["provider"] not in ("openai", "deepseek"):
+        return False
+    base = SEARCH_ROUTES[row["provider"]][1]
+    return row["base_url"] == base or (row["provider"] == "deepseek" and row["base_url"] == base + "/v1")
+
+
+def search_default(rows: Sequence, selected: str) -> str:
+    dedicated = [str(row["id"]) for row in rows if row["kind"] == "search"]
+    reusable = [str(row["id"]) for row in rows if can_reuse_search(row)]
+    if selected in dedicated or selected in reusable:
+        return selected
+    if dedicated:
+        return dedicated[0]
+    return reusable[0] if len(reusable) == 1 else ""
+
+
+def _legacy_provider_table(kind: str) -> Mapping[str, tuple[str, ...]]:
+    tables: dict[str, Mapping[str, tuple[str, ...]]] = {
+        "llm": LEGACY_LLM_ROUTE_DEFAULTS,
+        "embedding": LEGACY_EMBEDDING_ROUTE_DEFAULTS,
+        "reranker": LEGACY_RERANKER_ROUTE_DEFAULTS,
+    }
+    return tables.get(kind, {})
+
+
+DEFAULT_KINDS: dict[str, ConnectionKind] = {
+    "search_llm": "llm",
+    "review_llm": "llm",
+    "verification_llm": "llm",
+    "search": "search",
+    "embedding": "embedding",
+    "reranker": "reranker",
+    "decision": "decision",
+}
+
+
+def replace_connection_defaults(
+    stored: dict[str, str],
+    active: Mapping[str, str],
+    rows: Sequence[Mapping],
+    deleted: Mapping,
+    replacement: str = "",
+) -> bool:
+    """Update stored defaults when deleting a connection; require a replacement only for same-kind roles."""
+    connection_id = str(deleted["id"])
+    kind = str(deleted["kind"])
+    roles = [name for name, role_kind in DEFAULT_KINDS.items() if role_kind == kind and active.get(name) == connection_id]
+    reused_search = kind == "llm" and active.get("search") == connection_id
+    if not roles and not reused_search:
+        return False
+    candidates = {str(item["id"]): item for item in rows if str(item["id"]) != connection_id}
+    if roles:
+        others = {cid: item for cid, item in candidates.items() if item["kind"] == kind}
+        valid = (
+            {cid: item for cid, item in candidates.items() if item["kind"] == "search" or can_reuse_search(item)}
+            if kind == "search" else others
+        )
+        if replacement:
+            if replacement not in valid:
+                raise SettingsError("connection_replacement_invalid")
+        elif others:
+            raise SettingsError("connection_in_use", 409)
+        for name in roles:
+            stored[name] = replacement
+        if reused_search:
+            chosen = others.get(replacement)
+            if chosen and can_reuse_search(chosen):
+                stored["search"] = replacement
+            else:
+                stored.pop("search", None)
+        return True
+    if replacement:
+        chosen = candidates.get(replacement)
+        if not chosen or not (chosen["kind"] == "search" or can_reuse_search(chosen)):
+            raise SettingsError("connection_replacement_invalid")
+        stored["search"] = replacement
+    else:
+        stored.pop("search", None)
+    return True
+
+
 def _provider_table(kind: str) -> Mapping[str, tuple[str, ...]]:
     tables: dict[str, Mapping[str, tuple[str, ...]]] = {
         "llm": LLM_ROUTE_DEFAULTS,
         "embedding": {key: value for key, value in EMBEDDING_ROUTE_DEFAULTS.items() if key != "local"},
         "reranker": {key: value for key, value in RERANKER_ROUTE_DEFAULTS.items() if key},
         "decision": DECISION_ROUTE_DEFAULTS,
+        "search": SEARCH_ROUTES,
     }
     return tables[kind]
 
@@ -178,7 +276,7 @@ def parse_model_base_url(value: str) -> SplitResult | None:
 def normalize_route(kind: str, provider: str, api_type: str, base_url: str, model: str) -> dict[str, str]:
     """Fill provider presets and reject endpoints a run would refuse."""
     provider = provider.strip().lower()
-    table = _provider_table(kind)
+    table = {**_legacy_provider_table(kind), **_provider_table(kind)}
     if provider not in table:
         raise SettingsError("connection_provider_unsupported")
     if kind == "llm":
@@ -197,6 +295,10 @@ def normalize_route(kind: str, provider: str, api_type: str, base_url: str, mode
     }
     if parse_model_base_url(route["base_url"]) is None:
         raise SettingsError("connection_base_url_invalid")
+    if kind == "search" and provider == "custom" and route["model"] not in SEARCH_PROTOCOLS:
+        raise SettingsError("connection_api_type_unsupported")
+    if kind == "search" and provider not in {"openai", "zhipu", "custom"}:
+        route["model"] = "search"
     if not route["model"]:
         raise SettingsError("connection_model_required")
     return route
@@ -207,5 +309,118 @@ def key_hint(key: str) -> str:
     return key[-4:] if len(key) >= 8 else ""
 
 
-def requires_key(kind: str, provider: str) -> bool:
-    return not (kind == "llm" and provider == "ollama")
+def requires_key(kind: str, provider: str, model: str = "") -> bool:
+    return provider != "ollama" and not (
+        kind == "search" and (provider == "searxng" or (provider == "custom" and model == "searxng"))
+    )
+
+# An encrypted link takes the place of an API key. NUL cannot occur in an HTTP credential.
+KEY_LINK = "\x00connection:"
+
+
+def key_source(value: str) -> str:
+    return value[len(KEY_LINK):] if value.startswith(KEY_LINK) else ""
+
+
+def connection_value(request: ConnectionInput, retained: str = "") -> str:
+    if request.key_source:
+        if request.api_key or "\x00" in request.key_source:
+            raise SettingsError("connection_key_required")
+        return KEY_LINK + request.key_source
+    if request.api_key is None:
+        return retained
+    if "\x00" in request.api_key:
+        raise SettingsError("connection_key_required")
+    return request.api_key.strip()
+
+
+DUAL_SITE_ENDPOINTS: dict[str, dict[str, dict[str, str]]] = {
+    "moonshot": {
+        "cn": {"llm": "https://api.moonshot.cn/v1"},
+        "intl": {"llm": "https://api.moonshot.ai/v1"},
+    },
+    "dashscope": {
+        "cn": {
+            "llm": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+            "embedding": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+            "reranker": "https://dashscope.aliyuncs.com/compatible-api/v1",
+            "decision": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+        },
+        "intl": {
+            "llm": "https://dashscope-intl.aliyuncs.com/compatible-mode/v1",
+            "embedding": "https://dashscope-intl.aliyuncs.com/compatible-mode/v1",
+            "reranker": "https://dashscope-intl.aliyuncs.com/compatible-api/v1",
+            "decision": "https://dashscope-intl.aliyuncs.com/compatible-mode/v1",
+        },
+    },
+    "zhipu": {
+        "cn": {
+            "llm": "https://open.bigmodel.cn/api/paas/v4",
+            "embedding": "https://open.bigmodel.cn/api/paas/v4",
+            "search": "https://open.bigmodel.cn/api/paas/v4",
+        },
+        "intl": {
+            "llm": "https://api.z.ai/api/paas/v4",
+            "embedding": "https://api.z.ai/api/paas/v4",
+        },
+    },
+    "siliconflow": {
+        "cn": {
+            "llm": "https://api.siliconflow.cn/v1",
+            "embedding": "https://api.siliconflow.cn/v1",
+            "reranker": "https://api.siliconflow.cn/v1",
+            "decision": "https://api.siliconflow.cn/v1",
+        },
+        "intl": {
+            "llm": "https://api.siliconflow.com/v1",
+            "embedding": "https://api.siliconflow.com/v1",
+            "reranker": "https://api.siliconflow.com/v1",
+        },
+    },
+    "volcengine": {
+        "cn": {
+            "llm": "https://ark.cn-beijing.volces.com/api/v3",
+            "embedding": "https://ark.cn-beijing.volces.com/api/v3",
+        },
+        "intl": {
+            "llm": "https://ark.ap-southeast.bytepluses.com/api/v3",
+        },
+    },
+}
+
+
+def official_endpoint_site(provider: str, role: str, base_url: str) -> str:
+    """Identify the official regional site of an endpoint, or empty string for custom endpoints."""
+    if provider in {"custom", "ollama", "searxng"}:
+        return ""
+    sites = DUAL_SITE_ENDPOINTS.get(provider)
+    if sites:
+        for site, by_role in sites.items():
+            if by_role.get(role) == base_url:
+                return site
+        return ""
+    defaults = {**_legacy_provider_table(role), **_provider_table(role)}.get(provider)
+    if not defaults:
+        return ""
+    base = defaults[1]
+    if base_url == base or (provider == "deepseek" and base_url == base + "/v1"):
+        return "default"
+    return ""
+
+
+def resolve_connection_key(kind: str, route: Mapping, value: str,
+                           lookup: Callable[[str], tuple[Mapping, str]]) -> str:
+    """Resolve one hop in the same workspace. Validate both endpoints again on every use."""
+    source = key_source(value)
+    if not source:
+        return value
+    saved, secret = lookup(source)
+    provider = str(route["provider"])
+    route_site = official_endpoint_site(provider, kind, str(route["base_url"]))
+    saved_site = (
+        official_endpoint_site(provider, str(saved["kind"]), str(saved["base_url"]))
+        if saved["provider"] == provider else ""
+    )
+    if not secret or key_source(secret) or not route_site or route_site != saved_site:
+        raise SettingsError("connection_key_required")
+    return secret

@@ -6,10 +6,10 @@
     </picture>
   </h1>
   <p><strong>从问题出发，找到研究的线索。</strong></p>
-  <p>开源学术文献检索、文献计量分析与基于摘要的综述生成工具。</p>
+  <p>开源学术文献检索、参考文献核验、文献计量分析与基于摘要的综述生成工具。</p>
   <p>
     <a href="LICENSE"><img alt="Apache 2.0 许可" src="https://img.shields.io/badge/license-Apache%202.0-171717?style=flat-square"></a>
-    <img alt="版本 1.1.2" src="https://img.shields.io/badge/version-1.1.2-171717?style=flat-square">
+    <img alt="版本 1.1.3" src="https://img.shields.io/badge/version-1.1.3-171717?style=flat-square">
     <img alt="Python 3.12+" src="https://img.shields.io/badge/python-3.12%2B-171717?style=flat-square">
     <img alt="Vue 3" src="https://img.shields.io/badge/frontend-Vue%203-171717?style=flat-square">
     <a href="https://modelscope.cn/studios/HongMingfeng/PaperSeek"><img alt="在魔搭体验" src="https://img.shields.io/endpoint?url=https%3A%2F%2Fapi.paperseek.app%2Fbadges%2Fmodelscope.json&style=flat-square"></a>
@@ -21,7 +21,7 @@
 
 [![PaperSeek：从问题出发，找到研究的线索](docs/public/images/readme-banner-zh.png)](https://paperseek.app/)
 
-PaperSeek 是一款面向学术调研场景的开源文献研究工作区。输入自然语言研究问题后，系统会自动拆解检索意图并多轮迭代检索式，从指定的学术数据库中召回候选文献（OpenAlex 支持引用链扩展），再由语言模型逐篇评估相关度并生成排序理由。在统一工作区中，用户可按期刊分区与会议录用标签筛选结果、导出至文献管理软件，对召回候选集执行文献计量统计，或基于摘要证据生成带引文溯源的综述草稿。
+PaperSeek 是一款面向学术调研场景的开源文献研究工作区。输入自然语言研究问题后，系统会自动拆解检索意图并多轮迭代检索式，从指定的学术数据库中召回候选文献（OpenAlex 支持引用链扩展），再由语言模型逐篇评估相关度并生成排序理由。在统一工作区中，用户可按期刊分区与会议录用标签筛选结果、批量核验参考文献题录真伪、导出至文献管理软件，对召回候选集执行文献计量统计，或基于摘要证据生成带引文溯源的综述草稿。
 
 支持在本地计算机或服务器部署社区版（无需注册账号，支持接入主流大模型 API 或本地 Ollama），也可直接访问 [PaperSeek 在线版](https://paperseek.app/)。除 Web 界面外，同时提供命令行（CLI）、HTTP API、MCP 服务与 Agent Skill。
 
@@ -46,7 +46,8 @@ PaperSeek 是一款面向学术调研场景的开源文献研究工作区。输�
 - **自然语言检索规划**：使用中文或英文描述研究对象、方法、群体或研究问题，系统自动构建符合目标数据库语法的检索式，并根据返回结果多轮调整检索范围。
 - **检索过程可观测**：实时展示每轮检索式、数据源命中数、引用扩展进度与模型评分批次，所有记录均持久化保存以供复查。
 - **12 个中英文学术数据源**：集成 OpenAlex、arXiv、Crossref、DataCite、Semantic Scholar、PubMed、Google Scholar（通过 Serper）、计算机顶会（PaperHub + OpenReview）、Web of Science Starter，以及万方数据、国家哲学社会科学学术期刊数据库、中华医学期刊库。
-- **多模型协议与预设**：内置 DeepSeek、阿里云百炼（DashScope）、硅基流动（SiliconFlow）、Moonshot、智谱、火山引擎、腾讯混元、百度千帆、魔搭、中国科技云、OpenAI、Anthropic、Google Gemini、OpenRouter 及本地 Ollama 等服务商预设。
+- **多模型协议与双站点预设**：内置 DeepSeek、阿里云百炼（千问）、硅基流动（SiliconFlow）、月之暗面（Kimi）、智谱 AI（GLM）、火山方舟（豆包）、腾讯混元、百度千帆、魔搭社区、OpenAI、Anthropic（Claude）、Google Gemini、OpenRouter、NVIDIA NIM 及本地 Ollama 等预设；支持**中国站 / 国际站**独立密钥切换，并可按文献检索、文献核验、综述写作分别指定默认模型。
+- **跨数据库文献核验**：支持粘贴引文或导入 BibTeX、RIS、Excel、CSV（社区版单批最多 500 条），跨 Crossref、DataCite、arXiv、PubMed、OpenAlex、Semantic Scholar、国家哲社科与万方数据核对标识符与书目字段，支持可选 AI 辅助、联网补查、状态胶囊筛选及双模式 BibTeX / CSV / JSON 导出。
 - **期刊分区、会议录用与开放获取链接**：结果自动匹配中科院分区、JCR 分区与影响因子、CCF 推荐目录、北大核心与 CSSCI，以及顶会 Oral / Spotlight / Poster 标签；配置联系邮箱后可通过 Unpaywall 查询合法开放获取 PDF 链接。
 - **标准题录格式导出**：支持将全量或所选结果导出为 BibTeX、RIS、CSV 或 JSON，可直接导入 Zotero、EndNote、JabRef。
 
@@ -57,12 +58,12 @@ PaperSeek 是一款面向学术调研场景的开源文献研究工作区。输�
 环境要求：**Python 3.12 或更高版本**。安装包已内置前端静态资源，运行无需安装 Node.js。
 
 ```sh
-python -m pip install "paperseek==1.1.2"
+python -m pip install "paperseek==1.1.3"
 paperseek serve
 ```
 
 1. 在浏览器中访问 [http://127.0.0.1:8765](http://127.0.0.1:8765)（社区版无需注册账号）。
-2. 打开左下角 **设置 → 模型 API → 添加连接**，选择模型服务商（或本地 **Ollama**），填写 API Key 并点击 **保存**。
+2. 打开左下角 **设置 → 模型服务 → 添加连接**，选择模型服务商（或本地 **Ollama**），填写 API Key 并点击 **保存**。
 3. 进入左侧 **文献检索**，选择数据源（如无需配置密钥的 **OpenAlex**、**arXiv** 或 **国家哲学社会科学学术期刊数据库**），输入研究问题并开始检索。
 
 ### 方式二：通过 Docker Compose 部署
@@ -71,14 +72,14 @@ paperseek serve
 git clone https://github.com/paperseek/paperseek.git
 cd paperseek
 cp .env.example .env
-PAPERSEEK_VERSION=1.1.2 docker compose up -d
+PAPERSEEK_VERSION=1.1.3 docker compose up -d
 ```
 
 Windows PowerShell 环境：
 
 ```powershell
 Copy-Item .env.example .env
-$env:PAPERSEEK_VERSION = "1.1.2"
+$env:PAPERSEEK_VERSION = "1.1.3"
 docker compose up -d
 ```
 
@@ -143,16 +144,16 @@ Python 包位于 `backend/` 目录；如需修改 `web/` 目录下的前端源�
 | 中华医学期刊库 | 中华医学会系列期刊题录与摘要 | 无需密钥 |
 
 - **中文数据库查询规划**：检索万方数据、国家哲学社会科学学术期刊数据库和中华医学期刊库时，系统统一采用中文学术术语构建检索计划与检索式。
-- **多密钥轮询与网络代理**：OpenAlex 与 Serper 支持配置多个密钥自动轮换；如网络环境访问外部模型或数据源受限，可在 **设置 → 通用 → 网络代理** 中配置 HTTP(S) 代理。
+- **多密钥轮询与网络代理**：OpenAlex 与 Serper 支持配置多个密钥自动轮换；如网络环境访问外部模型或数据源受限，可在 **设置 → 通用设置 → 网络代理** 中配置 HTTP(S) 代理。
 - 详细配置与密钥申请地址参见[数据源指南](https://docs.paperseek.app/zh/guide/sources)。
 
 ## 模型与排序
 
-主语言模型（LLM）负责检索式规划、相关性评分与综述撰写。添加连接时请按服务商接口规范选择对应协议：
+主语言模型（LLM）负责检索式规划、相关性评分、可选的引文核验辅助与综述撰写（可在 **设置 → 模型服务** 中按不同任务分别指定默认模型）。添加连接时请按服务商接口规范选择对应协议：
 
 | 协议名称 | 配置值 | 适用服务商示例 |
 | --- | --- | --- |
-| OpenAI 兼容 Chat Completions | `openai_chat` | DeepSeek、硅基流动、阿里云百炼、Moonshot、智谱、火山引擎、魔搭、OpenRouter、Gemini 兼容接口、本地 Ollama / vLLM 等 |
+| OpenAI 兼容 Chat Completions | `openai_chat` | DeepSeek、硅基流动、阿里云百炼（千问）、月之暗面（Kimi）、智谱 AI（GLM）、火山方舟（豆包）、魔搭社区、OpenRouter、Gemini 兼容接口、本地 Ollama / vLLM 等 |
 | OpenAI Responses | `openai_responses` | OpenAI 官方 `/v1/responses` 接口 |
 | Anthropic Messages | `anthropic_messages` | Anthropic Claude 官方接口及兼容 Anthropic 协议的服务 |
 
@@ -160,17 +161,17 @@ Python 包位于 `backend/` 目录；如需修改 `web/` 目录下的前端源�
 
 - **本地融合（默认）**：结合词项匹配、本地哈希语义特征与多路召回名次，无需配置额外接口。
 - **Embedding + Rerank**：调用外部向量模型及可选的重排序模型进行稠密语义筛选。
-- **System One 决策（如 Jev）**：调用 TypeSafe Jev（`jev-latest`）或硅基流动决策模型（如 `SemIf`），对最多 2 倍预算的候选集执行快速初筛，再交由主模型评分。
+- **Decision（如 Jev）**：调用 TypeSafe Jev（`jev-1.16.0`）或硅基流动决策模型（如 `SemIf`），对最多 2 倍预算的候选集执行快速初筛，再交由主模型评分。
 
 详细配置说明参见[模型与排序指南](https://docs.paperseek.app/zh/guide/models)。
 
 ## 文献核验
 
-从侧栏打开**文献核验**（`/verification`）。可逐行粘贴 APA、MLA、Chicago、GB/T 7714、Vancouver 或 AMA 引文，粘贴 BibTeX，或导入 TXT、BibTeX、RIS、CSV、TSV 和 Excel（.xlsx）文件。每批最多 500 条、5 MiB。表格一行一条，可使用完整引文列，也可将题名、作者、年份、DOI 等分列填写。选择工作表或引文列后，先预览并修正解析结果，再开始核验。
+从侧栏打开**文献核验**（`/verification`）。可逐行粘贴 APA、MLA、Chicago、GB/T 7714、Vancouver 或 AMA 引文，粘贴 BibTeX，或点击 / 拖拽导入 TXT、BibTeX、RIS、CSV、TSV 和 Excel（`.xlsx`）文件（单文件上限 5 MiB；社区版每批最多 500 条，在线版每批最多 100 条）。表格可使用单列完整引文，也可将题名、作者、年份、DOI 等分列填写；支持切换工作表与引文列，并在启动前预览与手动修正解析字段。
 
-DOI 由 Crossref 和 DataCite 查询，arXiv 编号和 PMID 分别由 arXiv、PubMed 查询。按题名检索时，还会根据语种和文献类型选择 OpenAlex、Semantic Scholar、NSSD 和万方（需配置密钥）。展开每条结果可比较原引文与各来源记录，并查看证据链接。即使通过题名找回正确文献，系统也会保留错误标识符指向的记录。
+系统通过 Crossref、DataCite 与 `doi.org` 核查 DOI，通过 arXiv 与 PubMed 核查 arXiv 编号和 PMID，并按语种与文献类型组合查询 OpenAlex、Semantic Scholar、国家哲社科与万方数据（需配置密钥）。同 DOI 的跨源记录会自动互补合并，严格区分正式卷期年与在线发表年（Online First），且在题名补查召回文献时保留错误标识符的冲突证据。
 
-可选择将难以识别的引文原文交给默认模型解析。核验期间可暂停、继续或重试。离开页面前，请将结果导出为 CSV 或 JSON。
+核验任务在服务端后台持久化执行并逐条写入核验历史，切换模块或关闭页面不会中断进度。支持按批开启 **AI 辅助**（非标引文提取与作者/刊名异写判同）和**联网核验**（可复用 OpenAI / DeepSeek 官方连接或接入 Tavily、Brave、Exa、智谱、Serper、SearXNG），点击三色统计胶囊快速过滤结果、暂停期间直接修正待核验条目，并支持导出 **BibTeX（仅已核实）**、**BibTeX（全部条目）**、**CSV** 或 **JSON**。详见[文献核验指南](https://docs.paperseek.app/zh/guide/verification)。
 
 ## 文献计量与综述
 
@@ -195,7 +196,7 @@ CLI 共提供 6 个子命令：`serve`、`worker`、`search`、`doctor`、`migra
 在同一 Python 环境中安装版本一致的 `paperseek-mcp`，即可接入 Claude Desktop、Cursor、VS Code、Windsurf 等 MCP 客户端：
 
 ```sh
-python -m pip install "paperseek-mcp==1.1.2"
+python -m pip install "paperseek-mcp==1.1.3"
 paperseek-mcp --transport stdio
 ```
 
@@ -218,7 +219,7 @@ paperseek-mcp --transport stdio
 | 对比项 | 社区版（Community） | 在线版（PaperSeek Online） |
 | --- | --- | --- |
 | 运行环境 | 本地计算机或自有服务器 | [paperseek.app](https://paperseek.app/) 托管服务 |
-| 账号要求 | 无需账号 | 保存历史、计量与综述需登录（未登录支持使用自带密钥执行单次临时检索） |
+| 账号要求 | 无需账号 | 保存历史、文献核验、计量与综述需登录（未登录支持使用自带密钥执行单次临时检索） |
 | 模型接入 | 用户自行配置的 API Key 或本地/局域网模型（Ollama、vLLM 等） | **PaperSeek 服务**（公测期间每日 20 免费积分）或**自带密钥**（限公网接口） |
 | 数据存储 | 本地 SQLite 数据库与文件（`~/.paperseek/`） | 按账户隔离的云端存储 |
 
@@ -226,9 +227,10 @@ paperseek-mcp --transport stdio
 
 ## 1.1.x 版本更新
 
-- **文献核验**支持粘贴引文和导入 BibTeX、RIS、Excel、CSV 等文件。逐条比对标识符、题名、作者和出处，导出 CSV 或 JSON。[查看使用指南](https://docs.paperseek.app/zh/guide/verification)。
-- **DataCite** 可检索有 DOI 的数据集、软件、报告和论文。同义词组内匹配任一词，同时保留每个必选概念。
-- **检索与补全**会控制 OpenAlex 语义查询的长度，在生成排序理由时优先补全高分文献的元数据，并显示补全进度。
+- **文献核验（`1.1.0`–`1.1.3`）**：支持粘贴引文或拖拽导入 BibTeX、RIS、Excel、CSV 等文件，在服务端后台持久化执行批次核验（社区版每批最多 500 条，在线版 100 条）。支持同 DOI 多源证据合并、正式卷期年与在线发表年区分、按批启用 AI 辅助与联网核验、三色状态胶囊快捷筛选，以及 **BibTeX（仅已核实 / 全部条目）**、CSV、JSON 导出。[查看使用指南](https://docs.paperseek.app/zh/guide/verification)。
+- **国内外双站点模型预设与分任务默认配置（`1.1.3`）**：月之暗面（Kimi）、阿里云百炼（千问）、智谱 AI（GLM）、硅基流动与火山方舟（豆包）支持**中国站 / 国际站**独立密钥切换；通过统一的五标签连接面板管理模型与搜索服务，并按文献检索、文献核验、综述写作分别指定默认模型。
+- **深色模式与交互防误触（`1.1.3`）**：工作区新增 **浅色 / 深色 / 跟随系统** 外观主题切换，并为弹窗与侧边配置抽屉加入选字防误关及未保存修改保护。
+- **DataCite 数据源与跨语种检索优化（`1.1.0`–`1.1.2`）**：新增 DataCite 数据集、软件、报告与论文检索；跨文字体系检索时避免因中英文标题词面差异过度收窄范围，并在生成排序理由时优先补全高分文献元数据。
 
 从 1.0 版升级前请备份数据目录。安装 MCP 的用户请同时更新两个包。详见[升级指南](https://docs.paperseek.app/zh/self-hosting/upgrade)和[更新日志](https://docs.paperseek.app/zh/changelog)。
 
@@ -238,7 +240,7 @@ paperseek-mcp --transport stdio
 | --- | --- |
 | [本地快速开始](https://docs.paperseek.app/zh/get-started/local) | [模型与排序](https://docs.paperseek.app/zh/guide/models) |
 | [文献检索](https://docs.paperseek.app/zh/guide/search) | [数据源配置](https://docs.paperseek.app/zh/guide/sources) |
-| [结果与历史](https://docs.paperseek.app/zh/guide/results) | [部署与运维](https://docs.paperseek.app/zh/self-hosting/) |
+| [结果与历史](https://docs.paperseek.app/zh/guide/results) · [文献核验](https://docs.paperseek.app/zh/guide/verification) | [部署与运维](https://docs.paperseek.app/zh/self-hosting/) |
 | [文献计量](https://docs.paperseek.app/zh/guide/bibliometrics) · [引用图谱](https://docs.paperseek.app/zh/guide/citation-map) | [配置参考](https://docs.paperseek.app/zh/reference/configuration) |
 | [文献综述（实验性）](https://docs.paperseek.app/zh/guide/reviews) | [故障排查](https://docs.paperseek.app/zh/reference/troubleshooting) |
 
@@ -290,6 +292,7 @@ PaperSeek 基于 Python、FastAPI、httpx、Vue 3 与 Vite 构建，文档站使
 - [paper-preflight](https://github.com/Fanglei-Liu/paper-preflight)：参考了标识符直查、题名补查和同名文献消歧的做法。
 - [refaudit](https://github.com/uw-share-lab/refaudit)：启发了对未找到记录和服务不可用的区分，以及标识符冲突证据的保留。
 - [AnyStyle](https://github.com/inukshuk/anystyle)：参考了引文字段解析与规范化分步处理的做法。
+- [@lobehub/icons-static-svg](https://github.com/lobehub/lobe-icons)（MIT）：提供模型与搜索服务商单色矢量图标。
 
 第三方依赖与署名说明参见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 

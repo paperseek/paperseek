@@ -73,6 +73,7 @@ def year_of(value: str) -> str:
 
 
 def _medical(body: str) -> dict[str, str] | None:
+    body = re.sub(r"\.\s+Epub\s+\d{4}(?:\s+[A-Za-z]{3,9}(?:\s+\d{1,2})?)?$", "", body, flags=re.I)
     coordinate = re.search(
         r"\.\s+((?:19|20)\d{2})(?:\s+[A-Za-z]{3,9}(?:\s+\d{1,2})?)?\s*;\s*"
         r"(\d{1,4})(?:\s*\(([^)]+)\))?\s*:\s*([a-z]?\d+(?:\s*[-–—]\s*[a-z]?\d+)?)$", body, re.I,
@@ -139,12 +140,15 @@ def parse_line(raw: str, row: int, style: Style = "auto") -> Reference:
             title = body
         uncertain = True
     tail = tail.strip(" .。,:;")
+    tail = re.sub(r"\.\s+Advance online publication$", "", tail, flags=re.I)
     venue = re.split(r",|。|\s+\d|\s+\(\d", tail, maxsplit=1)[0].strip(" .") if tail else ""
     if venue and (venue[0].isdigit() or venue.startswith("(")):
         venue = ""
     locator = re.search(r"(?:^|[,\s])(?:vol\.\s*)?(\d{1,4})(?:\s*\((\d+)\)|,\s*no\.\s*(\d+))?\s*"
                         r"(?:[:,]|\([^)]{0,40}\d{4}\))", YEAR.sub("", tail) if marker else tail, re.I)
     pages = re.search(r"\b(\d{1,6}\s*[-–—]\s*\d{1,6})\b", tail)
+    if not pages and locator and locator[0].endswith(":"):
+        pages = re.search(r":\s*([a-z]?\d{1,9})$", tail, re.I)
     title = title.strip(' ."“”。,;')
     return Reference(row=row, raw=raw, style=style, authors=authors.strip(" .,;。()"), title=title, year=year,
                      venue=venue, kind=kind, volume=locator[1] if locator and locator[1] != year else "",

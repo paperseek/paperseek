@@ -67,7 +67,11 @@ def create_lookup(factory: Callable[[str], SourcePort | None]) -> Lookup:
             query = f"id:{value}"
         elif name == "arxiv":
             query = 'ti:"' + re.sub(r'["\\]', ' ', query) + '"'
-        result = await source.search(SourceSearchRequest(query=query, limit=5))
+        request = SourceSearchRequest(query=query, limit=5)
+        if isinstance(source, CrossrefSource):
+            result = await source.search(request, include_issue_dates=True)
+        else:
+            result = await source.search(request)
         if result.warnings and not result.hits or result.metadata.total and not result.hits:
             raise ValueError("Incomplete search")
         if field == "arxiv":

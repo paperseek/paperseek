@@ -70,7 +70,9 @@ for (const width of [390, 1440]) {
     await expect(page.getByTestId("result-card").first()).toBeVisible();
     expect(await noHorizontalOverflow(page)).toBe(true);
     await page.goto("/settings/models");
-    await expect(page.locator(".table-wrap")).toBeVisible();
+    await expect(page.getByRole("region", { name: "模型连接" }).locator(".table-wrap")).toBeVisible();
+    const table = page.locator(".settings-table").first();
+    expect(await table.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
     expect(await noHorizontalOverflow(page)).toBe(true);
     if (width < 900) {
       await expect(page.locator(".app > .sb")).toHaveCount(0);
@@ -97,4 +99,25 @@ test("a long sidebar history scrolls instead of squeezing its rows", async ({ pa
   const heights = await rows.evaluateAll((items) => items.map((item) => item.getBoundingClientRect().height));
   expect(Math.min(...heights)).toBeGreaterThanOrEqual(28);
   expect(await page.locator(".sb-scroll").evaluate((list) => list.scrollHeight > list.clientHeight)).toBe(true);
+});
+
+test("appearance menu toggles dark mode and sidebar docs link opens get-started in the active language", async ({ page }) => {
+  await open(page, "/search");
+  const nav = page.getByRole("navigation", { name: "模块" });
+  await expect(nav.getByRole("link")).toHaveText(["文献检索", "文献计量", "文献核验", /文献综述/]);
+  const docs = page.getByRole("link", { name: "文档与帮助" });
+  await expect(docs).toHaveAttribute("href", "https://docs.paperseek.app/zh/get-started/");
+  await nav.getByRole("link", { name: "文献核验" }).click();
+  await expect(docs).toHaveAttribute("href", "https://docs.paperseek.app/zh/get-started/");
+
+  await page.getByRole("button", { name: "外观" }).click();
+  await page.getByRole("menuitemradio", { name: "深色" }).click();
+  await expect(page.locator("html")).toHaveClass(/dark/);
+  await expect(page.locator(".sb-brand img")).toHaveAttribute("src", "/paperseek-lockup-dark.svg");
+
+  await page.reload();
+  await expect(page.locator("html")).toHaveClass(/dark/);
+  await page.getByRole("button", { name: "界面语言" }).click();
+  await page.getByRole("menuitemradio", { name: "English" }).click();
+  await expect(page.getByRole("link", { name: "Docs & help" })).toHaveAttribute("href", "https://docs.paperseek.app/get-started/");
 });

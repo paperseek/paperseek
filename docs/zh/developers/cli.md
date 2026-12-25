@@ -81,4 +81,4 @@ paperseek doctor --database /data/paperseek/paperseek.db --json
 paperseek serve --database /data/paperseek/paperseek.db --port 8765
 ```
 
-分离部署 `serve --no-worker` 与独立 `paperseek worker` 的方式参见[部署与运维](../self-hosting/index.md)；`0.2.x` 数据迁移命令参见[升级至 1.1.2](../self-hosting/upgrade.md)。
+分离部署 `serve --no-worker` 与独立 `paperseek worker` 的方式参见[部署与运维](../self-hosting/index.md)；`0.2.x` 数据迁移命令参见[升级至 1.1.3](../self-hosting/upgrade.md)。

@@ -15,13 +15,13 @@ const sections: SidebarSection[] = [
   ]],
   ['User guides', '使用指南', [
     ['Overview', '概览', 'guide/'],
-    ['Research workflow', '检索工作流', [
+    ['Core features', '核心功能', [
       ['Search', '文献检索', 'guide/search'],
       ['Results & history', '结果与历史', 'guide/results'],
       ['Citation maps', '引用图谱', 'guide/citation-map'],
       ['Bibliometrics', '文献计量', 'guide/bibliometrics'],
-      ['Reviews · Experimental', '综述 · 实验性', 'guide/reviews'],
       ['Reference Verification', '文献核验', 'guide/verification'],
+      ['Reviews · Experimental', '综述 · 实验性', 'guide/reviews'],
     ]],
     ['Setup', '配置', [
       ['Data sources', '数据源', 'guide/sources'],
@@ -38,7 +38,7 @@ const sections: SidebarSection[] = [
   ]],
   ['Self-hosting', '自部署', [
     ['Deployment', '部署与运维', 'self-hosting/'],
-    ['Upgrade to 1.1.2', '升级至 1.1.2', 'self-hosting/upgrade']
+    ['Upgrade to 1.1.3', '升级至 1.1.3', 'self-hosting/upgrade']
   ]],
   ['Developers', '开发者', [
     ['Integrations', '集成接口', [

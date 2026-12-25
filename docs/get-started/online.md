@@ -40,5 +40,6 @@ Switch to the **Results** tab once execution completes:
 ## Next steps
 
 - [Search the literature](../guide/search.md) — question formulation, search budgets, and field filters.
+- [Reference Verification](../guide/verification.md) — batch-check pasted citations or spreadsheets and export verified BibTeX, CSV, or JSON reports.
 - [Your own keys](../online/byok.md) — configure your own LLM and data-source API keys to run tasks without spending credits.
 - [Service & credits](../online/credits.md) — credit rates, refunds on failed or cancelled tasks, and daily refill rules.

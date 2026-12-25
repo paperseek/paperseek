@@ -25,7 +25,7 @@ PaperSeek `1.0` uses a **modular monolith with a durable task executor**, separa
 - **`paperseek_core`** implements query planning, multi-lane retrieval, candidate fusion, citation expansion, pre-ranking, LLM scoring, review drafting, and HTTP clients (`httpx` + `Pydantic`). It does not depend on FastAPI, user authentication, or SQLite.
 - **`paperseek_app`** coordinates run submission, worker leases, cancellation, checkpoints, and queries through explicit storage ports.
 - **`paperseek_community`** supplies SQLite repositories (with Alembic migrations), local file artifacts, credential encryption, FastAPI routes, and the six-command CLI. The published `paperseek` wheel bundles `paperseek_core`, `paperseek_app`, `paperseek_community`, and the prebuilt `web/` assets.
-- **`paperseek-mcp`** is a separate, version-matched package (`"paperseek==1.1.2"`) exposing MCP tools over `paperseek_app`.
+- **`paperseek-mcp`** is a separate, version-matched package (`"paperseek==1.1.3"`) exposing MCP tools over `paperseek_app`.
 
 ### Durable run lifecycle
 
@@ -87,6 +87,7 @@ Feature ownership in `backend/tests/behavior/`:
 | Retrieval, sources & ranking | `test_query_*`, `test_search_*`, `test_candidate_selection.py`, `test_ranking.py`, `test_source_http.py`, `test_model_http.py`, `test_http_retry.py` |
 | Review evidence & generation | `test_review_evidence.py`, `test_review_planning.py`, `test_review_generation.py`, `test_review_selection.py`, `test_review_output.py` |
 | Review persistence & HTTP | `test_review_storage.py`, `test_review_api.py` |
+| Reference verification & persistence | `test_verification*.py` |
 | Run lifecycle & results | `test_run_*`, `test_worker.py`, `test_results.py`, `test_bibliometrics.py` |
 
 Assert user-meaningful outcomes (request payloads, ranking order, access enforcement, data retention) rather than exact display copy or private function names. Run targeted modules during iteration:
@@ -114,10 +115,10 @@ cd web
 npx playwright test --config playwright.docs.config.ts
 ```
 
-- Update both `docs/` and `docs/zh/`. Run `npm run docs:check` to check the page pairs, published URL destinations and release pins (`1.1.2`).
+- Update both `docs/` and `docs/zh/`. Run `npm run docs:check` to check the page pairs, published URL destinations and release pins (`1.1.3`).
 - **Writing conventions:**
   - Use task-oriented headings and concise technical prose with concrete commands and configuration examples (including `macOS / Linux` and `Windows PowerShell` tabs where shell syntax differs).
-  - Match UI labels defined in `web/src/locales/ui.ts` (for example, **Settings → Model APIs** in Community, **Settings → Model service** online, and search budgets **Auto / Fast / Balanced / Deep / Exhaustive**).
+  - Match UI labels defined in `web/src/locales/ui.ts` (for example, **Settings → Model service**, and search budgets **Auto / Fast / Balanced / Deep / Exhaustive**).
   - State feature scope where relevant (for example, bibliometrics analyzes the retrieved candidate pool, and reviews synthesize available abstracts rather than full-text PDFs).
 - Link directly to current pages in both languages. After moving a published page, update every internal link and preserve the original public URL in `docs/.vitepress/redirects.mjs`. The docs browser tests check built links, section IDs, and assets.
 

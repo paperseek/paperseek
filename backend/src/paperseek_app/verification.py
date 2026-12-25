@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import asyncio
+from contextlib import nullcontext
+from hashlib import sha256
 from collections.abc import Callable, Awaitable
 from typing import Any, Literal
 from uuid import UUID
@@ -9,24 +11,100 @@ from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 
-from paperseek_app.verification_history import register_verification_history
+from paperseek_app.verification_history import (
+    VerificationCreate, VerificationProgress, VerificationSummary, create_record, register_verification_history,
+)
 from paperseek_core.models import CoreModel
-from paperseek_core.verification.engine import VerificationResult
-from paperseek_core.verification.imports import MAX_BYTES, VerificationPreview, preview
+from paperseek_core.verification.engine import VerificationResult, WebSelection
+from paperseek_core.verification.web import SearchUnavailable
+from paperseek_core.verification.imports import MAX_BYTES, MAX_ROWS, VerificationPreview, preview
 from paperseek_core.verification.parse import Reference, Style
 
 
 class VerificationRequest(CoreModel):
     reference: Reference
     use_model: bool = False
+    supplement: bool = False
     record_id: UUID | None = None
+
+
+class VerificationJob(VerificationCreate):
+    record_id: UUID | None = None
+    use_web: bool = False
+    retry: bool = False
+    confirm_web_change: bool = False
+
+
+def web_selection(mode, connection, route, scope, original=None):
+    # Pin the endpoint without persisting URLs, query parameters or credentials.
+    selected = WebSelection(mode=mode, connection=connection, provider=route["provider"], model=route["model"],
+                            scope=scope, endpoint_hash=sha256(route["base_url"].encode()).hexdigest())
+    if original and original != selected:
+        raise SearchUnavailable("web_changed")
+    return selected
+
+
+def needs_web(result: VerificationResult) -> bool:
+    if result.web or result.verdict == "parse_failed":
+        return False
+    best = result.candidates[0] if result.candidates else None
+    if result.verdict == "identifier_only" and best and best.doi:
+        return False
+    return result.verdict != "verified" or bool(best and (best.missing or not (best.doi or best.arxiv or best.pmid)))
+
+
+class VerificationJobs:
+    """One task per saved batch in the API process. The database owns completed evidence."""
+
+    def __init__(self):
+        self.tasks: dict[str, asyncio.Task] = {}
+        self.states: dict[str, VerificationProgress] = {}
+
+    def progress(self, identity):
+        state = self.states.get(identity)
+        return state.model_copy(deep=True) if state else None
+
+    def start(self, identity, payload, run):
+        if identity in self.tasks:
+            return
+        state = VerificationProgress(use_web=payload.use_web)
+        self.states[identity] = state
+
+        def finished(task):
+            self.tasks.pop(identity, None)
+            state.running = False
+            state.active = None
+            if not task.cancelled() and task.exception():
+                state.error = "failedCheck"
+            if task.cancelled() or state.error or state.failed:
+                def expire():
+                    if self.states.get(identity) is state:
+                        self.states.pop(identity)
+                asyncio.get_running_loop().call_later(86400, expire)
+            else:
+                self.states.pop(identity, None)
+
+        task = asyncio.create_task(run(state))
+        self.tasks[identity] = task
+        task.add_done_callback(finished)
+
+    async def pause(self, identity):
+        task = self.tasks.get(identity)
+        if task:
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
+
+    async def close(self):
+        await asyncio.gather(*(self.pause(key) for key in list(self.tasks)))
 
 
 def register_verification_routes(
     app: FastAPI, context: Callable, check: Callable[[Any, VerificationRequest], Awaitable[VerificationResult]],
-    history: Callable,
+    history: Callable, *, max_rows: int = MAX_ROWS, job_store: Callable = nullcontext,
+    resolve_web: Callable | None = None,
 ) -> None:
-    register_verification_history(app, history)
+    jobs = app.state.verification_jobs = VerificationJobs()
+    register_verification_history(app, history, max_rows)
     imports = asyncio.Semaphore(2)
     lookups = asyncio.Semaphore(8)
 
@@ -46,7 +124,10 @@ def register_verification_routes(
             data.extend(chunk)
         async with imports:
             try:
-                return await run_in_threadpool(preview, bytes(data), format, style, sheet, column)
+                result = await run_in_threadpool(preview, bytes(data), format, style, sheet, column)
+                if len(result.references) > max_rows:
+                    raise ValueError("invalid_count")
+                return result
             except Exception as exc:
                 allowed = {"invalid_size", "formula_cell", "invalid_count", "oversized_table", "oversized_workbook",
                            "external_workbook", "long_field"}
@@ -55,13 +136,114 @@ def register_verification_routes(
 
     @app.post("/api/v1/verification/check", response_model=VerificationResult)
     async def check_reference(payload: VerificationRequest, account=Depends(context), store=Depends(history)):
+        try:
+            return await checked(payload, account, store)
+        except SearchUnavailable as exc:
+            return JSONResponse({"error": {"code": exc.code}}, status_code=503)
+
+    async def checked(payload, account, store, *, retry=False, selection=None):
         async with lookups:
             if payload.record_id is None:
+                if payload.supplement:
+                    raise HTTPException(422, "saved_result_required")
                 return await check(account, payload)
             identity = str(payload.record_id)
             if not await run_in_threadpool(store.matches, identity, payload.reference, payload.use_model):
                 raise HTTPException(404)
-            result = await check(account, payload)
+            if payload.supplement:
+                saved = await run_in_threadpool(store.result, identity, payload.reference.row)
+                if not saved:
+                    raise HTTPException(409, "saved_result_required")
+                if saved.web and not (retry and saved.verdict == "inconclusive"):
+                    return saved
+                if selection:
+                    saved = saved.model_copy(update={"web_selection": selection})
+                result = await check(account, payload, saved)
+            else:
+                result = await check(account, payload)
+            if selection:
+                result = result.model_copy(update={"web_selection": selection})
             if not await run_in_threadpool(store.save, identity, payload.reference, result):
                 raise HTTPException(404)
             return result
+
+    @app.post("/api/v1/verification/jobs", status_code=202)
+    async def start_job(payload: VerificationJob, account=Depends(context), store=Depends(history)) -> VerificationSummary:
+        if len(payload.references) > max_rows:
+            raise HTTPException(422, "invalid_count")
+        saved = {}
+        if payload.record_id:
+            record = await run_in_threadpool(store.get, str(payload.record_id))
+            if not record or record.use_model != payload.use_model or record.paper_count != len(payload.references):
+                raise HTTPException(404)
+            for row, ref in zip(record.rows, sorted(payload.references, key=lambda ref: ref.row), strict=True):
+                if row.citation.row != ref.row or row.citation.raw != ref.raw:
+                    raise HTTPException(409, "citation_changed")
+                if row.result:
+                    saved[ref.row] = row.result
+
+        selection = None
+        if payload.use_web and resolve_web:
+            # Validate before starting any work, including charging for a managed batch.
+            originals = [r.web_selection for r in saved.values() if r.web or r.web_selection]
+            original = None if payload.confirm_web_change or not originals else originals[0]
+            if originals and not payload.confirm_web_change and (not original or any(s != original for s in originals)):
+                return JSONResponse({"error": {"code": "web_changed"}}, status_code=409)
+            try:
+                selection = await run_in_threadpool(resolve_web, account, original)
+            except SearchUnavailable:
+                code = "web_changed" if original else "web_unavailable"
+                return JSONResponse({"error": {"code": code}}, status_code=409)
+        if not payload.record_id:
+            record = await run_in_threadpool(create_record, store, payload)
+
+        async def run(state):
+            # A request-scoped SQLite store is closed when the response is sent.
+            with job_store(store) as worker:
+                seen = set()
+                targets = []
+                for ref in sorted(payload.references, key=lambda ref: ref.row):
+                    key = ref.model_copy(update={"row": 0}).model_dump_json()
+                    if key in seen:
+                        continue
+                    seen.add(key)
+                    result = saved.get(ref.row)
+                    if not result or (payload.retry and result.verdict == "inconclusive" and not result.web):
+                        state.active = ref.row
+                        item = VerificationRequest(record_id=record.id, reference=ref, use_model=payload.use_model)
+                        try:
+                            result = await checked(item, account, worker, selection=selection or (
+                                result.web_selection if result else None))
+                        except HTTPException:
+                            raise
+                        except Exception as exc:
+                            if getattr(exc, "code", "") == "quota_exhausted":
+                                state.error = "quota_exhausted"
+                                return
+                            state.failed.append(ref.row)
+                            continue
+                    if payload.use_web and (needs_web(result) or (
+                            payload.retry and result.verdict == "inconclusive" and result.web)):
+                        targets.append(ref)
+                state.web_total = len(targets)
+                for i, ref in enumerate(targets, 1):
+                    state.active, state.web_current = ref.row, i
+                    item = VerificationRequest(record_id=record.id, reference=ref, use_model=payload.use_model, supplement=True)
+                    try:
+                        await checked(item, account, worker, retry=payload.retry, selection=selection)
+                    except SearchUnavailable as exc:
+                        state.error = exc.code
+                        if exc.code not in {"web_no_call", "web_timeout", "web_response"}:
+                            return
+                    except Exception as exc:
+                        state.error = "quota_exhausted" if getattr(exc, "code", "") == "quota_exhausted" else "web_unavailable"
+                        return
+
+        jobs.start(record.id, payload, run)
+        return record
+
+    @app.post("/api/v1/verification/history/{identity}/pause", status_code=204)
+    async def pause_job(identity: UUID, store=Depends(history)):
+        if not await run_in_threadpool(store.get, str(identity)):
+            raise HTTPException(404)
+        await jobs.pause(str(identity))

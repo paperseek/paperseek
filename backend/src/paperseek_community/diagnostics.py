@@ -8,7 +8,11 @@ from pathlib import Path
 import sqlite3
 import sys
 
-from paperseek_app.configuration import LLM_PROVIDERS, EMBEDDING_ROUTE_DEFAULTS, RERANKER_ROUTE_DEFAULTS, normalize_wos_db, resolve_llm_route
+from paperseek_app.configuration import (
+    DECISION_ROUTE_DEFAULTS, EMBEDDING_ROUTE_DEFAULTS,
+    LEGACY_EMBEDDING_ROUTE_DEFAULTS, LEGACY_RERANKER_ROUTE_DEFAULTS,
+    LLM_PROVIDERS, RERANKER_ROUTE_DEFAULTS, normalize_wos_db, resolve_llm_route,
+)
 from paperseek_community.settings import CommunityDeploymentSettings
 from paperseek_community.credential_resolution import resolve_model_credentials
 from paperseek_app.source_catalog import SOURCE_BY_ID
@@ -17,8 +21,8 @@ from paperseek_community.legacy_settings import classify_legacy_environment
 
 
 LLM_API_TYPES = {"openai_chat", "openai_responses", "anthropic_messages"}
-EMBEDDING_PROVIDERS = frozenset(EMBEDDING_ROUTE_DEFAULTS)
-RERANKER_PROVIDERS = frozenset(RERANKER_ROUTE_DEFAULTS)
+EMBEDDING_PROVIDERS = frozenset(EMBEDDING_ROUTE_DEFAULTS) | frozenset(LEGACY_EMBEDDING_ROUTE_DEFAULTS)
+RERANKER_PROVIDERS = frozenset(RERANKER_ROUTE_DEFAULTS) | frozenset(LEGACY_RERANKER_ROUTE_DEFAULTS)
 
 
 def community_doctor_report(
@@ -237,7 +241,7 @@ def run_configuration_diagnostics(
         checks.append(_retrieval_check(
             "retrieval.decision", decision["provider"], decision["model"], decision["base_url"],
             model_keys["decision"],
-            allowed={"siliconflow", "typesafe"}, disabled=set(), disabled_summary="",
+            allowed=set(DECISION_ROUTE_DEFAULTS), disabled=set(), disabled_summary="",
         ))
 
     summary = {status: sum(check["status"] == status for check in checks) for status in ("pass", "warning", "fail")}
@@ -312,7 +316,7 @@ def _retrieval_check(
         return _check(check_id, "fail", "error", "The selected retrieval provider is not supported.")
     if provider in disabled:
         return _check(check_id, "pass", "info", disabled_summary)
-    if not model or not base_url or not api_key:
+    if not model or not base_url or (not api_key and provider != "ollama"):
         return _check(
             check_id, "fail", "error", "External retrieval requires model, base URL, and a credential.",
             ["Complete the external retrieval configuration or use the local/off default."],

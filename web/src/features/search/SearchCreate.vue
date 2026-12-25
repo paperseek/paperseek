@@ -33,7 +33,7 @@ watchEffect(() => setHeader(u("newSearch"), { label: u("search"), to: listPaths.
 onMounted(async () => {
   await loadSettings(true);
   if (workspaceSettings.defaults) applyDefaults(workspaceSettings.defaults);
-  if (!connectionById(form.llmConnection)) form.llmConnection = workspaceSettings.defaults?.search_llm || "";
+  if (!connectionById(form.llmConnection)) form.llmConnection = workspaceSettings.defaults?.search_llm || llms.value[0]?.id || "";
   if (props.singleRun) void findActiveRun();
 });
 async function findActiveRun() {
@@ -51,7 +51,16 @@ async function findActiveRun() {
 }
 
 const llms = computed(() => connectionsOf("llm"));
-const usableSources = computed(() => sources.value.filter((source) => sourceSetting(source.id)?.usable));
+const selectableSources = computed(() => sources.value.filter(({ id }) => {
+  const setting = sourceSetting(id);
+  // Guests supply a key in the form. Keep an existing draft visible when a mode switch requires a key.
+  return setting?.usable || setting?.access === "temporary" || (setting?.access === "personal" && form.source === id);
+}));
+const missingKeys = computed(() => sources.value.filter(({ id, api_key }) => {
+  const setting = sourceSetting(id);
+  return setting && !setting.usable && setting.access !== "temporary" && setting.access !== "unavailable" &&
+    (setting.access === "personal" || api_key === "required");
+}));
 const freeSources = computed(() => workspaceSettings.sources.filter((source) => {
   const descriptor = sources.value.find((item) => item.id === source.id);
   return descriptor?.api_key === "not_required" || descriptor?.api_key === "optional" || descriptor?.api_key === "recommended";
@@ -71,15 +80,16 @@ watch(() => form.source, (value, previous) => {
 });
 // Saved connections can change elsewhere (another tab, a deployment's service switch); keep a valid choice.
 watch(() => workspaceSettings.connections, () => {
-  if (workspaceSettings.loaded && !connectionById(form.llmConnection)) form.llmConnection = workspaceSettings.defaults?.search_llm || "";
+  if (workspaceSettings.loaded && !connectionById(form.llmConnection)) form.llmConnection = workspaceSettings.defaults?.search_llm || llms.value[0]?.id || "";
 });
-watch(usableSources, (value) => {
+watch(selectableSources, (value) => {
   if (value.length && !value.some((source) => source.id === form.source))
-    form.source = workspaceSettings.defaults?.source || value[0].id;
+    form.source = value.find(source => source.id === workspaceSettings.defaults?.source)?.id || value[0].id;
 });
 
 const sourceOptions = computed<SelectOption<string>[]>(() =>
-  usableSources.value.map((source) => ({ value: source.id, label: sourceName(source.id, source.label) })),
+  selectableSources.value.map((source) => ({ value: source.id, label: sourceName(source.id, source.label),
+    hint: missingKeys.value.includes(source) ? u("keyUnset") : undefined })),
 );
 const budgetOptions = computed<SelectOption<string>[]>(() =>
   ["auto", "fast", "medium", "high", "max"].map((value) => ({
@@ -120,7 +130,9 @@ const blocker = computed(() => {
   if (activeRun.value) return u("activeRunTitle");
   return "";
 });
-const canSubmit = computed(() => props.submissionEnabled && !busy.value && !blocker.value && Boolean(form.source && form.llmConnection));
+const canSubmit = computed(() => props.submissionEnabled && !busy.value && !blocker.value && !workspaceSettings.error &&
+  Boolean(form.llmConnection && connectionById(form.llmConnection)) &&
+  Boolean(sourceSetting(form.source)?.usable || sourceSetting(form.source)?.access === "temporary"));
 
 function reset() {
   if (workspaceSettings.defaults) applyDefaults(workspaceSettings.defaults, true);
@@ -209,7 +221,15 @@ function errorText(code: string) {
         <div style="display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr))">
           <div class="field">
             <span id="source-label" class="label">{{ u("dataSource") }}</span>
-            <UiSelect v-model="form.source" :options="sourceOptions" :label="u('dataSource')" :placeholder="workspaceSettings.loading ? u('loading') : '—'" />
+            <UiSelect v-model="form.source" :options="sourceOptions" :label="u('dataSource')" :placeholder="workspaceSettings.loading ? u('loading') : '—'">
+              <template v-if="missingKeys.length" #footer>
+                <div class="opt-sep"></div>
+                <RouterLink v-for="item in missingKeys" :key="item.id" class="opt"
+                  :to="{ path: '/settings/sources', query: { source: item.id } }">
+                  <Icon name="settings" />{{ u("configureFor", { source: sourceName(item.id, item.label) }) }}
+                </RouterLink>
+              </template>
+            </UiSelect>
           </div>
           <div class="field">
             <span class="label">{{ u("searchBudget") }}</span>

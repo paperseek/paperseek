@@ -70,7 +70,7 @@ For Markdown, Word (`.docx`), and BibTeX review exports, see [Literature reviews
 
 ## Managing search history
 
-Searches, bibliometric analyses, and reviews maintain separate history lists in the left sidebar:
+Searches, bibliometric analyses, reference verifications, and reviews maintain separate history lists in the left sidebar:
 
 - Reopening a saved run displays its stored results and original model/budget parameter snapshot.
 - Click **All** beside **Search history** to search questions, **Rename** display titles, **Export**, **Delete** individual completed runs, or **Clear finished** runs in bulk (active runs must finish or be stopped before deletion).
