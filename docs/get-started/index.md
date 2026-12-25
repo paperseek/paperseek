@@ -24,7 +24,7 @@ Choose **PaperSeek online** to start without local setup. Choose **Community** f
 
 ## Core research workflow
 
-1. **Formulate a research question.** Describe the topic, method, population, or relationship in English or Chinese without manual Boolean syntax.
+1. **Formulate a research question.** Describe the topic, method, population, or relationship in English or Chinese without manual Boolean syntax (and optionally attach a seed paper, proposal, or bibliography to ground Stage 1 intent recognition).
 2. **Iterate and retrieve.** PaperSeek generates source-specific queries, evaluates hit counts, and refines broad or zero-hit queries automatically.
 3. **Screen and export papers.** Read abstracts, relevance scores, and ranking explanations; filter by CAS, JCR, CCF, PKU Core / CSSCI journal tiers or conference Oral / Spotlight / Poster tags; and export to BibTeX, RIS, CSV, or JSON.
 4. **Analyze networks and verify citations.** Enable OpenAlex citation expansion to trace references and citing works, open **Bibliometrics** to inspect yearly trends and coupling networks, or open **Reference Verification** to audit pasted bibliographies and uploaded spreadsheets against authoritative registries.

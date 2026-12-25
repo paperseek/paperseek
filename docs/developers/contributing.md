@@ -83,10 +83,11 @@ Feature ownership in `backend/tests/behavior/`:
 
 | Area | Owning modules |
 | --- | --- |
-| Submission, defaults & query syntax | `test_submission.py`, `test_query_syntax.py` (CLI/API/MCP tests verify forwarding and error translation only) |
+| Submission, defaults & query syntax | `test_submission.py`, `test_search_attachments.py`, `test_query_syntax.py` (CLI/API/MCP tests verify forwarding and error translation only) |
 | Retrieval, sources & ranking | `test_query_*`, `test_search_*`, `test_candidate_selection.py`, `test_ranking.py`, `test_source_http.py`, `test_model_http.py`, `test_http_retry.py` |
 | Review evidence & generation | `test_review_evidence.py`, `test_review_planning.py`, `test_review_generation.py`, `test_review_selection.py`, `test_review_output.py` |
 | Review persistence & HTTP | `test_review_storage.py`, `test_review_api.py` |
+| Reference verification & persistence | `test_verification*.py` |
 | Run lifecycle & results | `test_run_*`, `test_worker.py`, `test_results.py`, `test_bibliometrics.py` |
 
 Assert user-meaningful outcomes (request payloads, ranking order, access enforcement, data retention) rather than exact display copy or private function names. Run targeted modules during iteration:

@@ -25,6 +25,8 @@
 | 计量存储端口契约与轻量记录模型 | `paperseek_app/bibliometrics/ports.py`、`paperseek_app/bibliometrics/models.py` |
 | 社区版 SQLite 持久化与 FastAPI 路由 | `paperseek_community/persistence/sqlite_bibliometrics.py`、`paperseek_community/api_routes/bibliometrics.py` |
 | 期刊分区匹配（ShowJCR / 北大核心 / CSSCI）与会议录用 | `paperseek_core/journal_metrics.py`、`paperseek_core/acceptance.py`、`paperseek_core/sources/openreview.py` |
+| 检索参考附件本地解析与第 1 阶段意图注入 | `paperseek_core/attachments.py`、`paperseek_app/attachments.py`、`paperseek_community/api_routes/run_lifecycle.py` |
+| 引文解析、多源/联网核验与 BibTeX/CSV/JSON 导出 | `paperseek_core/verification/`、`paperseek_app/verification.py`、`paperseek_community/persistence/sqlite_verification.py`、`paperseek_community/api_routes/verification.py` |
 | 共享设置模型校验与连通性探测 | `paperseek_app/settings.py`、`paperseek_app/settings_probes.py` |
 | 综述结构化 JSON 解析与格式修复 | `paperseek_core/review/structured.py` |
 | 综述摘要证据抽取与章节大纲规划 | `paperseek_core/review/planning.py` |
@@ -32,6 +34,7 @@
 | 工作区外壳、侧栏导航与模块历史 | `web/src/features/workspace/` |
 | 检索表单、实时四阶段面板与模型连接弹窗 | `web/src/features/search/`、`web/src/features/settings/ConnectionSheet.vue` |
 | 文献计量视图、网络参数面板与浏览器布局 Worker | `web/src/features/bibliometrics/` |
+| 文献核验导入预览、三色状态筛选与 BibTeX 导出 | `web/src/features/verification/` |
 | 综述工作区、大纲编辑器与引文证据面板 | `web/src/features/review/` |
 
 ## 核心实现约束
@@ -43,10 +46,10 @@
 
 ## 前端工作区组件分工
 
-- **外壳与导航**：`WorkspaceShell.vue` 负责顶部栏、288px 可折叠侧栏、窄屏抽屉与主滚动容器；`Sidebar.vue` 负责三大模块导航与当前模块历史；`WorkspaceSettingsMenu.vue` 负责左下角设置与账户菜单。
+- **外壳与导航**：`WorkspaceShell.vue` 负责顶部栏、288px 可折叠侧栏、窄屏抽屉与主滚动容器；`Sidebar.vue` 负责四大模块导航与当前模块历史；`WorkspaceSettingsMenu.vue` 负责左下角设置与账户菜单。
 - **设置页面**：`WorkspacePreferences.vue` 负责路由 `/settings/general`、`/settings/models` 与 `/settings/sources`（旧地址 `/settings/user` 跳转至通用设置），分别由 `SettingsModels.vue`、`ConnectionSheet.vue`、`SettingsSources.vue`、`NetworkProxy.vue`、`JournalTables.vue`、`OpenAccessLinks.vue` 和 `SettingsUser.vue` 实现。
   - 模型连接弹窗中的“测试连接”在内存中直接测试草稿而不写入存储；数据源配置弹窗中的“测试连接”先调用 `saveSource(false)` 保存密钥与选项后再执行测试。
 
 ## 回归验证命令
 
-修改上述模块后，请执行 `test_bibliometrics.py`、任务恢复与导入边界检查、`npm --prefix web run typecheck`，以及 `web/tests/browser/` 下的 `shell.spec.ts`、`settings.spec.ts`、`records.spec.ts` 与 `reviews.spec.ts`。评估 3,000～10,000 篇合成文献规模下的计量计算开销可运行 `backend/scripts/benchmark_bibliometrics.py`。
+修改上述模块后，请执行 `test_bibliometrics.py`、`test_search_attachments.py`、`test_verification*.py`、任务恢复与导入边界检查、`npm --prefix web run typecheck`，以及 `web/tests/browser/` 下的 `shell.spec.ts`、`settings.spec.ts`、`records.spec.ts`、`verification.spec.ts` 与 `reviews.spec.ts`。评估 3,000～10,000 篇合成文献规模下的计量计算开销可运行 `backend/scripts/benchmark_bibliometrics.py`。

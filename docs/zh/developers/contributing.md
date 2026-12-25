@@ -83,10 +83,11 @@ npm --prefix web run build
 
 | 功能模块 | 对应测试文件 |
 | --- | --- |
-| 任务提交、默认配置与检索式语法 | `test_submission.py`、`test_query_syntax.py`（API / CLI / MCP 仅验证参数转发与错误码映射） |
+| 任务提交、默认配置与检索式语法 | `test_submission.py`、`test_search_attachments.py`、`test_query_syntax.py`（API / CLI / MCP 仅验证参数转发与错误码映射） |
 | 召回、数据源与排序 | `test_query_*`、`test_search_*`、`test_candidate_selection.py`、`test_ranking.py`、`test_source_http.py`、`test_model_http.py`、`test_http_retry.py` |
 | 综述证据与正文生成 | `test_review_evidence.py`、`test_review_planning.py`、`test_review_generation.py`、`test_review_selection.py`、`test_review_output.py` |
 | 综述持久化与接口 | `test_review_storage.py`、`test_review_api.py` |
+| 文献核验与持久化 | `test_verification*.py` |
 | 任务执行、结果与计量 | `test_run_*`、`test_worker.py`、`test_results.py`、`test_bibliometrics.py` |
 
 测试断言应针对影响用户的核心行为（请求映射、排序结果、访问权限与主机校验、数据完整性），避免绑定界面具体文案或私有函数名。开发期间可先执行目标测试模块：

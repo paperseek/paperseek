@@ -67,7 +67,7 @@ When execution finishes, switch to the **Results** tab:
 - Click **Export all** (or select individual papers and click **Export selected**) to download **BibTeX**, **RIS** (for Zotero or EndNote), **CSV**, or **JSON**.
 - Click **Bibliometrics** in the toolbar to analyze distributions and networks across the retrieved candidate pool, or select 2–256 papers with abstracts and click **Create review** to start an [abstract-based review](../guide/reviews.md).
 
-All searches, analyses, and reviews are persisted under `~/.paperseek/` and listed in each module's sidebar history.
+All searches, verifications, analyses, and reviews are persisted under `~/.paperseek/` and listed in each module's sidebar history.
 
 ## Environment diagnostics
 

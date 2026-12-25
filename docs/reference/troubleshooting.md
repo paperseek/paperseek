@@ -9,6 +9,7 @@ Locate your symptom in the index below to review likely causes and resolution st
 | Search waits in queue or executes slowly | Task queued behind active runs, `Deep`/`Exhaustive` budget, or upstream rate limiting | [A search is taking a long time](#a-search-is-taking-a-long-time) |
 | Zero results, missing abstracts, or differing counts | Restrictive field filter, narrow terms, or source records lacking abstracts | [No results, missing abstracts, or different counts](#no-results-missing-abstracts-or-different-counts) |
 | Citation map is empty | Non-OpenAlex source selected, or Citation expansion disabled | [The citation map is empty](#the-citation-map-is-empty) |
+| Search reference attachment cannot be parsed | File exceeds `10 MB` or is encrypted, or optional LibreOffice / Tesseract `tessdata` is missing locally | [A search attachment cannot be parsed](#a-search-attachment-cannot-be-parsed) |
 | HTTP `401` / `403` | Invalid API key, China vs. International regional key mismatch, or missing model permissions | [HTTP 401, 403, 404, or 429](#http-401-403-404-or-429) |
 | HTTP `404` | Malformed Base URL (e.g. trailing `/chat/completions`), protocol mismatch, or invalid model ID | [HTTP 401, 403, 404, or 429](#http-401-403-404-or-429) |
 | HTTP `429` or `402` | Provider rate limit or exhausted API balance | [HTTP 401, 403, 404, or 429](#http-401-403-404-or-429) |
@@ -41,6 +42,12 @@ Locate your symptom in the index below to review likely causes and resolution st
 ### The citation map is empty {#the-citation-map-is-empty}
 
 Citation expansion is supported on **OpenAlex** only and must be enabled under **More options → Citation expansion** prior to starting the search. Even when enabled, newly posted preprints or records whose publisher has not deposited reference lists may have zero indexed citation links within the search budget.
+
+### A search attachment cannot be parsed {#a-search-attachment-cannot-be-parsed}
+
+- **Legacy Office or presentation files (`.doc`, `.pptx`, `.ppt`, `.xls`, `.odt`, `.odp`, `.ods`, `.rtf`) in Community:** Digital PDFs, `.docx`, `.xlsx`, and plain-text / bibliography files work out of the box, whereas legacy Office and presentation conversion uses optional headless LibreOffice (`PAPERSEEK_LIBREOFFICE_PATH`) — install LibreOffice on the host or save the document as `.pdf` / `.docx` first (see [Optional tools for search attachment parsing](../self-hosting/index.md#attachment-tools)).
+- **Scanned PDFs or images return empty text (`attachment_ocr_unavailable`):** Install Tesseract language packs (`eng`, `chi_sim`) on your Community server or point `PAPERSEEK_TESSDATA_PATH` to your `tessdata` directory. *(Both LibreOffice and Tesseract language data are pre-installed on `paperseek.app`.)*
+- **Size, encryption, or macro restrictions:** Search attachments accept unencrypted files up to **10 MB** without embedded VBA macros or external OOXML links.
 
 ---
 

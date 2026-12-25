@@ -7,7 +7,7 @@ Open **Reference Verification** in the left sidebar to paste a bibliography or u
 ### Supported inputs
 
 - **Paste raw text or BibTeX:** Enter one reference per line — **APA, MLA, Chicago, GB/T 7714**, and common **Vancouver / AMA** medical journal styles are detected automatically, even when mixed in the same list. You can also paste multi-entry BibTeX directly, or enter standalone **DOIs, arXiv IDs, or PMIDs**.
-- **Upload a file:** Supports `.txt`, `.bib`, `.ris`, Excel (`.xlsx`), `.csv`, and `.tsv` files up to `5 MiB` (up to **500 references** per batch in Community, or **100 references** per batch on `paperseek.app`).
+- **Upload a file:** Click **Upload file** or drag and drop `.txt`, `.bib`, `.ris`, Excel (`.xlsx`), `.csv`, and `.tsv` files up to `5 MiB` (up to **500 references** per batch in Community, or **100 references** per batch on `paperseek.app`).
 - **Spreadsheet sheets and columns:**
   - Spreadsheets may contain a single combined citation column or separate columns for **title, authors, year, venue, and DOI** (headerless CSV files use the full row by default).
   - For multi-sheet workbooks or multi-column tables, use the **Sheet** and **Citation column** selectors at the top of the preview card. Paste spreadsheet formulas as values before uploading.
