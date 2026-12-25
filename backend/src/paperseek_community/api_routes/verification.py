@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from contextlib import closing
 from pathlib import Path
 
 from fastapi import FastAPI
@@ -70,4 +71,5 @@ def register_community_verification(app: FastAPI, settings: CommunityDeploymentS
             ) if route else None
             return await verify(payload.reference, create_lookup(source), use_model=payload.use_model, llm=llm)
 
-    register_verification_routes(app, lambda: workspace, check, history)
+    register_verification_routes(app, lambda: workspace, check, history,
+                                 job_store=lambda _: closing(SQLiteVerificationStore(database)))

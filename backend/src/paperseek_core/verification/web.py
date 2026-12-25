@@ -5,7 +5,7 @@ import asyncio
 from datetime import UTC, datetime
 from html.parser import HTMLParser
 import re
-from urllib.parse import unquote, urlsplit
+from urllib.parse import quote, unquote, urlsplit
 
 import httpx
 
@@ -22,11 +22,16 @@ SEARCH_ROUTES = {
 DOMAINS = ("doi.org", "pubmed.ncbi.nlm.nih.gov", "pmc.ncbi.nlm.nih.gov", "eric.ed.gov", "jstor.org",
            "arxiv.org", "dl.acm.org", "link.springer.com", "sciencedirect.com", "ieeexplore.ieee.org",
            "journals.sagepub.com", "onlinelibrary.wiley.com", "nature.com", "science.org", "tandfonline.com",
-           "academic.oup.com", "cambridge.org", "acs.org", "bmj.com", "pnas.org", "cnki.net", "wanfangdata.com.cn")
+           "academic.oup.com", "cambridge.org", "acs.org", "bmj.com", "pnas.org", "cnki.net", "wanfangdata.com.cn",
+           "dlyj.ac.cn")
 
 
 class SearchUnavailable(Exception):
     """No completed search. Never expose provider payloads or credentials."""
+
+    def __init__(self, code="web_unavailable"):
+        self.code = code
+        super().__init__(code)
 
 
 class WebSource(CoreModel):
@@ -95,11 +100,15 @@ async def search(client: httpx.AsyncClient, route: dict, key: str, query: str, *
                 body.update(tools=[{"type": "deepseek_web_search"}], tool_choice="auto")
             response = await client.post(base + "/responses", headers=headers, json=body, timeout=35)
             data = response.raise_for_status().json()
+            if data.get("status") in ("failed", "incomplete") or data.get("error"):
+                raise SearchUnavailable("web_response")
             actions = [item["action"] for item in data["output"] if item.get("type") == "web_search_call"
                        and item.get("status") == "completed" and not item.get("error")]
             calls = sum(action.get("type") == "search" for action in actions)
             if not calls:
-                raise SearchUnavailable()
+                if any(item.get("type") == "web_search_call" for item in data["output"]):
+                    raise SearchUnavailable("web_unavailable")
+                raise SearchUnavailable("web_no_call")
             rows = [s for action in actions for s in action.get("sources", [])]
             rows += [a for item in data["output"] if item.get("type") == "message"
                      for part in item.get("content", []) for a in part.get("annotations", [])
@@ -113,15 +122,24 @@ async def search(client: httpx.AsyncClient, route: dict, key: str, query: str, *
             url = row.get("url", "")
             if not isinstance(url, str) or not safe_link(url) or restricted and not academic(url):
                 continue
-            sources[url] = WebSource(url=url, title=str(row.get("title") or urlsplit(url).hostname)[:300])
+            sources[url] = WebSource(url=url, title=str(row.get("title") or urlsplit(url).hostname)[:120])
             if len(sources) == 8:
                 break
         usage = data.get("usage") or {}
         return WebEvidence(provider=provider, model=model, checked_at=datetime.now(UTC), calls=calls,
                            input_tokens=usage.get("input_tokens"), output_tokens=usage.get("output_tokens"),
                            cost_usd=usage.get("cost_usd"), sources=list(sources.values()))
-    except (httpx.HTTPError, ValueError, TypeError, AttributeError, KeyError):
-        raise SearchUnavailable() from None
+    except httpx.TimeoutException:
+        raise SearchUnavailable("web_timeout") from None
+    except httpx.HTTPStatusError as exc:
+        status = exc.response.status_code
+        code = {401: "web_auth", 403: "web_auth", 429: "web_rate", 408: "web_timeout", 504: "web_timeout",
+                400: "web_request", 404: "web_request", 422: "web_request"}.get(status, "web_unavailable")
+        raise SearchUnavailable(code) from None
+    except httpx.HTTPError:
+        raise SearchUnavailable("web_network") from None
+    except (ValueError, TypeError, AttributeError, KeyError):
+        raise SearchUnavailable("web_response") from None
 
 
 class CitationTags(HTMLParser):
@@ -129,6 +147,7 @@ class CitationTags(HTMLParser):
         super().__init__()
         self.fields = {}
         self.authors = []
+        self.creators = []
         self.text = []
 
     def handle_starttag(self, tag, attrs):
@@ -138,6 +157,8 @@ class CitationTags(HTMLParser):
             value = clean(values.get("content") or "")[:2048]
             if key == "citation_author":
                 self.authors.append(value)
+            elif key == "dc.creator" and value:
+                self.creators.append(value)
             elif key.startswith("citation_") and value:
                 self.fields.setdefault(key[9:], value)
 
@@ -164,6 +185,8 @@ async def page_record(client, url, ref, anchor):
     except (httpx.HTTPError, ValueError, AssertionError, UnicodeError):
         return None
     tags = parser.fields
+    if not parser.authors:
+        parser.authors = parser.creators or re.split(r"[;；、]|(?<=[\u4e00-\u9fff])[,，]\s*", tags.get("authors", ""))
     doi = doi_value(tags.get("doi", ""))
     title = tags.get("title", "")
     first, last = tags.get("firstpage", ""), tags.get("lastpage", "")
@@ -190,6 +213,23 @@ async def page_record(client, url, ref, anchor):
                                           volume=volume, issue=issue, pages=pages or None))
 
 
+async def publisher_url(client, doi):
+    """Resolve the DOI without following a redirect to an untrusted host."""
+    if not DOI.fullmatch(doi) or {".", ".."}.intersection(doi.split("/")):
+        return ""
+    if re.fullmatch(r"10\.11821/dlyj\d+", doi):
+        return "https://www.dlyj.ac.cn/CN/" + doi
+    try:
+        async with client.stream("GET", "https://doi.org/" + quote(doi, safe="/"),
+                                 follow_redirects=False, timeout=5) as response:
+            url = response.headers.get("location", "")
+            if response.is_redirect and safe_link(url) and academic(url):
+                return url
+    except (httpx.HTTPError, ValueError):
+        pass
+    return ""
+
+
 async def supplement(previous, client, route, key, lookup, *, restricted=True):
     ref = previous.reference
     anchor = previous.candidates[0] if previous.candidates and strong_match(previous.candidates[0]) else None
@@ -202,16 +242,27 @@ async def supplement(previous, client, route, key, lookup, *, restricted=True):
     try:
         async with asyncio.timeout(45):
             evidence = await search(client, route, key, query[:390], restricted=restricted)
-            records = await asyncio.gather(*(page_record(client, source.url, ref, anchor)
-                                             for source in evidence.sources[:4]))
+            sources = evidence.sources[:4]
+            records = await asyncio.gather(*(page_record(client, source.url, ref, anchor) for source in sources))
     except TimeoutError:
-        raise SearchUnavailable() from None
+        raise SearchUnavailable("web_timeout") from None
+    if doi and not anchor and not any(record and record.identifiers.doi == doi for record in records):
+        try:
+            async with asyncio.timeout(12):
+                url = await publisher_url(client, doi)
+                if url and not any(item.url == url for item in sources):
+                    page = await page_record(client, url, ref, anchor)
+                    if page and page.identifiers.doi == doi:
+                        evidence.sources.insert(0, WebSource(url=url, title=page.title))
+                        records.insert(0, page)
+        except TimeoutError:
+            pass
     result = previous.model_copy(update={"web": evidence}, deep=True)
     if (previous.verdict == "identifier_conflict" or "different_records" in previous.issues
             or any(issue.startswith("invalid_") for issue in previous.issues)):
         return result
     candidates = []
-    for source, record in zip(result.web.sources[:4], records, strict=True):
+    for source, record in zip(result.web.sources[:len(records)], records, strict=True):
         if record:
             item = compare(ref, record, "web", "title").evidence
             if item.doi and doi and item.doi != doi:

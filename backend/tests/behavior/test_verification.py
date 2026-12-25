@@ -660,6 +660,51 @@ class VerificationTests(unittest.IsolatedAsyncioTestCase):
 
 
 class ApiTests(unittest.TestCase):
+    def test_job_finishes_without_polling_and_pause_only_stops_pending_work(self):
+        import asyncio
+        import threading
+        import time
+
+        reached = threading.Event()
+        done = threading.Event()
+        calls = []
+
+        async def checking(ref, *_args, **_kwargs):
+            calls.append(ref.row)
+            if ref.row == 2 and calls.count(2) == 1:
+                reached.set()
+                await asyncio.sleep(30)
+            if ref.row == 3:
+                done.set()
+            return await verify(ref, AsyncMock(return_value=[paper()]))
+
+        path = "/api/v1/verification"
+        references = [parse_line(APA, n).model_copy(update={"raw": f"{n} {APA}"}).model_dump() for n in (1, 2, 3)]
+        references.append(dict(references[0], row=4))
+        with TemporaryDirectory() as temp, TestClient(create_app(Path(temp) / "jobs.db"),
+                base_url="http://localhost") as client, patch("paperseek_community.api_routes.verification.verify", checking):
+            payload = {"references": references}
+            started = client.post(path + "/jobs", json=payload)
+            self.assertEqual(started.status_code, 202, started.text)
+            payload["record_id"] = started.json()["id"]
+            url = path + "/history/" + payload["record_id"]
+            self.assertTrue(reached.wait(5))
+            self.assertEqual(client.get(url).json()["progress"]["active"], 2)
+            self.assertEqual(client.post(path + "/jobs", json=payload).status_code, 202)
+            self.assertEqual(client.post(url + "/pause").status_code, 204)
+            self.assertFalse(client.get(url).json()["progress"]["running"])
+            self.assertEqual(client.post(path + "/jobs", json=payload).status_code, 202)
+            self.assertTrue(done.wait(5))
+            for _ in range(50):
+                record = client.get(url).json()
+                if record["progress"] is None:
+                    break
+                time.sleep(.05)
+            self.assertIsNone(record["progress"])
+            self.assertTrue(all(row["result"] for row in record["rows"][:3]))
+            self.assertEqual(calls, [1, 2, 2, 3])
+
+
     def test_history_survives_restart_and_binds_results_to_the_imported_rows(self):
         history = "/api/v1/verification/history"
         check = "/api/v1/verification/check"

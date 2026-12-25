@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { ApiError, json } from "../../api/client";
 import type { Reference, VerificationDetail, VerificationPreview, VerificationResult } from "../../api/generated";
-import { loadSettings, workspaceSettings } from "../settings/store";
+import { loadSettings } from "../settings/store";
 import { verificationApi } from "./api";
 import { invalidateHistory, verificationDraft } from "../workspace/state";
 
@@ -46,13 +46,6 @@ export function download(rows: Row[], format: "csv" | "json") {
   saveDownload({ blob, filename: "paperseek-verification." + format });
 }
 
-function checkError(status: number) {
-  if (status === 422) return "invalidCheck";
-  if (status === 429) return "throttled";
-  if (status === 401 || status === 403) return "login";
-  return "failedCheck";
-}
-
 function citationKey(citation: Reference) {
   return JSON.stringify({ ...citation, row: 0 });
 }
@@ -72,15 +65,6 @@ export function restoreRows(record: VerificationDetail): Row[] {
     else if (saved) reuse(row, saved);
     return row;
   });
-}
-
-function needsWeb(row: Row) {
-  const result = row.result;
-  if (!result || result.web || row.duplicate || result.verdict === "parse_failed") return false;
-  if (result.verdict === "identifier_only" && result.candidates[0]?.doi) return false;
-  if (result.verdict !== "verified") return true;
-  const best = result.candidates[0];
-  return Boolean(best && (best.missing?.length || (!best.doi && !best.arxiv && !best.pmid)));
 }
 
 export function useBatch() {
@@ -104,20 +88,51 @@ export function useBatch() {
   const active = ref(-1);
   const running = computed(() => active.value !== -1);
   const completed = computed(() => rows.value.filter(row => row.result || row.error).length);
-  const eligible = computed(() => rows.value.filter(needsWeb));
-  const webPending = computed(() => useWeb.value && completed.value === rows.value.length && eligible.value.length > 0);
+  const webPending = ref(false);
   const paid = computed(() => Math.max(0, ...rows.value.map(row => row.result?.batch_credits || 0)));
   const webProgress = ref("");
-  const cache = new Map<string, VerificationResult>();
   let controller: AbortController | undefined;
+  let timer: ReturnType<typeof setTimeout> | undefined;
 
-  // Remember consent only while this batch is unfinished in the current tab.
-  function rememberWeb(pending: boolean) {
+  // Leaving this view only stops observation. The server owns the batch.
+  function detach() {
+    clearTimeout(timer);
+    controller?.abort();
+    active.value = -1;
+    webProgress.value = "";
+    webPending.value = false;
+  }
+  onBeforeUnmount(detach);
+
+  async function refresh(id: string, signal: AbortSignal) {
+    if (signal.aborted) return;
     try {
-      const key = "verification.web." + recordId.value;
-      if (pending) sessionStorage.setItem(key, "1");
-      else sessionStorage.removeItem(key);
-    } catch { /* Storage is optional. */ }
+      const record = await verificationApi.get(id, signal);
+      if (signal.aborted) return;
+      const progress = record.progress;
+      useModel.value = record.use_model;
+      useWeb.value = Boolean(progress?.use_web);
+      rows.value = restoreRows(record);
+      for (const row of rows.value) {
+        if (progress?.failed?.includes(row.citation.row)) row.error = "failedCheck";
+      }
+      active.value = progress?.running ? Math.max(0, rows.value.findIndex(r => r.citation.row === progress.active)) : -1;
+      webProgress.value = progress?.running && progress.web_current ? progress.web_current + " / " + progress.web_total : "";
+      webPending.value = Boolean(progress?.web_current);
+      error.value = progress?.error || "";
+    } catch (reason) {
+      if (signal.aborted) return;
+      if (reason instanceof ApiError && [401, 403, 404].includes(reason.status)) {
+        rows.value = [];
+        active.value = -1;
+      }
+      error.value = "loadFailed";
+    } finally {
+      if (!signal.aborted) {
+        loading.value = false;
+        if (running.value) timer = setTimeout(() => refresh(id, signal), 2000);
+      }
+    }
   }
 
   function reset() {
@@ -128,13 +143,12 @@ export function useBatch() {
     column.value = -1;
     sheet.value = 0;
     error.value = "";
-    cache.clear();
   }
 
   watch([() => route.params.recordId, () => verificationDraft.reset], async ([value]) => {
     const id = String(value || "");
     if (id && id === recordId.value) return;
-    pause();
+    detach();
     reset();
     input.value = "";
     file.value = undefined;
@@ -143,22 +157,8 @@ export function useBatch() {
     recordId.value = id;
     loading.value = Boolean(id);
     if (!id) return;
-    const request = new AbortController();
-    controller = request;
-    try {
-      const record = await verificationApi.get(id, request.signal);
-      if (request.signal.aborted) return;
-      useModel.value = record.use_model;
-      try { useWeb.value = sessionStorage.getItem("verification.web." + id) === "1"; } catch { /* Leave off. */ }
-      rows.value = restoreRows(record);
-      for (const row of rows.value) {
-        if (row.result && !row.duplicate) cache.set(citationKey(row.citation), row.result);
-      }
-    } catch {
-      if (!request.signal.aborted) error.value = "loadFailed";
-    } finally {
-      if (!request.signal.aborted) loading.value = false;
-    }
+    controller = new AbortController();
+    await refresh(id, controller.signal);
   }, { immediate: true });
 
   async function preview() {
@@ -181,7 +181,6 @@ export function useBatch() {
       sheets.value = result.sheets;
       columns.value = result.columns;
       rows.value = result.references.map(citation => ({ citation }));
-      cache.clear();
     } catch (reason) {
       if (request.signal.aborted) return;
       error.value = reason instanceof ApiError ? reason.code : "network";
@@ -191,102 +190,46 @@ export function useBatch() {
     }
   }
 
-  async function supplement(targets: Row[], batch: AbortController) {
+  async function pause() {
+    if (!controller || !running.value) return;
+    const { signal } = controller;
     try {
-      for (const [i, row] of targets.entries()) {
-        if (batch.signal.aborted) return;
-        active.value = rows.value.indexOf(row);
-        webProgress.value = (i + 1) + " / " + targets.length;
-        const result = await json<VerificationResult>("/api/v1/verification/check", {
-          method: "POST", headers: { "Content-Type": "application/json" }, signal: batch.signal,
-          body: JSON.stringify({ reference: row.citation, record_id: recordId.value,
-            use_model: useModel.value, supplement: true }),
-        });
-        if (batch.signal.aborted) return;
-        row.result = result;
-        cache.set(citationKey(row.citation), result);
-        for (const other of rows.value) if (other.duplicate === row.citation.row) reuse(other, result);
-      }
-    } catch (reason) {
-      if (!batch.signal.aborted) error.value = reason instanceof ApiError && reason.status === 429
-        ? "throttled" : "web_unavailable";
-    } finally {
-      if (!batch.signal.aborted) webProgress.value = "";
+      await verificationApi.pause(recordId.value);
+      if (signal.aborted) return;
+      detach();
+      controller = new AbortController();
+      await refresh(recordId.value, controller.signal);
+    } catch {
+      if (!signal.aborted) error.value = "network";
     }
   }
-
-  function pause() {
-    webProgress.value = "";
-    controller?.abort();
-    active.value = -1;
-  }
-  onBeforeUnmount(pause);
 
   async function run(retry = false) {
     if (running.value || importing.value || loading.value || !rows.value.length) return;
-    const batch = new AbortController();
-    controller = batch;
+    detach();
+    controller = new AbortController();
+    const { signal } = controller;
+    importing.value = true;
     error.value = "";
-    if (!recordId.value) {
-      importing.value = true;
-      try {
-        const record = await verificationApi.create(rows.value.map(row => row.citation), useModel.value, batch.signal);
-        if (batch.signal.aborted) return;
+    try {
+      const record = await verificationApi.run({
+        references: rows.value.map(row => row.citation), record_id: recordId.value || null,
+        use_model: useModel.value, use_web: useWeb.value, retry,
+      });
+      invalidateHistory("verification");
+      if (signal.aborted) return;
+      if (!recordId.value) {
         recordId.value = record.id;
-        if (useWeb.value) rememberWeb(true);
-        invalidateHistory("verification");
         await router.replace("/verification/" + record.id);
-        if (batch.signal.aborted) return;
-      } catch {
-        if (!batch.signal.aborted) error.value = "saveFailed";
-        return;
-      } finally {
-        if (!batch.signal.aborted) importing.value = false;
       }
+      if (signal.aborted) return;
+      active.value = 0;
+      await refresh(record.id, signal);
+    } catch (reason) {
+      if (!signal.aborted) error.value = reason instanceof ApiError && reason.status === 429 ? "throttled" : "saveFailed";
+    } finally {
+      if (!signal.aborted) importing.value = false;
     }
-    if (retry) {
-      cache.clear();
-      for (const row of rows.value) {
-        if (row.error || (row.result?.verdict === "inconclusive" && !row.result.web)) {
-          row.result = undefined;
-          row.error = undefined;
-          row.duplicate = undefined;
-        }
-      }
-    }
-    for (const [index, row] of rows.value.entries()) {
-      if (row.result || row.error) continue;
-      active.value = index;
-      const key = citationKey(row.citation);
-      const saved = cache.get(key);
-      if (saved) {
-        reuse(row, saved);
-        continue;
-      }
-      try {
-        const result = await json<VerificationResult>("/api/v1/verification/check", {
-          method: "POST", headers: { "Content-Type": "application/json" }, signal: batch.signal,
-          body: JSON.stringify({ reference: row.citation, use_model: useModel.value, record_id: recordId.value }),
-        });
-        if (batch.signal.aborted) return;
-        row.result = result;
-        cache.set(key, result);
-      } catch (reason) {
-        if (batch.signal.aborted) return;
-        row.error = reason instanceof ApiError ? checkError(reason.status) : "network";
-        if (reason instanceof ApiError && [401, 403, 429].includes(reason.status)) break;
-      }
-    }
-    if (batch.signal.aborted) return;
-    if (webPending.value) {
-      if (workspaceSettings.defaults?.search) await supplement(eligible.value, batch);
-      else error.value = "web_unavailable";
-    }
-    if (batch.signal.aborted) return;
-    if (useWeb.value && !webPending.value && completed.value === rows.value.length) {
-      rememberWeb(false);
-    }
-    active.value = -1;
   }
 
   return { useWeb, webPending, paid, webProgress, input, file, style, sheet, column, sheets, columns, rows, useModel, error, importing, active, running,

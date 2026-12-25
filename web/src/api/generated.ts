@@ -907,9 +907,17 @@ export interface components {
         "created_at" : string;
         "id" : string;
         "paper_count" : number;
+        "progress"?: components["schemas"]["VerificationProgress"] | null;
         "rows" : Array<components["schemas"]["VerificationRow"]>;
         "title" : string;
         "use_model" : boolean;
+      };
+    "VerificationJob": {
+        "record_id"?: string | null;
+        "references" : Array<components["schemas"]["Reference"]>;
+        "retry"?: boolean;
+        "use_model"?: boolean;
+        "use_web"?: boolean;
       };
     "VerificationPage": {
         "items" : Array<components["schemas"]["VerificationSummary"]>;
@@ -920,6 +928,15 @@ export interface components {
         "columns" : Array<string>;
         "references" : Array<components["schemas"]["Reference"]>;
         "sheets" : Array<string>;
+      };
+    "VerificationProgress": {
+        "active"?: number | null;
+        "error"?: string;
+        "failed"?: Array<number>;
+        "running"?: boolean;
+        "use_web"?: boolean;
+        "web_current"?: number;
+        "web_total"?: number;
       };
     "VerificationRename": {
         "title" : string;
@@ -1105,8 +1122,10 @@ export type SupportFinding = components["schemas"]["SupportFinding"];
 export type TestOutput = components["schemas"]["TestOutput"];
 export type VerificationCreate = components["schemas"]["VerificationCreate"];
 export type VerificationDetail = components["schemas"]["VerificationDetail"];
+export type VerificationJob = components["schemas"]["VerificationJob"];
 export type VerificationPage = components["schemas"]["VerificationPage"];
 export type VerificationPreview = components["schemas"]["VerificationPreview"];
+export type VerificationProgress = components["schemas"]["VerificationProgress"];
 export type VerificationRename = components["schemas"]["VerificationRename"];
 export type VerificationRequest = components["schemas"]["VerificationRequest"];
 export type VerificationResult = components["schemas"]["VerificationResult"];

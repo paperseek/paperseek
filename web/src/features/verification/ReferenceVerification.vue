@@ -9,6 +9,7 @@ import { download, fields, useBatch, type Row } from "./batch";
 import { sources, useVerificationMessages } from "./messages";
 
 const props = withDefaults(defineProps<{ maxRows?: number; metered?: boolean }>(), { maxRows: 500 });
+const emit = defineEmits<{ credits: [] }>();
 const u = useUi();
 const translate = useVerificationMessages();
 const message = (key: string, n?: number) => ["limit", "invalid_count"].includes(key)
@@ -42,6 +43,10 @@ function outcome(row: Row) {
     default: return "";
   }
 }
+function candidates(result: NonNullable<Row["result"]>) {
+  if (result.verdict !== "inconclusive" && result.verdict !== "suspected_not_found") return result.candidates;
+  return result.candidates.filter(item => item.via !== "title" || item.similarity >= 0.65 || item.matches?.includes("title"));
+}
 function note(row: Row) {
   if (row.error) return "error";
   if (row.result) return row.result.verdict;
@@ -62,7 +67,8 @@ const filters = computed(() => [
 const filtered = computed(() => filter.value ? rows.value.filter(row => outcome(row) === filter.value) : rows.value);
 const lastPage = computed(() => Math.max(1, Math.ceil(filtered.value.length / pageSize)));
 const visible = computed(() => filtered.value.slice((page.value - 1) * pageSize, page.value * pageSize));
-watch([filter, rows], () => { page.value = 1; });
+watch([filter, recordId], () => { page.value = 1; });
+watch(paid, value => { if (props.metered && value) emit("credits"); });
 watch(lastPage, limit => { page.value = Math.min(page.value, limit); });
 watch(filters, options => { if (options.some(o => o.value === filter.value && o.disabled)) filter.value = ""; });
 
@@ -146,6 +152,7 @@ function edit(row: Row) {
         <div v-if="running" class="card-content">
           <p v-if="webProgress" role="status">{{ message("webProgress") }} {{ webProgress }}</p>
           <progress v-else :value="completed" :max="rows.length"></progress>
+          <p class="help">{{ message("background") }}</p>
         </div>
         <div v-if="!started && columns.length" class="card-content row">
           <label v-if="sheets.length" class="field">{{ message('sheet') }}
@@ -183,8 +190,8 @@ function edit(row: Row) {
           <div class="row actions">
             <span v-if="metered && paid" class="muted">{{ message("spent", paid) }}</span>
             <button v-if="running" class="btn btn-outline" @click="pause">{{ message('pause') }}</button>
-            <button v-else-if="completed < rows.length || webPending" class="btn" @click="run()">{{ message('resume') }}</button>
-            <button v-else-if="retryable" class="btn btn-outline" @click="run(true)">{{ message('retry') }}</button>
+            <button v-else-if="completed < rows.length || webPending" class="btn" :disabled="importing" @click="run()">{{ message('resume') }}</button>
+            <button v-else-if="retryable" class="btn btn-outline" :disabled="importing" @click="run(true)">{{ message('retry') }}</button>
           </div>
         </div>
         <p v-if="error" class="card-content failure" role="alert">{{ message(error) }}</p>
@@ -219,7 +226,7 @@ function edit(row: Row) {
                   {{ sources[check.source] }} · {{ message(check.via) }} · {{ message(check.status) }} ({{ check.count }})
                 </span>
               </div>
-              <article v-for="(item, index) in row.result.candidates" :key="index" class="candidate">
+              <article v-for="(item, index) in candidates(row.result)" :key="index" class="candidate">
                 <div class="row spread">
                   <strong>{{ item.sources?.length ? item.sources.map(key => sources[key]).join(" + ") : sources[item.source] }} · {{ message(item.via) }}</strong>
                   <a v-if="item.link" :href="item.link" target="_blank" rel="noopener noreferrer">{{ message('sourceLink') }} ↗</a>

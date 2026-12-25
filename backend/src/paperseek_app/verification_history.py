@@ -5,7 +5,7 @@ from typing import Annotated, Self
 from uuid import UUID, uuid4
 
 from fastapi import Depends, FastAPI, HTTPException, Query
-from pydantic import Field, model_validator
+from pydantic import BaseModel, Field, model_validator
 
 from paperseek_core.models import CoreModel
 from paperseek_core.verification.engine import VerificationResult
@@ -41,14 +41,34 @@ class VerificationRow(CoreModel):
     result: VerificationResult | None = None
 
 
+class VerificationProgress(BaseModel):
+    running: bool = True
+    active: int | None = None
+    use_web: bool = False
+    web_current: int = 0
+    web_total: int = 0
+    error: str = ""
+    failed: list[int] = Field(default_factory=list)
+
+
 class VerificationDetail(VerificationSummary):
     rows: list[VerificationRow]
+    progress: VerificationProgress | None = None
 
 
 class VerificationPage(CoreModel):
     items: list[VerificationSummary]
     total_count: int
     next_offset: int | None
+
+
+def create_record(store, payload: VerificationCreate) -> VerificationSummary:
+    first = payload.references[0]
+    title = (first.title.strip() or first.raw.strip() or str(first.row))[:200]
+    record = VerificationSummary(id=str(uuid4()), title=title, created_at=datetime.now(UTC),
+                                 paper_count=len(payload.references), use_model=payload.use_model)
+    store.create(record, payload.references)
+    return record
 
 
 def register_verification_history(app: FastAPI, history: Callable, max_rows: int) -> None:
@@ -58,12 +78,7 @@ def register_verification_history(app: FastAPI, history: Callable, max_rows: int
     def save_verification(payload: VerificationCreate, store=Depends(history)) -> VerificationSummary:
         if len(payload.references) > max_rows:
             raise HTTPException(422, "invalid_count")
-        first = payload.references[0]
-        title = (first.title.strip() or first.raw.strip() or str(first.row))[:200]
-        record = VerificationSummary(id=str(uuid4()), title=title, created_at=datetime.now(UTC),
-                                     paper_count=len(payload.references), use_model=payload.use_model)
-        store.create(record, payload.references)
-        return record
+        return create_record(store, payload)
 
     @app.get(path)
     def list_verifications(query: Annotated[str, Query(max_length=200)] = "",
@@ -74,10 +89,11 @@ def register_verification_history(app: FastAPI, history: Callable, max_rows: int
 
     @app.get(path + "/{identity}")
     def get_verification(identity: UUID, store=Depends(history)) -> VerificationDetail:
+        progress = app.state.verification_jobs.progress(str(identity))
         record = store.get(str(identity))
         if record is None:
             raise HTTPException(404)
-        return record
+        return record.model_copy(update={"progress": progress})
 
     @app.post(path + "/{identity}/assist", status_code=204)
     def enable_assistance(identity: UUID, store=Depends(history)):

@@ -82,3 +82,42 @@ class SearchTests(unittest.IsolatedAsyncioTestCase):
                                           base_url="https://api.tavily.com"), "test", lookup)
             self.assertEqual(result.candidates[0].pages, "128" if author == "Someone Else" else "128-152")
             self.assertEqual("last_page_unconfirmed" in result.issues, author == "Someone Else")
+
+    async def test_unindexed_chinese_journal_uses_publisher_when_search_returns_only_leads(self):
+        ref = parse_line("牛华,葛昀,宋香凝.全球芯片供应链韧性与中断风险研究[J].地理研究,2025,44(9):2470-2489. DOI:10.11821/dlyj020240981.", 1)
+
+        async def missing(*args):
+            return []
+
+        def handler(request):
+            if request.method == "POST":
+                return httpx.Response(200, json={"results": [{"url": "https://wap.cnki.net/article"}]})
+            self.assertNotIn("authorization", request.headers)
+            if request.url.host == "wap.cnki.net":
+                return httpx.Response(302, headers={"Location": "/verify"})
+            self.assertEqual(str(request.url), "https://www.dlyj.ac.cn/CN/10.11821/dlyj020240981")
+            fields = dict(title=ref.title, doi=ref.doi, journal_title="地理研究", volume="44", issue="9",
+                          publication_date="2025/09/10", firstpage="2470", lastpage="2489")
+            html = "".join(f'<meta name="citation_{k}" content="{v}">' for k, v in fields.items())
+            html += "".join(f'<meta name="dc.creator" content="{name}">' for name in ("牛华", "葛昀", "宋香凝"))
+            return httpx.Response(200, text=html, headers={"content-type": "text/html"})
+
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            for pages, verdict in [("2470-2489", "verified"), ("2470-2488", "metadata_mismatch")]:
+                original = await verify(ref.model_copy(update={"pages": pages}), missing)
+                result = await supplement(original, client, dict(provider="tavily", model="search",
+                                          base_url="https://api.tavily.com"), "test", missing)
+                self.assertEqual(result.verdict, verdict)
+                self.assertEqual(result.candidates[0].pages, "2470-2489")
+                self.assertIn("authors", result.web.sources[0].fields)
+                self.assertNotIn("unresolved_doi", result.issues)
+
+    async def test_web_failures_do_not_all_blame_configuration(self):
+        for status, expected in [(401, "web_auth"), (429, "web_rate"), (504, "web_timeout"), (200, "web_no_call")]:
+            async with httpx.AsyncClient(transport=httpx.MockTransport(lambda _: httpx.Response(
+                    status, json={"output": [], "secret": "never expose this"}))) as client:
+                with self.assertRaises(SearchUnavailable) as caught:
+                    await search(client, dict(provider="deepseek", model="test", base_url="https://api.deepseek.com"),
+                                 "private", TITLE)
+                self.assertEqual(caught.exception.code, expected)
+                self.assertNotIn("secret", str(caught.exception))
