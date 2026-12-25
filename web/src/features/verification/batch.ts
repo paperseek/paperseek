@@ -14,7 +14,6 @@ export interface Row {
   result?: VerificationResult;
   error?: string;
   duplicate?: number;
-  selected?: boolean;
 }
 
 function csvCell(value: unknown) {
@@ -75,7 +74,7 @@ export function restoreRows(record: VerificationDetail): Row[] {
   });
 }
 
-export function needsWeb(row: Row) {
+function needsWeb(row: Row) {
   const result = row.result;
   if (!result || result.web || row.duplicate || result.verdict === "parse_failed") return false;
   if (result.verdict === "identifier_only" && result.candidates[0]?.doi) return false;
@@ -99,19 +98,30 @@ export function useBatch() {
   const columns = ref<string[]>([]);
   const rows = ref<Row[]>([]);
   const useModel = ref(false);
+  const useWeb = ref(false);
   const error = ref("");
   const importing = ref(false);
   const active = ref(-1);
   const running = computed(() => active.value !== -1);
   const completed = computed(() => rows.value.filter(row => row.result || row.error).length);
   const eligible = computed(() => rows.value.filter(needsWeb));
-  const selected = computed(() => eligible.value.filter(row => row.selected));
+  const webPending = computed(() => useWeb.value && completed.value === rows.value.length && eligible.value.length > 0);
   const paid = computed(() => Math.max(0, ...rows.value.map(row => row.result?.batch_credits || 0)));
   const webProgress = ref("");
   const cache = new Map<string, VerificationResult>();
   let controller: AbortController | undefined;
 
+  // Remember consent only while this batch is unfinished in the current tab.
+  function rememberWeb(pending: boolean) {
+    try {
+      const key = "verification.web." + recordId.value;
+      if (pending) sessionStorage.setItem(key, "1");
+      else sessionStorage.removeItem(key);
+    } catch { /* Storage is optional. */ }
+  }
+
   function reset() {
+    useModel.value = useWeb.value = false;
     rows.value = [];
     sheets.value = [];
     columns.value = [];
@@ -128,7 +138,7 @@ export function useBatch() {
     reset();
     input.value = "";
     file.value = undefined;
-    useModel.value = importing.value = false;
+    importing.value = false;
     style.value = "auto";
     recordId.value = id;
     loading.value = Boolean(id);
@@ -139,6 +149,7 @@ export function useBatch() {
       const record = await verificationApi.get(id, request.signal);
       if (request.signal.aborted) return;
       useModel.value = record.use_model;
+      try { useWeb.value = sessionStorage.getItem("verification.web." + id) === "1"; } catch { /* Leave off. */ }
       rows.value = restoreRows(record);
       for (const row of rows.value) {
         if (row.result && !row.duplicate) cache.set(citationKey(row.citation), row.result);
@@ -180,41 +191,27 @@ export function useBatch() {
     }
   }
 
-  async function extra(targets: Row[], web = true) {
-    if (!targets.length || running.value || loading.value || !recordId.value) return;
-    const batch = new AbortController();
-    controller = batch;
-    error.value = "";
-    active.value = 0;
+  async function supplement(targets: Row[], batch: AbortController) {
     try {
-      if (!web) {
-        await json("/api/v1/verification/history/" + recordId.value + "/assist", { method: "POST", signal: batch.signal });
-        if (batch.signal.aborted) return;
-        useModel.value = true;
-      }
       for (const [i, row] of targets.entries()) {
         if (batch.signal.aborted) return;
         active.value = rows.value.indexOf(row);
-        if (web) webProgress.value = (i + 1) + " / " + targets.length;
+        webProgress.value = (i + 1) + " / " + targets.length;
         const result = await json<VerificationResult>("/api/v1/verification/check", {
           method: "POST", headers: { "Content-Type": "application/json" }, signal: batch.signal,
           body: JSON.stringify({ reference: row.citation, record_id: recordId.value,
-            use_model: useModel.value, supplement: web }),
+            use_model: useModel.value, supplement: true }),
         });
         if (batch.signal.aborted) return;
         row.result = result;
-        row.selected = false;
         cache.set(citationKey(row.citation), result);
         for (const other of rows.value) if (other.duplicate === row.citation.row) reuse(other, result);
       }
     } catch (reason) {
       if (!batch.signal.aborted) error.value = reason instanceof ApiError && reason.status === 429
-        ? "throttled" : web ? "web_unavailable" : "failedCheck";
+        ? "throttled" : "web_unavailable";
     } finally {
-      if (!batch.signal.aborted) {
-        active.value = -1;
-        webProgress.value = "";
-      }
+      if (!batch.signal.aborted) webProgress.value = "";
     }
   }
 
@@ -229,13 +226,14 @@ export function useBatch() {
     if (running.value || importing.value || loading.value || !rows.value.length) return;
     const batch = new AbortController();
     controller = batch;
+    error.value = "";
     if (!recordId.value) {
       importing.value = true;
-      error.value = "";
       try {
         const record = await verificationApi.create(rows.value.map(row => row.citation), useModel.value, batch.signal);
         if (batch.signal.aborted) return;
         recordId.value = record.id;
+        if (useWeb.value) rememberWeb(true);
         invalidateHistory("verification");
         await router.replace("/verification/" + record.id);
         if (batch.signal.aborted) return;
@@ -280,11 +278,17 @@ export function useBatch() {
       }
     }
     if (batch.signal.aborted) return;
+    if (webPending.value) {
+      if (workspaceSettings.defaults?.search) await supplement(eligible.value, batch);
+      else error.value = "web_unavailable";
+    }
+    if (batch.signal.aborted) return;
+    if (useWeb.value && !webPending.value && completed.value === rows.value.length) {
+      rememberWeb(false);
+    }
     active.value = -1;
-    if (workspaceSettings.defaults?.web_mode === "automatic" && workspaceSettings.defaults.search
-        && rows.value.every(row => row.result || row.error)) await extra(eligible.value);
   }
 
-  return { eligible, selected, extra, paid, webProgress, input, file, style, sheet, column, sheets, columns, rows, useModel, error, importing, active, running,
+  return { useWeb, webPending, paid, webProgress, input, file, style, sheet, column, sheets, columns, rows, useModel, error, importing, active, running,
     completed, reset, preview, pause, run, loading, recordId };
 }

@@ -62,7 +62,7 @@ test("preview keeps duplicates, verifies each unique citation once, and exports 
   await expect(page.locator(".entry")).toHaveCount(2);
   expect(calls).toBe(0);
   await page.getByRole("button", { name: "开始核验" }).click();
-  await expect(page.locator(".entry .identifier_only")).toHaveCount(2);
+  await expect(page.locator(".entry .verified")).toHaveCount(2);
   expect(calls).toBe(1);
   await page.locator("summary").last().click();
   await expect(page.getByText("与第 1 行重复")).toBeVisible();
@@ -114,7 +114,7 @@ test("a merged record with only the first page never marks the cited range as di
   await page.getByRole("textbox", { name: /每行一条/ }).fill(reference.raw);
   await page.getByRole("button", { name: "预览引文" }).click();
   await page.getByRole("button", { name: "开始核验" }).click();
-  await expect(page.locator("summary")).toContainText("已核实 · 尾页未确认");
+  await expect(page.locator("summary .status")).toHaveText("已核实");
   await page.locator("summary").click();
   await expect(page.locator(".candidate strong")).toContainText("OpenAlex + Crossref");
   await expect(page.locator(".comparison")).toContainText("1990 · Crossref");
@@ -174,7 +174,8 @@ test("field comparison is distinct from parsing and the time limit is distinct f
   } }));
   await page.getByRole("textbox", { name: /每行一条/ }).fill(reference.raw);
   await page.getByRole("button", { name: "预览引文" }).click();
-  await page.locator('.verification input[type="checkbox"]').check();
+  await page.getByText("AI 辅助", { exact: true }).click();
+  await expect(page.getByRole("checkbox", { name: "联网核验" })).toBeDisabled();
   await page.getByRole("button", { name: "开始核验" }).click();
   await expect(page.locator(".entry .inconclusive")).toHaveCount(1);
   await page.locator("summary").click();
@@ -183,10 +184,10 @@ test("field comparison is distinct from parsing and the time limit is distinct f
   await expect(page.locator(".attempt")).toContainText("已达核验时限");
 });
 
-for (const mode of ["manual", "automatic"]) {
-  test("web supplement " + mode + " checks only incomplete rows and preserves links", async ({ page }) => {
+for (const enabled of [false, true]) {
+  test("web verification requires batch consent: " + enabled, async ({ page }) => {
     const state = createState();
-    Object.assign(state.defaults, { search: "test-search", web_mode: mode });
+    Object.assign(state.defaults, { search: "test-search", web_mode: enabled ? "manual" : "automatic" });
     await open(page, "/verification", state);
     const references = [1, 2].map(row => ({ row, raw: "Reference " + row }));
     await page.route("**/verification/preview?*", route => route.fulfill({ json: { references, columns: [], sheets: [] } }));
@@ -203,17 +204,70 @@ for (const mode of ["manual", "automatic"]) {
     });
     await page.locator("textarea").fill("Reference 1\nReference 2");
     await page.getByRole("button", { name: "预览引文" }).click();
+    await expect(page.getByRole("checkbox", { name: "联网核验" })).not.toBeChecked();
+    if (enabled) await page.getByText("联网核验", { exact: true }).click();
     await page.getByRole("button", { name: "开始核验" }).click();
-    if (mode === "manual") {
-      await expect(page.getByRole("button", { name: "补查全部 (1)" })).toBeVisible();
+    await expect(page.locator(".overview h2")).toContainText("2 / 2");
+    await page.locator("summary").last().click();
+    await expect(page.getByRole("button", { name: /补查|追加 AI/ })).toHaveCount(0);
+    if (!enabled) {
+      await expect(page.locator(".entry .inconclusive")).toBeVisible();
       expect(calls).toEqual([]);
-      await page.locator("summary").last().click();
-      await page.getByLabel("选择补查").check();
-      await page.getByRole("button", { name: "补查已选 (1)" }).click();
-    } else {
-      await page.locator("summary").last().click();
+      return;
     }
     await expect(page.getByRole("link", { name: /Source page/ })).toHaveAttribute("href", "https://eric.ed.gov/?id=EJ406851");
     expect(calls).toEqual([2]);
   });
 }
+
+test("only conclusive results have badges and filter options", async ({ page }) => {
+  await open(page, "/verification");
+  const verdicts = ["verified", "identifier_only", "metadata_mismatch", "identifier_conflict", "suspected_not_found", "inconclusive", "parse_failed"];
+  const references = verdicts.map((raw, i) => ({ row: i + 1, raw }));
+  await page.route("**/verification/preview?*", route => route.fulfill({ json: { references, columns: [], sheets: [] } }));
+  await page.route("**/verification/check", route => {
+    const { reference } = route.request().postDataJSON();
+    return route.fulfill({ json: { reference, verdict: reference.raw, model: "off", issues: [], checks: [], candidates: [] } });
+  });
+  await page.locator("textarea").fill(verdicts.join("\n"));
+  await page.getByRole("button", { name: "预览引文" }).click();
+  await page.getByRole("button", { name: "开始核验" }).click();
+  await expect(page.locator(".overview h2")).toContainText("7 / 7");
+  await expect(page.locator("summary .status")).toHaveText(["已核实", "已核实", "有出入", "有出入", "未匹配"]);
+  const filter = page.getByRole("combobox", { name: "筛选结果" });
+  await filter.click();
+  await expect(page.getByRole("option")).toHaveText(["全部 (7)", "已核实 (2)", "有出入 (2)", "未匹配 (1)"]);
+  await page.getByRole("option", { name: "有出入 (2)" }).click();
+  await expect(page.locator("summary")).toHaveCount(2);
+});
+
+test("retrying interrupted web verification preserves completed checks", async ({ page }) => {
+  const state = createState();
+  Object.assign(state.defaults, { search: "test-search" });
+  await open(page, "/verification", state);
+  const reference = { row: 1, raw: "Example" };
+  const result = { reference, verdict: "metadata_mismatch", model: "off", issues: [], checks: [], candidates: [] };
+  await page.route("**/verification/preview?*", route => route.fulfill({ json: { references: [reference], columns: [], sheets: [] } }));
+  await page.route("**/verification/history", route => route.fulfill({ json: { id: "interrupted" } }));
+  await page.route("**/verification/history/interrupted", route => route.fulfill({ json: {
+    use_model: false, rows: [{ citation: reference, result }],
+  } }));
+  const calls: boolean[] = [];
+  await page.route("**/verification/check", route => {
+    const web = !!route.request().postDataJSON().supplement;
+    calls.push(web);
+    if (!web) return route.fulfill({ json: result });
+    if (calls.length === 2) return route.fulfill({ status: 503, json: {} });
+    return route.fulfill({ json: { ...result, verdict: "verified", web: { provider: "brave", sources: [] } } });
+  });
+  await page.locator("textarea").fill(reference.raw);
+  await page.getByRole("button", { name: "预览引文" }).click();
+  await page.getByText("联网核验", { exact: true }).click();
+  await page.getByRole("button", { name: "开始核验" }).click();
+  await expect(page.getByRole("alert")).toContainText("原核验结果已保留");
+  await expect(page.locator("summary .status")).toHaveText("有出入");
+  await page.reload();
+  await page.getByRole("button", { name: "继续核验" }).click();
+  await expect(page.locator("summary .status")).toHaveText("已核实");
+  expect(calls).toEqual([false, true, true]);
+});

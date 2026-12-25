@@ -3,7 +3,9 @@ import { computed, ref, watch, watchEffect } from "vue";
 import { useUi } from "../../locales/ui";
 import { setHeader } from "../workspace/state";
 import { workspaceSettings } from "../settings/store";
-import { download, fields, needsWeb, useBatch, type Row } from "./batch";
+import Icon from "../../components/Icon.vue";
+import UiSelect from "../../components/UiSelect.vue";
+import { download, fields, useBatch, type Row } from "./batch";
 import { sources, useVerificationMessages } from "./messages";
 
 const props = withDefaults(defineProps<{ maxRows?: number; metered?: boolean }>(), { maxRows: 500 });
@@ -12,14 +14,11 @@ const translate = useVerificationMessages();
 const message = (key: string, n?: number) => ["limit", "invalid_count"].includes(key)
   ? translate(key).replace("500", String(props.maxRows)) : translate(key, n);
 watchEffect(() => setHeader(u("verification")));
-const { eligible, selected, paid, webProgress, extra, input, file, style, sheet, column, sheets, columns, rows, useModel, error, importing, active, running,
+const { useWeb, webPending, paid, webProgress, input, file, style, sheet, column, sheets, columns, rows, useModel, error, importing, active, running,
   completed, reset, preview, pause, run, recordId, loading } = useBatch();
 const filter = ref("");
 const searchReady = computed(() => Boolean(workspaceSettings.defaults?.search));
-const aiTargets = computed(() => rows.value.filter(r => r.result && !r.duplicate && !r.result.web && r.result.model === "off"));
-function cost(level: number) {
-  return paid.value >= level ? message("freeRepeat") : message("topUp", level - paid.value);
-}
+const estimate = computed(() => useWeb.value ? 3 : useModel.value ? 2 : 1);
 const page = ref(1);
 const pageSize = 25;
 const retryable = computed(() => rows.value.some(row => row.error || (row.result?.verdict === "inconclusive" && !row.result.web)));
@@ -33,23 +32,39 @@ function modelNotes(result: NonNullable<Row["result"]>) {
   if (result.wording_model === "assisted" && !result.issues.includes("model_matched")) notes.push(message("wording_assisted"));
   return notes;
 }
-function state(row: Row) {
-  return row.result?.verdict || (row.error ? "error" : row === rows.value[active.value] ? "checking" : "pending");
+function outcome(row: Row) {
+  switch (row.result?.verdict) {
+    case "verified":
+    case "identifier_only": return "verified";
+    case "metadata_mismatch":
+    case "identifier_conflict": return "metadata_mismatch";
+    case "suspected_not_found": return "suspected_not_found";
+    default: return "";
+  }
+}
+function note(row: Row) {
+  if (row.error) return "error";
+  if (row.result) return row.result.verdict;
+  return row === rows.value[active.value] ? "checking" : "pending";
 }
 const counts = computed(() => {
-  const totals: Record<string, number> = {};
+  const totals = { verified: 0, metadata_mismatch: 0, suspected_not_found: 0 };
   for (const row of rows.value) {
-    const key = state(row);
-    totals[key] = (totals[key] || 0) + 1;
+    const key = outcome(row);
+    if (key) totals[key]++;
   }
   return totals;
 });
-const filtered = computed(() => filter.value ? rows.value.filter(row => state(row) === filter.value) : rows.value);
+const filters = computed(() => [
+  { value: "", label: message("all") + " (" + rows.value.length + ")", disabled: false },
+  ...Object.entries(counts.value).map(([value, count]) => ({ value, label: message(value) + " (" + count + ")", disabled: !count })),
+]);
+const filtered = computed(() => filter.value ? rows.value.filter(row => outcome(row) === filter.value) : rows.value);
 const lastPage = computed(() => Math.max(1, Math.ceil(filtered.value.length / pageSize)));
 const visible = computed(() => filtered.value.slice((page.value - 1) * pageSize, page.value * pageSize));
 watch([filter, rows], () => { page.value = 1; });
 watch(lastPage, limit => { page.value = Math.min(page.value, limit); });
-watch(counts, totals => { if (!totals[filter.value]) filter.value = ""; });
+watch(filters, options => { if (options.some(o => o.value === filter.value && o.disabled)) filter.value = ""; });
 
 function chooseFile(event: Event) {
   const picker = event.target as HTMLInputElement;
@@ -110,10 +125,15 @@ function edit(row: Row) {
       </div>
     </form>
     <template v-else>
-      <section class="card overview">
-        <div class="row spread">
-          <h2 v-if="started" aria-live="polite">{{ message('checked') }} {{ completed }} / {{ rows.length }}</h2>
-          <h2 v-else>{{ message('preview') }} ({{ rows.length }})</h2>
+      <section class="card c overview">
+        <div class="card-header">
+          <div>
+            <h2 v-if="started" class="card-title" aria-live="polite">{{ message('checked') }} {{ completed }} / {{ rows.length }}</h2>
+            <template v-else>
+              <h2 class="card-title">{{ message('preview') }} ({{ rows.length }})</h2>
+              <p class="card-desc">{{ message('editHint') }}</p>
+            </template>
+          </div>
           <div class="row">
             <button v-if="!started" class="btn btn-ghost btn-sm" :disabled="importing" @click="reset">{{ message('back') }}</button>
             <RouterLink v-else-if="!running" class="btn btn-ghost btn-sm" to="/verification">{{ u('newVerification') }}</RouterLink>
@@ -123,8 +143,11 @@ function edit(row: Row) {
             </template>
           </div>
         </div>
-        <progress v-if="started" :value="completed" :max="rows.length"></progress>
-        <div v-if="!started && columns.length" class="row">
+        <div v-if="running" class="card-content">
+          <p v-if="webProgress" role="status">{{ message("webProgress") }} {{ webProgress }}</p>
+          <progress v-else :value="completed" :max="rows.length"></progress>
+        </div>
+        <div v-if="!started && columns.length" class="card-content row">
           <label v-if="sheets.length" class="field">{{ message('sheet') }}
             <select v-model="sheet" class="select" :disabled="importing" @change="column = -1; preview()">
               <option v-for="(name, index) in sheets" :key="index" :value="index">{{ name }}</option>
@@ -137,66 +160,49 @@ function edit(row: Row) {
             </select>
           </label>
         </div>
-        <label v-if="!started" class="row">
-          <input v-model="useModel" type="checkbox" :disabled="importing" />
-          {{ message('allowModel') }}
-        </label>
-        <div class="row spread">
-          <span v-if="!started" class="muted">{{ message('editHint') }}</span>
-          <select v-else v-model="filter" class="select inline" :aria-label="message('filter')">
-            <option value="">{{ message('all') }} ({{ rows.length }})</option>
-            <option v-for="(count, key) in counts" :key="key" :value="key">{{ message(key) }} ({{ count }})</option>
-          </select>
-          <button v-if="running" class="btn btn-outline" @click="pause">{{ message('pause') }}</button>
-          <button v-else-if="completed < rows.length" class="btn" :disabled="importing" @click="run()">
-            {{ started ? (message('resume')) : (message('run')) }}
-          </button>
-          <button v-else-if="retryable" class="btn btn-outline" @click="run(true)">{{ message('retry') }}</button>
-        </div>
-        <p v-if="error" class="failure" role="alert">{{ message(error) }}</p>
-        <p v-else class="help">{{ message(started ? 'saved' : 'saveHint') }}</p>
-      </section>
-      <section v-if="started && (eligible.length || webProgress || aiTargets.length)" class="card cc stack" style="gap: 12px">
-        <div v-if="aiTargets.length" class="row spread">
-          <button type="button" class="btn btn-outline btn-sm" :disabled="running" @click="extra(aiTargets, false)">{{ message("upgrade") }}</button>
-          <span v-if="props.metered" class="help">{{ cost(2) }}</span>
-        </div>
-        <template v-if="eligible.length || webProgress">
-          <div class="row spread">
-            <strong>{{ message("webMode") }} · {{ eligible.length }}</strong>
-            <span v-if="props.metered" class="help">{{ cost(3) }}</span>
+        <div v-if="!started" class="card-footer spread">
+          <div class="row options">
+            <label class="cb">
+              <input v-model="useModel" type="checkbox" :disabled="importing" />
+              <span class="box"><Icon name="check" /></span>{{ message("useModel") }}
+            </label>
+            <label class="cb">
+              <input v-model="useWeb" type="checkbox" :disabled="importing || !searchReady" />
+              <span class="box"><Icon name="check" /></span>{{ message("useWeb") }}
+            </label>
+            <RouterLink v-if="!searchReady" class="help" to="/settings/models">{{ message("configureWeb") }} ↗</RouterLink>
           </div>
-          <p v-if="webProgress" role="status">{{ message("webProgress") }} {{ webProgress }}</p>
-          <p v-else-if="!searchReady" class="help"><RouterLink to="/settings/models">{{ message("webMissing") }} ↗</RouterLink></p>
-          <template v-else>
-            <p class="help">{{ message("privacy") }}</p>
-            <div class="row end">
-              <button class="btn btn-outline btn-sm" :disabled="running || !selected.length" @click="extra(selected)">{{ message("lookupSelected") }} ({{ selected.length }})</button>
-              <button class="btn btn-sm" :disabled="running" @click="extra(eligible)">{{ message("lookupAll") }} ({{ eligible.length }})</button>
-            </div>
-          </template>
-        </template>
+          <div class="row actions">
+            <span v-if="metered" class="muted" aria-live="polite">{{ message("estimate", estimate) }}</span>
+            <button class="btn" :disabled="importing" @click="run()">{{ message("run") }}</button>
+          </div>
+          <p v-if="useWeb" class="help">{{ message("privacy") }}</p>
+        </div>
+        <div v-else class="card-footer spread">
+          <UiSelect v-model="filter" :label="message('filter')" :options="filters" size="sm" inline />
+          <div class="row actions">
+            <span v-if="metered && paid" class="muted">{{ message("spent", paid) }}</span>
+            <button v-if="running" class="btn btn-outline" @click="pause">{{ message('pause') }}</button>
+            <button v-else-if="completed < rows.length || webPending" class="btn" @click="run()">{{ message('resume') }}</button>
+            <button v-else-if="retryable" class="btn btn-outline" @click="run(true)">{{ message('retry') }}</button>
+          </div>
+        </div>
+        <p v-if="error" class="card-content failure" role="alert">{{ message(error) }}</p>
       </section>
       <section class="entries">
         <details v-for="row in visible" :key="rows.indexOf(row)" class="entry">
           <summary>
             <span class="muted">#{{ row.citation.row }}</span>
             <span class="headline">{{ row.result?.reference.title || row.citation.title || row.citation.raw }}</span>
-            <span class="status" :class="state(row)">
-              {{ message(state(row)) }}<template v-if="row.result?.issues.includes('last_page_unconfirmed')"> · {{ message('last_page_unconfirmed') }}</template>
-            </span>
+            <span v-if="outcome(row)" class="status" :class="outcome(row)">{{ message(outcome(row)) }}</span>
+            <small v-else-if="started" class="muted" :class="note(row)">{{ message(note(row)) }}</small>
+            <Icon name="chevron-down" class="muted disclosure" />
           </summary>
           <div class="body stack">
             <p class="raw">{{ row.citation.raw }}</p>
             <p v-if="row.duplicate" class="muted">{{ message('duplicate', row.duplicate) }}</p>
             <p v-if="row.error" role="alert">{{ message(row.error) }}</p>
             <template v-if="row.result">
-              <div v-if="searchReady && needsWeb(row)" class="row spread">
-                <label class="row"><input v-model="row.selected" type="checkbox" :disabled="running" />{{ message("selectWeb") }}</label>
-                <button class="btn btn-sm btn-outline" :disabled="running" @click="extra([row])">
-                  {{ message("lookupWeb") }}{{ props.metered ? " · " + cost(3) : "" }}
-                </button>
-              </div>
               <article v-if="row.result.web" class="candidate stack">
                 <strong>{{ message("webChecked") }} · {{ row.result.web.provider }} · {{ row.result.web.model }}</strong>
                 <small class="muted">{{ new Date(row.result.web.checked_at).toLocaleString() }}</small>
@@ -263,34 +269,42 @@ function edit(row: Row) {
 .file-picker { position: relative; overflow: hidden; }
 .file-picker input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
 .file-picker:focus-within { outline: 2px solid var(--ring); }
-.overview { padding: 20px; gap: 12px; }
-h2 { font-size: 18px; }
+.overview .card-header { align-items: center; flex-wrap: wrap; }
+.overview .card-footer { row-gap: 12px; }
+.options { column-gap: 20px; }
+.options .cb:has(:disabled) { opacity: .5; cursor: not-allowed; }
+.options a { text-decoration: underline; text-underline-offset: 3px; }
+.actions { margin-left: auto; gap: 12px; font-size: 13px; }
+.card-footer p { flex-basis: 100%; }
 .spread { justify-content: space-between; }
 .field, .select { min-width: 0; max-width: 100%; }
 progress { width: 100%; height: 6px; accent-color: var(--primary); }
 .entries { border: 1px solid var(--border); border-radius: var(--radius-lg); }
 .entry + .entry, .candidate { border-top: 1px solid var(--border); }
-summary { cursor: pointer; display: grid; grid-template-columns: auto 1fr auto auto; align-items: center; gap: 12px; padding: 16px; }
-summary::after { content: "⌄"; color: var(--muted-foreground); }
-details[open] summary::after { transform: rotate(180deg); }
+summary { cursor: pointer; display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 12px; padding: 16px; }
+.disclosure { grid-column: 4; }
+details[open] .disclosure { transform: rotate(180deg); }
 .headline { font-weight: 500; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .body { padding: 0 16px 16px; gap: 12px; }
 .raw { white-space: pre-wrap; background: var(--muted); padding: 12px; border-radius: var(--radius-md); }
 .fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .fields .field:first-child { grid-column: 1 / -1; }
-.status, .attempt { font-size: 12px; font-weight: 500; border-radius: var(--radius-sm); padding: 3px 8px; background: var(--muted); }
-.verified, .identifier_only { color: #166534; background: #dcfce7; }
-.metadata_mismatch, .inconclusive { color: #854d0e; background: #fef3c7; }
-.identifier_conflict, .suspected_not_found, .error, .parse_failed { color: #991b1b; background: #fee2e2; }
+.status { font-size: 12px; font-weight: 500; border-radius: var(--radius-sm); padding: 3px 8px; }
+.attempt { font-size: 12px; color: var(--muted-foreground); }
+.verified { color: #166534; background: #dcfce7; }
+.metadata_mismatch { color: #854d0e; background: #fef3c7; }
+.suspected_not_found { color: #991b1b; background: #fee2e2; }
 .failure { color: var(--destructive); }
 .candidate { padding-top: 12px; }
 .candidate a { text-decoration: underline; }
 .comparison { display: grid; grid-template-columns: minmax(58px, 14%) 1fr 1fr; gap: 8px; margin-top: 12px; font-size: 13px; }
 @media (max-width: 640px) {
   .verification { padding-block: 16px; }
+  .overview .card-header { gap: 8px; }
+  .overview .card-desc { font-size: 13px; }
   .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   summary { grid-template-columns: auto 1fr auto; padding: 12px; gap: 8px; }
-  summary::after { grid-area: 1 / 3; }
-  .status { grid-column: 2; width: fit-content; }
+  .disclosure { grid-area: 1 / 3; }
+  .status, summary small { grid-column: 2; width: fit-content; }
 }
 </style>

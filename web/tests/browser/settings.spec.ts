@@ -62,7 +62,7 @@ test("a failed draft test shows the reason; switching kind resets the provider",
 
 test("defaults save immediately and deleting a default asks for a replacement", async ({ page }) => {
   const state = await open(page, "/settings/models");
-  await page.getByRole("radio", { name: "综述写作" }).check({ force: true });
+  await page.getByRole("tab", { name: "综述写作" }).click();
   await page.getByRole("combobox", { name: "综述写作" }).click();
   await page.getByRole("option", { name: /qwen-plus/ }).click();
   await expect(page.getByText("已保存").first()).toBeVisible();
@@ -143,10 +143,9 @@ test("clearing history stops running tasks first and then deletes every record",
 
 test("verification preferences and search connections are independent", async ({ page }) => {
   const state = await open(page, "/settings/models");
-  await page.getByRole("radio", { name: "文献核验" }).check({ force: true });
-  await page.getByRole("combobox", { name: "联网补充核验" }).click();
-  await page.getByRole("option", { name: /自动补查/ }).click();
-  await expect.poll(() => state.defaults.web_mode).toBe("automatic");
+  await page.getByRole("tab", { name: "文献核验" }).click();
+  await expect(page.getByRole("combobox", { name: "搜索服务" })).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "联网补充核验" })).toHaveCount(0);
   await page.getByRole("radio", { name: "Search" }).check({ force: true });
   await page.getByRole("button", { name: "添加连接" }).first().click();
   const dialog = page.getByRole("dialog");

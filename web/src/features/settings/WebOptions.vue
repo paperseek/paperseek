@@ -5,7 +5,7 @@ import { useVerificationMessages } from "../verification/messages";
 import type { Defaults } from "./store";
 const m = useVerificationMessages();
 const props = defineProps<{
-  defaults: Pick<Defaults, "web_mode" | "web_scope" | "search">;
+  defaults: Pick<Defaults, "web_scope" | "search">;
   options: { id: string; provider: string; model: string }[];
 }>();
 const emit = defineEmits<{ save: [patch: Partial<Defaults>] }>();
@@ -19,10 +19,6 @@ const provider = computed({
 const models = computed(() => props.options.filter(x => x.provider === provider.value).map(x => ({ value: x.id, label: x.model })));
 </script>
 <template>
-  <div class="field"><span class="label">{{ m("webMode") }}</span>
-    <UiSelect :model-value="defaults.web_mode || 'manual'" :options="[{ value: 'manual', label: m('manual') }, { value: 'automatic', label: m('automatic') }]"
-      :label="m('webMode')" size="sm" @update:model-value="emit('save', { web_mode: $event })" /></div>
-  <p class="help">{{ m("privacy") }}</p>
   <div class="field"><span class="label">{{ m("webProvider") }}</span>
     <UiSelect v-model="provider" :options="providers" :placeholder="m('webMissing')" :label="m('webProvider')" size="sm" /></div>
   <div v-if="selected && (!['brave', 'tavily'].includes(provider) || models.length > 1)" class="field">

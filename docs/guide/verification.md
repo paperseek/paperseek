@@ -21,13 +21,11 @@ Choose **Start verification**. PaperSeek checks identifiers with Crossref, DataC
 
 | Result | Next step |
 | --- | --- |
-| Verified | Expand a row to compare fields and open the source. |
-| Identifier only | Add the citation to check its authors and title. |
-| Citation details differ | Check author order, publication year, volume, issue and pages. |
-| Identifier conflict | Compare the identifier record with the title candidates. |
-| Not found across sources · Possibly fabricated | Review the original publication, title and DOI. |
-| Inconclusive | Review incomplete author lists, ambiguous records and unavailable sources before retrying. |
-| Could not parse | Check the format or enter the title and identifiers manually. |
+| Verified | The supplied information matches. For an identifier alone, only that identifier is verified. Expand the row to see any unconfirmed fields. |
+| Differences | Check author order, date, volume, issue and pages, or compare the identifier record with title candidates. |
+| No match | Multiple sources returned no match. Review the original publication, title and DOI. |
+
+Parsing errors, incomplete lookups and insufficient evidence appear as separate notes. Check the citation and available sources before retrying.
 
 Records with the same DOI are combined. Expand a result to see the sources and which one supplied the year and pages. A similar title alone cannot link two records.
 
@@ -43,6 +41,6 @@ Select **Start verification** to save the batch in your workspace. Previewing al
 
 Under Settings → Model API, add a Search connection (OpenAI Responses, DeepSeek, Tavily or Brave). Choose the verification assistant and search connection independently in the verification tab. Change ranking under Search. The writing model has its own tab.
 
-Manual web checks are the default. Check a single row, select several, or check all incomplete references. In automatic mode the same checks run after database verification. The provider receives bibliographic fields, including the DOI, title, authors, journal and year. The provider may charge for calls, including connection tests.
+Select **AI assistance** and **Web verification** independently in the preview before starting a batch. Both default to off. Web verification checks only incomplete matches after database verification. The provider receives bibliographic fields, including the DOI, title, authors, journal and year. The provider may charge for calls, including connection tests.
 
 Academic mode keeps results from the supported academic domains. Other links are leads only. PaperSeek examines citation metadata on up to four academic pages and can check discovered DOIs in Crossref. Search snippets and generated text do not confirm a field. A missing paywalled page or an unavailable service can leave the original verdict unchanged. CSV and JSON exports retain web links and timestamps.
