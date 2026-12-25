@@ -155,7 +155,7 @@ class WorkspaceSettingsStore:
     def delete_connection(self, connection_id: str, replacement: str = "") -> None:
         row = self._row(connection_id)
         defaults = self._stored_defaults()
-        roles = [name for name in ("search_llm", "review_llm", "embedding", "reranker", "decision")
+        roles = [name for name in ("search_llm", "review_llm", "verification_llm", "embedding", "reranker", "decision", "search")
                  if self.defaults()[name] == connection_id]
         if roles:
             others = [item for item in self._connection_rows() if item["kind"] == row["kind"] and item["id"] != connection_id]
@@ -174,7 +174,7 @@ class WorkspaceSettingsStore:
     def clear_secrets(self) -> dict[str, int]:
         """Delete every saved model connection and data-source key; source options stay."""
         defaults = self._stored_defaults()
-        for name in ("search_llm", "review_llm", "embedding", "reranker", "decision"):
+        for name in ("search_llm", "review_llm", "verification_llm", "embedding", "reranker", "decision", "search"):
             defaults.pop(name, None)
         # Without connections, only the built-in pre-ranking remains usable.
         defaults["pre_ranking"] = "local_fusion"
@@ -223,7 +223,7 @@ class WorkspaceSettingsStore:
         """Stored choices, falling back to the first saved connection of each kind."""
         stored = self._stored_defaults()
         rows = self._connection_rows()
-        ids = {kind: [row["id"] for row in rows if row["kind"] == kind] for kind in ("llm", "embedding", "reranker", "decision")}
+        ids = {kind: [row["id"] for row in rows if row["kind"] == kind] for kind in ("llm", "embedding", "reranker", "decision", "search")}
 
         def pick(name: str, kind: str) -> str:
             value = stored.get(name, "")
@@ -237,6 +237,10 @@ class WorkspaceSettingsStore:
         return {
             "search_llm": pick("search_llm", "llm"),
             "review_llm": pick("review_llm", "llm"),
+            "verification_llm": pick("verification_llm", "llm"),
+            "search": pick("search", "search"),
+            "web_mode": stored.get("web_mode", "manual"),
+            "web_scope": stored.get("web_scope", "academic"),
             "pre_ranking": mode if mode in {"local_fusion", "embedding_rerank", "decision"} else "local_fusion",
             "embedding": pick("embedding", "embedding"),
             "reranker": pick("reranker", "reranker"),
@@ -252,7 +256,8 @@ class WorkspaceSettingsStore:
                       deployment: CommunityDeploymentSettings | None = None) -> dict[str, str]:
         stored = self._stored_defaults()
         rows = {row["id"]: row["kind"] for row in self._connection_rows()}
-        kinds = {"search_llm": "llm", "review_llm": "llm", "embedding": "embedding",
+        kinds = {"search_llm": "llm", "review_llm": "llm", "verification_llm": "llm", "search": "search",
+                 "embedding": "embedding",
                  "reranker": "reranker", "decision": "decision"}
         for name, value in request.model_dump(exclude_none=True).items():
             if name in kinds and value and rows.get(value) != kinds[name]:

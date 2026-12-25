@@ -2,18 +2,27 @@
 import { computed, ref, watch, watchEffect } from "vue";
 import { useUi } from "../../locales/ui";
 import { setHeader } from "../workspace/state";
-import { download, fields, useBatch, type Row } from "./batch";
+import { workspaceSettings } from "../settings/store";
+import { download, fields, needsWeb, useBatch, type Row } from "./batch";
 import { sources, useVerificationMessages } from "./messages";
 
+const props = withDefaults(defineProps<{ maxRows?: number; metered?: boolean }>(), { maxRows: 500 });
 const u = useUi();
-const message = useVerificationMessages();
+const translate = useVerificationMessages();
+const message = (key: string, n?: number) => ["limit", "invalid_count"].includes(key)
+  ? translate(key).replace("500", String(props.maxRows)) : translate(key, n);
 watchEffect(() => setHeader(u("verification")));
-const { input, file, style, sheet, column, sheets, columns, rows, useModel, error, importing, active, running,
+const { eligible, selected, paid, webProgress, extra, input, file, style, sheet, column, sheets, columns, rows, useModel, error, importing, active, running,
   completed, reset, preview, pause, run, recordId, loading } = useBatch();
 const filter = ref("");
+const searchReady = computed(() => Boolean(workspaceSettings.defaults?.search));
+const aiTargets = computed(() => rows.value.filter(r => r.result && !r.duplicate && !r.result.web && r.result.model === "off"));
+function cost(level: number) {
+  return paid.value >= level ? message("freeRepeat") : message("topUp", level - paid.value);
+}
 const page = ref(1);
 const pageSize = 25;
-const retryable = computed(() => rows.value.some(row => row.error || row.result?.verdict === "inconclusive"));
+const retryable = computed(() => rows.value.some(row => row.error || (row.result?.verdict === "inconclusive" && !row.result.web)));
 const started = computed(() => Boolean(recordId.value));
 function modelNotes(result: NonNullable<Row["result"]>) {
   const notes = [];
@@ -147,6 +156,27 @@ function edit(row: Row) {
         <p v-if="error" class="failure" role="alert">{{ message(error) }}</p>
         <p v-else class="help">{{ message(started ? 'saved' : 'saveHint') }}</p>
       </section>
+      <section v-if="started && (eligible.length || webProgress || aiTargets.length)" class="card cc stack" style="gap: 12px">
+        <div v-if="aiTargets.length" class="row spread">
+          <button type="button" class="btn btn-outline btn-sm" :disabled="running" @click="extra(aiTargets, false)">{{ message("upgrade") }}</button>
+          <span v-if="props.metered" class="help">{{ cost(2) }}</span>
+        </div>
+        <template v-if="eligible.length || webProgress">
+          <div class="row spread">
+            <strong>{{ message("webMode") }} · {{ eligible.length }}</strong>
+            <span v-if="props.metered" class="help">{{ cost(3) }}</span>
+          </div>
+          <p v-if="webProgress" role="status">{{ message("webProgress") }} {{ webProgress }}</p>
+          <p v-else-if="!searchReady" class="help"><RouterLink to="/settings/models">{{ message("webMissing") }} ↗</RouterLink></p>
+          <template v-else>
+            <p class="help">{{ message("privacy") }}</p>
+            <div class="row end">
+              <button class="btn btn-outline btn-sm" :disabled="running || !selected.length" @click="extra(selected)">{{ message("lookupSelected") }} ({{ selected.length }})</button>
+              <button class="btn btn-sm" :disabled="running" @click="extra(eligible)">{{ message("lookupAll") }} ({{ eligible.length }})</button>
+            </div>
+          </template>
+        </template>
+      </section>
       <section class="entries">
         <details v-for="row in visible" :key="rows.indexOf(row)" class="entry">
           <summary>
@@ -161,6 +191,21 @@ function edit(row: Row) {
             <p v-if="row.duplicate" class="muted">{{ message('duplicate', row.duplicate) }}</p>
             <p v-if="row.error" role="alert">{{ message(row.error) }}</p>
             <template v-if="row.result">
+              <div v-if="searchReady && needsWeb(row)" class="row spread">
+                <label class="row"><input v-model="row.selected" type="checkbox" :disabled="running" />{{ message("selectWeb") }}</label>
+                <button class="btn btn-sm btn-outline" :disabled="running" @click="extra([row])">
+                  {{ message("lookupWeb") }}{{ props.metered ? " · " + cost(3) : "" }}
+                </button>
+              </div>
+              <article v-if="row.result.web" class="candidate stack">
+                <strong>{{ message("webChecked") }} · {{ row.result.web.provider }} · {{ row.result.web.model }}</strong>
+                <small class="muted">{{ new Date(row.result.web.checked_at).toLocaleString() }}</small>
+                <p v-if="!row.result.web.sources.length" class="muted">{{ message("no_evidence") }}</p>
+                <div v-for="source in row.result.web.sources" :key="source.url">
+                  <a :href="source.url" target="_blank" rel="noopener noreferrer">{{ source.title }} ↗</a>
+                  <small class="muted"> · {{ source.fields?.length ? source.fields.map(k => message(k)).join(" · ") : message("webLead") }}</small>
+                </div>
+              </article>
               <p v-for="note in modelNotes(row.result)" :key="note">{{ note }}</p>
               <p v-if="row.result.issues.length && row.result.verdict !== 'identifier_only'">{{ row.result.issues.map(key => message(key)).join(" · ") }}</p>
               <div class="row">

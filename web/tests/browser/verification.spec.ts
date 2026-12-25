@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
+import { createState } from "./mock-backend";
 import { noHorizontalOverflow, open } from "./workspace-helpers";
 
 test("saved verification resumes pending rows and the black new button always starts empty", async ({ page }) => {
@@ -181,3 +182,38 @@ test("field comparison is distinct from parsing and the time limit is distinct f
   await expect(page.locator(".entry")).not.toContainText("AI 辅助识别");
   await expect(page.locator(".attempt")).toContainText("已达核验时限");
 });
+
+for (const mode of ["manual", "automatic"]) {
+  test("web supplement " + mode + " checks only incomplete rows and preserves links", async ({ page }) => {
+    const state = createState();
+    Object.assign(state.defaults, { search: "test-search", web_mode: mode });
+    await open(page, "/verification", state);
+    const references = [1, 2].map(row => ({ row, raw: "Reference " + row }));
+    await page.route("**/verification/preview?*", route => route.fulfill({ json: { references, columns: [], sheets: [] } }));
+    const calls: number[] = [];
+    await page.route("**/verification/check", route => {
+      const { reference, supplement } = route.request().postDataJSON();
+      if (supplement) calls.push(reference.row);
+      return route.fulfill({ json: {
+        reference, verdict: reference.row === 2 && !supplement ? "inconclusive" : "verified",
+        model: "off", issues: [], checks: [], candidates: [],
+        web: supplement ? { provider: "brave", model: "search", checked_at: "2026-12-25T08:00:00Z",
+          sources: [{ title: "Source page", url: "https://eric.ed.gov/?id=EJ406851", fields: ["pages"] }] } : null,
+      } });
+    });
+    await page.locator("textarea").fill("Reference 1\nReference 2");
+    await page.getByRole("button", { name: "预览引文" }).click();
+    await page.getByRole("button", { name: "开始核验" }).click();
+    if (mode === "manual") {
+      await expect(page.getByRole("button", { name: "补查全部 (1)" })).toBeVisible();
+      expect(calls).toEqual([]);
+      await page.locator("summary").last().click();
+      await page.getByLabel("选择补查").check();
+      await page.getByRole("button", { name: "补查已选 (1)" }).click();
+    } else {
+      await page.locator("summary").last().click();
+    }
+    await expect(page.getByRole("link", { name: /Source page/ })).toHaveAttribute("href", "https://eric.ed.gov/?id=EJ406851");
+    expect(calls).toEqual([2]);
+  });
+}

@@ -33,6 +33,15 @@ async def probe_connection(
 
     A deployment that restricts outbound requests supplies its own client factory.
     """
+    if kind == "search":
+        from paperseek_core.verification.web import search
+        started = time.perf_counter()
+        try:
+            async with client_factory([route]) as client:
+                await search(client, route, api_key, "DOI 10.2307/2393553 journal publication record")
+        except Exception as exc:
+            return {"ok": False, "latency_ms": int((time.perf_counter() - started) * 1000), "code": _probe_code(exc)}
+        return {"ok": True, "latency_ms": int((time.perf_counter() - started) * 1000), "code": ""}
     base = route["base_url"].rstrip("/")
     headers = {"Content-Type": "application/json", "Accept": "application/json"}
     if api_key:

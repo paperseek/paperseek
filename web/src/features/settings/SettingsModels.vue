@@ -10,17 +10,18 @@ import { toast } from "../../components/toast";
 import { useLocale } from "../../locales";
 import { useUi, useUiError } from "../../locales/ui";
 import { useDates } from "../workspace/format";
+import FunctionDefaults from "./FunctionDefaults.vue";
 import ConnectionSheet from "./ConnectionSheet.vue";
 import { connectionOptions, connectionsOf, loadSettings, settingsApi, workspaceSettings, type Connection, type ConnectionKind, type Defaults } from "./store";
 
 const route = useRoute();
 const router = useRouter();
-const { t, providerName } = useLocale();
+const { providerName, language } = useLocale();
 const u = useUi();
 const uiError = useUiError();
 const { ago } = useDates();
 const kinds: Array<{ value: ConnectionKind; label: string }> = [
-  { value: "llm", label: "LLM" }, { value: "embedding", label: "Embedding" }, { value: "reranker", label: "Rerank" }, { value: "decision", label: "System One" },
+  { value: "llm", label: "LLM" }, { value: "embedding", label: "Embedding" }, { value: "reranker", label: "Rerank" }, { value: "decision", label: "System One" }, { value: "search", label: "Search" },
 ];
 const kind = ref<ConnectionKind>((kinds.some((item) => item.value === route.query.kind) ? route.query.kind : "llm") as ConnectionKind);
 const sheet = ref<{ kind: ConnectionKind; connection?: Connection } | null>(null);
@@ -40,10 +41,6 @@ watch(() => route.query.add, (value) => {
   }
 }, { immediate: true });
 
-const preOptions = computed(() => (["local_fusion", "embedding_rerank", "decision"] as const).map((mode) => {
-  const missing = mode === "embedding_rerank" ? !connectionsOf("embedding").length : mode === "decision" ? !connectionsOf("decision").length : false;
-  return { value: mode, label: u(`pre_${mode}`), desc: missing ? u("needsConnection") : t(`preRanking_${mode}_help`), disabled: missing };
-}));
 async function saveDefault(patch: Partial<Defaults>) {
   try {
     workspaceSettings.defaults = await settingsApi.saveDefaults(patch);
@@ -52,20 +49,17 @@ async function saveDefault(patch: Partial<Defaults>) {
     toast(uiError(e instanceof ApiError ? e.code : "generic"), { tone: "fail" });
   }
 }
-const searchLlm = computed({ get: () => defaults.value?.search_llm || "", set: (value) => void saveDefault({ search_llm: value }) });
-const reviewLlm = computed({ get: () => defaults.value?.review_llm || "", set: (value) => void saveDefault({ review_llm: value }) });
-const preRanking = computed({ get: () => defaults.value?.pre_ranking || "local_fusion", set: (value) => void saveDefault({ pre_ranking: value }) });
-
 function roles(item: Connection): string[] {
   const value = defaults.value;
   if (!value) return [];
-  if (item.kind === "llm") return [value.search_llm === item.id ? u("useSearch") : "", value.review_llm === item.id ? u("useReview") : ""].filter(Boolean);
+  if (item.kind === "llm") return [value.search_llm === item.id ? u("useSearch") : "", value.review_llm === item.id ? u("useReview") : "", value.verification_llm === item.id ? (language.value === "zh" ? "核验默认" : "Verification") : ""].filter(Boolean);
   return value[item.kind] === item.id ? [u("useDefault")] : [];
 }
 function initial(item: Connection) {
   return (item.model.replace(/^.*\//, "").match(/[a-z0-9]/i)?.[0] || "?").toUpperCase();
 }
 function apiLabel(item: Connection) {
+  if (item.kind === "search") return item.provider + " · Search";
   if (item.kind !== "llm") return item.kind === "decision" ? "SystemOne" : item.kind === "embedding" ? "Embeddings" : "Rerank";
   return { openai_chat: "OpenAI Chat Completions", openai_responses: "OpenAI Responses", anthropic_messages: "Anthropic Messages" }[item.api_type] || item.api_type;
 }
@@ -118,16 +112,7 @@ async function saved() {
 </script>
 
 <template>
-  <section class="card c" aria-labelledby="defaults-title">
-    <div class="card-header">
-      <div><h2 id="defaults-title" class="card-title">{{ u("defaultsTitle") }}</h2><p class="help" style="margin-top: 4px">{{ u("defaultsDesc") }}</p></div>
-    </div>
-    <div class="card-content" style="display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr))">
-      <div class="field" style="gap: 6px"><span class="label" style="font-size: 12px">{{ u("defaultSearchModel") }}</span><UiSelect v-model="searchLlm" :options="connectionOptions('llm')" :label="u('defaultSearchModel')" :placeholder="u('needsConnection')" size="sm" /></div>
-      <div class="field" style="gap: 6px"><span class="label" style="font-size: 12px">{{ u("defaultReviewModel") }}</span><UiSelect v-model="reviewLlm" :options="connectionOptions('llm')" :label="u('defaultReviewModel')" :placeholder="u('needsConnection')" size="sm" /></div>
-      <div class="field" style="gap: 6px"><span class="label" style="font-size: 12px">{{ u("preRanking") }}</span><UiSelect v-model="preRanking" :options="preOptions" :label="u('preRanking')" size="sm" /></div>
-    </div>
-  </section>
+  <FunctionDefaults />
 
   <div class="toolbar">
     <div class="seg" role="radiogroup" :aria-label="u('modelKinds')">

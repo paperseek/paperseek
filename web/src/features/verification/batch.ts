@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { ApiError, json } from "../../api/client";
 import type { Reference, VerificationDetail, VerificationPreview, VerificationResult } from "../../api/generated";
+import { loadSettings, workspaceSettings } from "../settings/store";
 import { verificationApi } from "./api";
 import { invalidateHistory, verificationDraft } from "../workspace/state";
 
@@ -13,6 +14,7 @@ export interface Row {
   result?: VerificationResult;
   error?: string;
   duplicate?: number;
+  selected?: boolean;
 }
 
 function csvCell(value: unknown) {
@@ -22,7 +24,7 @@ function csvCell(value: unknown) {
 }
 
 function csv(rows: Row[]) {
-  const lines = [["row", "raw", "verdict", "duplicate_of", ...fields, "issues", "checks", "candidate", "differences", "evidence", "candidate_year", "online_year"]];
+  const lines = [["row", "raw", "verdict", "duplicate_of", ...fields, "issues", "checks", "candidate", "differences", "evidence", "web_provider", "web_checked_at", "web_sources", "candidate_year", "online_year"]];
   for (const row of rows) {
     const result = row.result;
     const reference = result?.reference || row.citation;
@@ -31,7 +33,9 @@ function csv(rows: Row[]) {
       String(row.duplicate || ""), ...fields.map(field => reference[field] || ""), result?.issues.join(", ") || "",
       result?.checks.map(check => [check.source, check.via, check.status].join("/")).join(" | ") || "",
       evidence.map(item => item.title).join(" | "), evidence.map(item => item.differences.join(", ")).join(" | "),
-      evidence.map(item => item.link).join(" | "), evidence.map(item => item.year).join(" | "),
+      evidence.map(item => item.link).join(" | "), result?.web?.provider || "", result?.web?.checked_at || "",
+      result?.web?.sources.map(s => s.url + " [" + (s.fields || []).join(", ") + "]").join(" | ") || "",
+      evidence.map(item => item.year).join(" | "),
       evidence.map(item => item.online_year).join(" | ")]);
   }
   return "\uFEFF" + lines.map(line => line.map(csvCell).join(",")).join("\r\n");
@@ -71,7 +75,17 @@ export function restoreRows(record: VerificationDetail): Row[] {
   });
 }
 
+export function needsWeb(row: Row) {
+  const result = row.result;
+  if (!result || result.web || row.duplicate || result.verdict === "parse_failed") return false;
+  if (result.verdict === "identifier_only" && result.candidates[0]?.doi) return false;
+  if (result.verdict !== "verified") return true;
+  const best = result.candidates[0];
+  return Boolean(best && (best.missing?.length || (!best.doi && !best.arxiv && !best.pmid)));
+}
+
 export function useBatch() {
+  void loadSettings();
   const router = useRouter();
   const route = useRoute();
   const recordId = ref("");
@@ -90,6 +104,10 @@ export function useBatch() {
   const active = ref(-1);
   const running = computed(() => active.value !== -1);
   const completed = computed(() => rows.value.filter(row => row.result || row.error).length);
+  const eligible = computed(() => rows.value.filter(needsWeb));
+  const selected = computed(() => eligible.value.filter(row => row.selected));
+  const paid = computed(() => Math.max(0, ...rows.value.map(row => row.result?.batch_credits || 0)));
+  const webProgress = ref("");
   const cache = new Map<string, VerificationResult>();
   let controller: AbortController | undefined;
 
@@ -162,7 +180,46 @@ export function useBatch() {
     }
   }
 
+  async function extra(targets: Row[], web = true) {
+    if (!targets.length || running.value || loading.value || !recordId.value) return;
+    const batch = new AbortController();
+    controller = batch;
+    error.value = "";
+    active.value = 0;
+    try {
+      if (!web) {
+        await json("/api/v1/verification/history/" + recordId.value + "/assist", { method: "POST", signal: batch.signal });
+        if (batch.signal.aborted) return;
+        useModel.value = true;
+      }
+      for (const [i, row] of targets.entries()) {
+        if (batch.signal.aborted) return;
+        active.value = rows.value.indexOf(row);
+        if (web) webProgress.value = (i + 1) + " / " + targets.length;
+        const result = await json<VerificationResult>("/api/v1/verification/check", {
+          method: "POST", headers: { "Content-Type": "application/json" }, signal: batch.signal,
+          body: JSON.stringify({ reference: row.citation, record_id: recordId.value,
+            use_model: useModel.value, supplement: web }),
+        });
+        if (batch.signal.aborted) return;
+        row.result = result;
+        row.selected = false;
+        cache.set(citationKey(row.citation), result);
+        for (const other of rows.value) if (other.duplicate === row.citation.row) reuse(other, result);
+      }
+    } catch (reason) {
+      if (!batch.signal.aborted) error.value = reason instanceof ApiError && reason.status === 429
+        ? "throttled" : web ? "web_unavailable" : "failedCheck";
+    } finally {
+      if (!batch.signal.aborted) {
+        active.value = -1;
+        webProgress.value = "";
+      }
+    }
+  }
+
   function pause() {
+    webProgress.value = "";
     controller?.abort();
     active.value = -1;
   }
@@ -192,7 +249,7 @@ export function useBatch() {
     if (retry) {
       cache.clear();
       for (const row of rows.value) {
-        if (row.error || row.result?.verdict === "inconclusive") {
+        if (row.error || (row.result?.verdict === "inconclusive" && !row.result.web)) {
           row.result = undefined;
           row.error = undefined;
           row.duplicate = undefined;
@@ -222,9 +279,12 @@ export function useBatch() {
         if (reason instanceof ApiError && [401, 403, 429].includes(reason.status)) break;
       }
     }
+    if (batch.signal.aborted) return;
     active.value = -1;
+    if (workspaceSettings.defaults?.web_mode === "automatic" && workspaceSettings.defaults.search
+        && rows.value.every(row => row.result || row.error)) await extra(eligible.value);
   }
 
-  return { input, file, style, sheet, column, sheets, columns, rows, useModel, error, importing, active, running,
+  return { eligible, selected, extra, paid, webProgress, input, file, style, sheet, column, sheets, columns, rows, useModel, error, importing, active, running,
     completed, reset, preview, pause, run, loading, recordId };
 }

@@ -51,11 +51,13 @@ class VerificationPage(CoreModel):
     next_offset: int | None
 
 
-def register_verification_history(app: FastAPI, history: Callable) -> None:
+def register_verification_history(app: FastAPI, history: Callable, max_rows: int) -> None:
     path = "/api/v1/verification/history"
 
     @app.post(path)
     def save_verification(payload: VerificationCreate, store=Depends(history)) -> VerificationSummary:
+        if len(payload.references) > max_rows:
+            raise HTTPException(422, "invalid_count")
         first = payload.references[0]
         title = (first.title.strip() or first.raw.strip() or str(first.row))[:200]
         record = VerificationSummary(id=str(uuid4()), title=title, created_at=datetime.now(UTC),
@@ -76,6 +78,11 @@ def register_verification_history(app: FastAPI, history: Callable) -> None:
         if record is None:
             raise HTTPException(404)
         return record
+
+    @app.post(path + "/{identity}/assist", status_code=204)
+    def enable_assistance(identity: UUID, store=Depends(history)):
+        if not store.enable_assistance(str(identity)):
+            raise HTTPException(404)
 
     @app.patch(path + "/{identity}", status_code=204)
     def rename_verification(identity: UUID, payload: VerificationRename, store=Depends(history)):

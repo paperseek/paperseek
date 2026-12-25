@@ -15,13 +15,17 @@ const { providerName } = useLocale();
 const u = useUi();
 const uiError = useUiError();
 const kinds: Array<{ value: ConnectionKind; label: string }> = [
-  { value: "llm", label: "LLM" }, { value: "embedding", label: "Embedding" }, { value: "reranker", label: "Rerank" }, { value: "decision", label: "System One" },
+  { value: "llm", label: "LLM" }, { value: "embedding", label: "Embedding" }, { value: "reranker", label: "Rerank" }, { value: "decision", label: "System One" }, { value: "search", label: "Search" },
 ];
 const tables: Record<ConnectionKind, Record<string, readonly string[]>> = {
   llm: providerDefaults,
   embedding: Object.fromEntries(Object.entries(retrievalProviderDefaults).filter(([key]) => key !== "local")),
   reranker: Object.fromEntries(Object.entries(rerankerProviderDefaults).filter(([key]) => key)),
   decision: decisionProviderDefaults,
+  search: {
+    openai: ["gpt-6.3-astra", "https://api.openai.com/v1"], deepseek: ["deepseek-flash", "https://api.deepseek.com"],
+    tavily: ["search", "https://api.tavily.com"], brave: ["search", "https://api.search.brave.com/res/v1"],
+  },
 };
 const form = reactive({
   kind: props.connection?.kind || props.kind,
@@ -49,6 +53,7 @@ function applyProvider(provider: string) {
 }
 watch(() => form.kind, (kind, previous) => {
   if (previous === undefined || editing.value) return;
+  form.api_key = "";
   form.provider = Object.keys(tables[kind])[0];
   applyProvider(form.provider);
 }, { immediate: true });
@@ -65,7 +70,7 @@ watch(() => form.provider, (provider, previous) => {
 watch(() => [form.provider, form.model, form.base_url, form.api_type, form.api_key, form.kind], () => (probe.value = null));
 
 const providerOptions = computed(() => Object.keys(tables[form.kind]).map((value) => ({
-  value, label: value === "typesafe" ? "TypeSafe (Jev)" : providerName(value),
+  value, label: value === "typesafe" ? "TypeSafe (Jev)" : value === "brave" ? "Brave Search" : value === "tavily" ? "Tavily" : providerName(value),
 })));
 const modelSuggestions = computed(() => {
   const values = form.kind === "decision" ? [...(decisionModelOptions[form.provider as keyof typeof decisionModelOptions] || [])] : [preset(form.provider).model];
@@ -121,7 +126,7 @@ async function save() {
     <form id="connection-form" class="stack" style="gap: 16px" autocomplete="off" @submit.prevent="save">
       <div class="field">
         <span class="label">{{ u("kind") }}</span>
-        <div class="seg" role="radiogroup" :aria-label="u('kind')" style="width: 100%; flex-wrap: nowrap">
+        <div class="seg" role="radiogroup" :aria-label="u('kind')" style="width: 100%; flex-wrap: wrap">
           <label v-for="item in kinds" :key="item.value" style="flex: 1 1 0"><input v-model="form.kind" type="radio" name="connection-kind" :value="item.value" :disabled="editing" /><span style="width: 100%; padding: 0 6px">{{ item.label }}</span></label>
         </div>
       </div>
@@ -129,7 +134,7 @@ async function save() {
         <span class="label">{{ u("providerLabel") }}</span>
         <UiSelect v-model="form.provider" :options="providerOptions" :label="u('providerLabel')" />
       </div>
-      <div class="field">
+      <div v-if="form.kind !== 'search' || !['tavily', 'brave'].includes(form.provider)" class="field">
         <label class="label" for="connection-model">{{ u("model") }}</label>
         <div class="ig"><input id="connection-model" v-model="form.model" list="connection-models" required maxlength="256" aria-describedby="connection-model-help" /><Icon name="chevron-down" class="muted" style="margin-right: 12px" /></div>
         <datalist id="connection-models"><option v-for="model in modelSuggestions" :key="model" :value="model" /></datalist>

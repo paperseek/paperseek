@@ -8,6 +8,7 @@ from urllib.parse import SplitResult, urlsplit
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from paperseek_core.verification.web import SEARCH_ROUTES
 from paperseek_app.configuration import (
     DECISION_ROUTE_DEFAULTS,
     EMBEDDING_ROUTE_DEFAULTS,
@@ -15,7 +16,7 @@ from paperseek_app.configuration import (
     RERANKER_ROUTE_DEFAULTS,
 )
 
-ConnectionKind = Literal["llm", "embedding", "reranker", "decision"]
+ConnectionKind = Literal["llm", "embedding", "reranker", "decision", "search"]
 PreRankingMode = Literal["local_fusion", "embedding_rerank", "decision"]
 ProxyScope = Literal["models", "ip_limited_sources", "other_sources"]
 PROXY_SCOPE_DEFAULT: tuple[ProxyScope, ...] = ("models", "ip_limited_sources", "other_sources")
@@ -55,6 +56,10 @@ class DefaultsInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     search_llm: str | None = Field(default=None, max_length=64)
+    verification_llm: str | None = Field(default=None, max_length=64)
+    search: str | None = Field(default=None, max_length=64)
+    web_mode: Literal["manual", "automatic"] | None = None
+    web_scope: Literal["academic", "all"] | None = None
     review_llm: str | None = Field(default=None, max_length=64)
     pre_ranking: PreRankingMode | None = None
     embedding: str | None = Field(default=None, max_length=64)
@@ -122,6 +127,10 @@ class SourceSettingOutput(BaseModel):
 class DefaultsOutput(BaseModel):
     search_llm: str
     review_llm: str
+    verification_llm: str = ""
+    search: str = ""
+    web_mode: Literal["manual", "automatic"] = "manual"
+    web_scope: Literal["academic", "all"] = "academic"
     pre_ranking: PreRankingMode
     embedding: str
     reranker: str
@@ -158,6 +167,7 @@ def _provider_table(kind: str) -> Mapping[str, tuple[str, ...]]:
         "embedding": {key: value for key, value in EMBEDDING_ROUTE_DEFAULTS.items() if key != "local"},
         "reranker": {key: value for key, value in RERANKER_ROUTE_DEFAULTS.items() if key},
         "decision": DECISION_ROUTE_DEFAULTS,
+        "search": SEARCH_ROUTES,
     }
     return tables[kind]
 
@@ -197,6 +207,8 @@ def normalize_route(kind: str, provider: str, api_type: str, base_url: str, mode
     }
     if parse_model_base_url(route["base_url"]) is None:
         raise SettingsError("connection_base_url_invalid")
+    if kind == "search" and provider in {"brave", "tavily"}:
+        route["model"] = "search"
     if not route["model"]:
         raise SettingsError("connection_model_required")
     return route

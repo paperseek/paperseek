@@ -81,7 +81,7 @@ export interface components {
         "api_key"?: string | null;
         "api_type"?: string;
         "base_url"?: string;
-        "kind" : "llm" | "embedding" | "reranker" | "decision";
+        "kind" : "llm" | "embedding" | "reranker" | "decision" | "search";
         "model"?: string;
         "provider" : string;
       };
@@ -92,7 +92,7 @@ export interface components {
         "has_key" : boolean;
         "id" : string;
         "key_hint"?: string;
-        "kind" : "llm" | "embedding" | "reranker" | "decision";
+        "kind" : "llm" | "embedding" | "reranker" | "decision" | "search";
         "model" : string;
         "provider" : string;
         "requires_key" : boolean;
@@ -110,7 +110,7 @@ export interface components {
         "api_type"?: string;
         "base_url"?: string;
         "id"?: string;
-        "kind" : "llm" | "embedding" | "reranker" | "decision";
+        "kind" : "llm" | "embedding" | "reranker" | "decision" | "search";
         "model"?: string;
         "provider" : string;
       };
@@ -137,9 +137,13 @@ export interface components {
         "pre_ranking"?: "local_fusion" | "embedding_rerank" | "decision" | null;
         "reranker"?: string | null;
         "review_llm"?: string | null;
+        "search"?: string | null;
         "search_llm"?: string | null;
         "source"?: string | null;
         "unpaywall_email"?: string | null;
+        "verification_llm"?: string | null;
+        "web_mode"?: "manual" | "automatic" | null;
+        "web_scope"?: "academic" | "all" | null;
       };
     "DefaultsOutput": {
         "decision" : string;
@@ -147,9 +151,13 @@ export interface components {
         "pre_ranking" : "local_fusion" | "embedding_rerank" | "decision";
         "reranker" : string;
         "review_llm" : string;
+        "search"?: string;
         "search_llm" : string;
         "source" : string;
         "unpaywall_email"?: string | null;
+        "verification_llm"?: string;
+        "web_mode"?: "manual" | "automatic";
+        "web_scope"?: "academic" | "all";
       };
     "DeletionReceipt": {
         "deleted_at" : string;
@@ -919,9 +927,11 @@ export interface components {
     "VerificationRequest": {
         "record_id"?: string | null;
         "reference" : components["schemas"]["Reference"];
+        "supplement"?: boolean;
         "use_model"?: boolean;
       };
     "VerificationResult": {
+        "batch_credits"?: number;
         "candidates" : Array<components["schemas"]["Evidence"]>;
         "checks" : Array<components["schemas"]["Check"]>;
         "issues" : Array<string>;
@@ -929,6 +939,7 @@ export interface components {
         "parsing_model" : "off" | "unavailable" | "assisted" | "fallback";
         "reference" : components["schemas"]["Reference"];
         "verdict" : "verified" | "identifier_only" | "metadata_mismatch" | "identifier_conflict" | "suspected_not_found" | "inconclusive" | "parse_failed";
+        "web"?: components["schemas"]["WebEvidence"] | null;
         "wording_model" : "off" | "unavailable" | "assisted" | "fallback";
       };
     "VerificationRow": {
@@ -941,6 +952,21 @@ export interface components {
         "paper_count" : number;
         "title" : string;
         "use_model" : boolean;
+      };
+    "WebEvidence": {
+        "calls" : number;
+        "checked_at" : string;
+        "cost_usd"?: number | null;
+        "input_tokens"?: number | null;
+        "model" : string;
+        "output_tokens"?: number | null;
+        "provider" : string;
+        "sources" : Array<components["schemas"]["WebSource"]>;
+      };
+    "WebSource": {
+        "fields"?: Array<string>;
+        "title" : string;
+        "url" : string;
       };
     "WorkspaceSettingsOutput": {
         "connections" : Array<components["schemas"]["ConnectionOutput"]>;
@@ -1086,6 +1112,8 @@ export type VerificationRequest = components["schemas"]["VerificationRequest"];
 export type VerificationResult = components["schemas"]["VerificationResult"];
 export type VerificationRow = components["schemas"]["VerificationRow"];
 export type VerificationSummary = components["schemas"]["VerificationSummary"];
+export type WebEvidence = components["schemas"]["WebEvidence"];
+export type WebSource = components["schemas"]["WebSource"];
 export type WorkspaceSettingsOutput = components["schemas"]["WorkspaceSettingsOutput"];
 export type WorkspaceSummary = components["schemas"]["WorkspaceSummary"];
 export type WrittenSection = components["schemas"]["WrittenSection"];

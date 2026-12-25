@@ -38,3 +38,11 @@ For journal articles, check the year of the assigned issue first. If an article 
 Use “et al.” or “等” to indicate an abbreviated author list. A source that flags its own list as truncated leaves authors unconfirmed. With optional model assistance enabled, the default search model receives difficult citations for field extraction. When a record's title agrees but its authors or venue are written differently, the model also judges whether both wordings name the same people or venue. Fields settled this way are marked **Matched by AI**. Records always come from the sources, never from the model.
 
 Select **Start verification** to save the batch in your workspace. Previewing alone creates no record. Each result is saved as it arrives. Leaving the page pauses the batch. Reopen it from **Verification history** to resume, retry or export a CSV summary or JSON evidence. Select **New verification** for a separate batch or **All** to search, rename, export or delete records. See the [HTTP API](../developers/api.md#verification) for automation.
+
+## Optional web checks
+
+Under Settings → Model API, add a Search connection (OpenAI Responses, DeepSeek, Tavily or Brave). Choose the verification assistant and search connection independently in the verification tab. Change ranking under Search. The writing model has its own tab.
+
+Manual web checks are the default. Check a single row, select several, or check all incomplete references. In automatic mode the same checks run after database verification. The provider receives bibliographic fields, including the DOI, title, authors, journal and year. The provider may charge for calls, including connection tests.
+
+Academic mode keeps results from the supported academic domains. Other links are leads only. PaperSeek examines citation metadata on up to four academic pages and can check discovered DOIs in Crossref. Search snippets and generated text do not confirm a field. A missing paywalled page or an unavailable service can leave the original verdict unchanged. CSV and JSON exports retain web links and timestamps.

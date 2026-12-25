@@ -12,21 +12,23 @@ from fastapi.responses import JSONResponse
 from paperseek_app.verification_history import register_verification_history
 from paperseek_core.models import CoreModel
 from paperseek_core.verification.engine import VerificationResult
-from paperseek_core.verification.imports import MAX_BYTES, VerificationPreview, preview
+from paperseek_core.verification.web import SearchUnavailable
+from paperseek_core.verification.imports import MAX_BYTES, MAX_ROWS, VerificationPreview, preview
 from paperseek_core.verification.parse import Reference, Style
 
 
 class VerificationRequest(CoreModel):
     reference: Reference
     use_model: bool = False
+    supplement: bool = False
     record_id: UUID | None = None
 
 
 def register_verification_routes(
     app: FastAPI, context: Callable, check: Callable[[Any, VerificationRequest], Awaitable[VerificationResult]],
-    history: Callable,
+    history: Callable, *, max_rows: int = MAX_ROWS,
 ) -> None:
-    register_verification_history(app, history)
+    register_verification_history(app, history, max_rows)
     imports = asyncio.Semaphore(2)
     lookups = asyncio.Semaphore(8)
 
@@ -46,7 +48,10 @@ def register_verification_routes(
             data.extend(chunk)
         async with imports:
             try:
-                return await run_in_threadpool(preview, bytes(data), format, style, sheet, column)
+                result = await run_in_threadpool(preview, bytes(data), format, style, sheet, column)
+                if len(result.references) > max_rows:
+                    raise ValueError("invalid_count")
+                return result
             except Exception as exc:
                 allowed = {"invalid_size", "formula_cell", "invalid_count", "oversized_table", "oversized_workbook",
                            "external_workbook", "long_field"}
@@ -57,11 +62,24 @@ def register_verification_routes(
     async def check_reference(payload: VerificationRequest, account=Depends(context), store=Depends(history)):
         async with lookups:
             if payload.record_id is None:
+                if payload.supplement:
+                    raise HTTPException(422, "saved_result_required")
                 return await check(account, payload)
             identity = str(payload.record_id)
             if not await run_in_threadpool(store.matches, identity, payload.reference, payload.use_model):
                 raise HTTPException(404)
-            result = await check(account, payload)
+            if payload.supplement:
+                saved = await run_in_threadpool(store.result, identity, payload.reference.row)
+                if not saved:
+                    raise HTTPException(409, "saved_result_required")
+                if saved.web:
+                    return saved
+                try:
+                    result = await check(account, payload, saved)
+                except SearchUnavailable:
+                    return JSONResponse({"error": {"code": "web_unavailable"}}, status_code=503)
+            else:
+                result = await check(account, payload)
             if not await run_in_threadpool(store.save, identity, payload.reference, result):
                 raise HTTPException(404)
             return result

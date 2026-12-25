@@ -1,6 +1,33 @@
 import { useLocale } from "../../locales";
 
 const labels: Record<string, [string, string]> = {
+  tab_search: ["文献检索", "Search"],
+  tab_review: ["综述写作", "Reviews"],
+  tab_verify: ["文献核验", "Verification"],
+  functionModel: ["按功能设置模型", "Models by task"],
+  assistantModel: ["核验辅助模型", "Verification assistant"],
+  webMode: ["联网补充核验", "Supplementary web search"],
+  manual: ["手动补查", "Manual"],
+  automatic: ["自动补查证据不足的文献", "Automatically check incomplete references"],
+  webProvider: ["搜索服务", "Search service"],
+  webModel: ["搜索模型", "Search model"],
+  webMissing: ["尚未配置可用的 Search 服务", "No search service configured"],
+  scope: ["搜索范围", "Search scope"],
+  academic: ["仅保留学术来源", "Academic sources only"],
+  allWeb: ["全部来源，其他网站仅作线索", "All sources, other sites as leads only"],
+  privacy: ["补查会将题名、作者、出处、年份和 DOI 发送给所选搜索服务。", "Web checks send the title, authors, venue, year and DOI to the selected service."],
+  web_unavailable: ["搜索未完成，请检查 Search 服务配置后重试。原核验结果已保留。", "Search did not complete. Check the search settings and retry. The previous result is saved."],
+  lookupWeb: ["联网补查", "Check online"],
+  lookupAll: ["补查全部", "Check all"],
+  lookupSelected: ["补查已选", "Check selected"],
+  selectWeb: ["选择补查", "Select for web search"],
+  web_year_conflict: ["网页和数据库给出了不同的卷期年，请复核原文。", "Conflicting issue dates. Check the source pages."],
+  webChecked: ["已联网补查", "Checked online"],
+  webLead: ["检索线索，未采纳为字段证据", "Search lead only"],
+  webProgress: ["正在联网补查", "Checking online"],
+  upgrade: ["追加 AI 辅助", "Add AI assistance"],
+  topUp: ["本批最多再扣 {row} 积分", "Up to {row} additional credits for this batch"],
+  freeRepeat: ["本批无需再扣积分", "No additional credits for this batch"],
   importTitle: ["导入参考文献", "Import references"],
   style: ["引文格式", "Citation style"],
   autoDetect: ["自动识别 · 可混合格式", "Auto-detect mixed styles"],
@@ -93,6 +120,6 @@ export function useVerificationMessages() {
     .replace("{row}", String(row ?? ""));
 }
 export const sources: Record<string, string> = {
-  crossref: "Crossref", datacite: "DataCite", arxiv: "arXiv", pubmed: "PubMed", nssd: "NSSD",
+  web: "Web", crossref: "Crossref", datacite: "DataCite", arxiv: "arXiv", pubmed: "PubMed", nssd: "NSSD",
   wanfang: "Wanfang", openalex: "OpenAlex", semanticscholar: "Semantic Scholar",
 };

@@ -10,6 +10,7 @@ from paperseek_core.models import CoreModel
 from paperseek_core.ports import LLMPort
 from .lookup import FieldName, Lookup, MissingKey
 from .match import CJK, Evidence, ambiguous, combine_doi, compare, distinctive, normalized, same_wording, strong_match
+from .web import WebEvidence
 from .parse import ARXIV, DOI, Reference, assist, doi_value
 
 VERIFICATION_BUDGET = 35.0
@@ -36,6 +37,8 @@ class VerificationResult(CoreModel):
     model: ModelStatus
     parsing_model: ModelStatus
     wording_model: ModelStatus
+    web: WebEvidence | None = None
+    batch_credits: int = 0
 
 
 def title_sources(ref: Reference) -> tuple[str, ...]:

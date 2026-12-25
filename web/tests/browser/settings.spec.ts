@@ -62,6 +62,7 @@ test("a failed draft test shows the reason; switching kind resets the provider",
 
 test("defaults save immediately and deleting a default asks for a replacement", async ({ page }) => {
   const state = await open(page, "/settings/models");
+  await page.getByRole("radio", { name: "综述写作" }).check({ force: true });
   await page.getByRole("combobox", { name: "综述写作" }).click();
   await page.getByRole("option", { name: /qwen-plus/ }).click();
   await expect(page.getByText("已保存").first()).toBeVisible();
@@ -138,4 +139,21 @@ test("clearing history stops running tasks first and then deletes every record",
   expect(requestsTo(state, "POST", "/data/history/clear")).toHaveLength(2);
   expect(Object.keys(state.runs)).toHaveLength(0);
   await expect(page.getByText("历史记录已清空")).toBeVisible();
+});
+
+test("verification preferences and search connections are independent", async ({ page }) => {
+  const state = await open(page, "/settings/models");
+  await page.getByRole("radio", { name: "文献核验" }).check({ force: true });
+  await page.getByRole("combobox", { name: "联网补充核验" }).click();
+  await page.getByRole("option", { name: /自动补查/ }).click();
+  await expect.poll(() => state.defaults.web_mode).toBe("automatic");
+  await page.getByRole("radio", { name: "Search" }).check({ force: true });
+  await page.getByRole("button", { name: "添加连接" }).first().click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("combobox", { name: "服务商" }).click();
+  await page.getByRole("option", { name: "Tavily" }).click();
+  await expect(dialog.locator("#connection-model")).toHaveCount(0);
+  await dialog.locator("#connection-key").fill("test-value");
+  await dialog.getByRole("button", { name: "保存" }).click();
+  expect(requestsTo(state, "POST", "/settings/connections")[0].body).toMatchObject({kind: "search", provider: "tavily"});
 });

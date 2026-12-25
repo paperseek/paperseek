@@ -17,6 +17,7 @@ from paperseek_core.llm import HttpLLMAdapter
 from paperseek_core.sources import AsyncHttpTransport
 from paperseek_core.verification.engine import VerificationResult, title_sources, verify
 from paperseek_core.verification.lookup import create_lookup
+from paperseek_core.verification.web import SearchUnavailable, supplement
 
 
 def register_community_verification(app: FastAPI, settings: CommunityDeploymentSettings,
@@ -30,8 +31,13 @@ def register_community_verification(app: FastAPI, settings: CommunityDeploymentS
 
     def configuration(payload: VerificationRequest):
         route, model_key = {}, ""
-        if payload.use_model:
-            connection = workspace.defaults(settings)["search_llm"]
+        defaults = workspace.defaults(settings)
+        if payload.supplement:
+            if not defaults["search"]:
+                raise SearchUnavailable()
+            route, model_key = workspace.connection_secret(defaults["search"], "search")
+        elif payload.use_model:
+            connection = defaults["verification_llm"]
             if connection:
                 route, model_key = workspace.connection_secret(connection, "llm")
             elif settings.llm_api_key or is_loopback_model(settings.llm_base_url):
@@ -42,10 +48,10 @@ def register_community_verification(app: FastAPI, settings: CommunityDeploymentS
         if route:
             names.update({"wanfang", "openalex", "semanticscholar"})
         sources = {name: workspace.source_secret(name) for name in names if name not in {"nssd", "arxiv", "datacite"}}
-        return workspace.proxy_policy(settings), sources, route, model_key
+        return workspace.proxy_policy(settings), sources, route, model_key, defaults["web_scope"]
 
-    async def check(_: WorkspaceSettingsStore, payload: VerificationRequest) -> VerificationResult:
-        proxy, sources, route, model_key = await run_in_threadpool(configuration, payload)
+    async def check(_: WorkspaceSettingsStore, payload: VerificationRequest, previous=None) -> VerificationResult:
+        proxy, sources, route, model_key, scope = await run_in_threadpool(configuration, payload)
         async with create_http_client([route], proxy) as client:
             transport = AsyncHttpTransport(client=client)
 
@@ -55,6 +61,8 @@ def register_community_verification(app: FastAPI, settings: CommunityDeploymentS
                     return None
                 return build_source(name, transport, key, wos_db="", contacts=contacts, settings=settings)
 
+            if previous:
+                return await supplement(previous, client, route, model_key, create_lookup(source), restricted=scope == "academic")
             llm = HttpLLMAdapter(
                 client=client, cancellation=NEVER_CANCELLED, api_type=route["api_type"],
                 base_url=route["base_url"], model=route["model"], api_key=model_key,
