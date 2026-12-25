@@ -5,7 +5,7 @@ import asyncio
 from datetime import UTC, datetime
 from html.parser import HTMLParser
 import re
-from urllib.parse import quote, unquote, urlsplit
+from urllib.parse import parse_qs, quote, unquote, urlsplit
 
 import httpx
 
@@ -29,7 +29,7 @@ DOMAINS = ("doi.org", "pubmed.ncbi.nlm.nih.gov", "pmc.ncbi.nlm.nih.gov", "eric.e
            "arxiv.org", "dl.acm.org", "link.springer.com", "sciencedirect.com", "ieeexplore.ieee.org",
            "journals.sagepub.com", "onlinelibrary.wiley.com", "nature.com", "science.org", "tandfonline.com",
            "academic.oup.com", "cambridge.org", "acs.org", "bmj.com", "pnas.org", "cnki.net", "wanfangdata.com.cn",
-           "dlyj.ac.cn")
+           "dlyj.ac.cn", "geog.com.cn")
 
 
 class SearchUnavailable(Exception):
@@ -201,13 +201,32 @@ class CitationTags(HTMLParser):
             self.text.append(clean(data))
 
 
-async def page_record(client, url, ref, anchor):
+def pubmed_id(url: str) -> str:
+    parts = urlsplit(url)
+    if parts.hostname != "pubmed.ncbi.nlm.nih.gov":
+        return ""
+    token = parts.path.strip("/") or parse_qs(parts.query).get("term", [""])[0]
+    return token if re.fullmatch(r"[1-9][0-9]{0,8}", token) else ""
+
+
+async def page_record(client, url, ref, anchor, lookup):
     # Only read published metadata from an allowlisted HTTPS origin, never a provider-supplied redirect.
     if not academic(url):
         return None
+    # PubMed's public HTML may be an interstitial. Read the exact linked record via ESummary.
+    pmid = pubmed_id(url)
+    if pmid:
+        try:
+            async with asyncio.timeout(8):
+                hits = await lookup("pubmed", "pmid", pmid)
+                if hits and hits[0].identifiers.pmid == pmid:
+                    return hits[0]
+        except Exception:
+            pass
+        return None
     parser = CitationTags()
     try:
-        async with client.stream("GET", url, headers={"Accept": "text/html"}, follow_redirects=False, timeout=5) as r:
+        async with client.stream("GET", url, headers={"Accept": "text/html"}, follow_redirects=False, timeout=8) as r:
             if r.status_code != 200 or "html" not in r.headers.get("content-type", "text/html"):
                 return None
             buf = bytearray()
@@ -226,7 +245,7 @@ async def page_record(client, url, ref, anchor):
     first, last = tags.get("firstpage", ""), tags.get("lastpage", "")
     venue = tags.get("journal_title", "")
     volume, issue = tags.get("volume", ""), tags.get("issue", "")
-    year = year_of(tags.get("publication_date", ""))
+    year = year_of(tags.get("publication_date") or tags.get("date", ""))
     if urlsplit(url).hostname == "eric.ed.gov" and anchor and not doi:
         # ERIC journal citations often use abbreviated end pages and have no DOI.
         text = " ".join(parser.text)
@@ -241,18 +260,29 @@ async def page_record(client, url, ref, anchor):
     if not title or not doi:
         return None
     pages = first + ("-" + last if first and last else "")
+    if not pages and urlsplit(url).hostname == "www.bmj.com":
+        locator = tags.get("id", "").split("/")[-1]
+        if re.fullmatch(r"[a-z]+[0-9]+", locator) and doi.endswith("." + locator):
+            pages = locator
     return PaperRecord(uid=url, title=title, identifiers=PaperIdentifiers(doi=doi),
                        names=PaperNames(authors=[PaperAuthor(display_name=a) for a in parser.authors[:25] if a]),
                        source=PaperSource(source_title=venue, publish_year=int(year) if year else None,
                                           volume=volume, issue=issue, pages=pages or None))
 
 
+def journal_url(doi: str) -> str:
+    # These journals expose the final issue metadata at their Chinese DOI landing pages.
+    if re.fullmatch(r"10\.11821/dlyj\d+", doi):
+        return "https://www.dlyj.ac.cn/CN/" + doi
+    if re.fullmatch(r"10\.11821/dlxb\d+", doi):
+        return "https://www.geog.com.cn/CN/" + doi
+    return ""
+
+
 async def publisher_url(client, doi):
     """Resolve the DOI without following a redirect to an untrusted host."""
     if not DOI.fullmatch(doi) or {".", ".."}.intersection(doi.split("/")):
         return ""
-    if re.fullmatch(r"10\.11821/dlyj\d+", doi):
-        return "https://www.dlyj.ac.cn/CN/" + doi
     try:
         async with client.stream("GET", "https://doi.org/" + quote(doi, safe="/"),
                                  follow_redirects=False, timeout=5) as response:
@@ -262,6 +292,11 @@ async def publisher_url(client, doi):
     except (httpx.HTTPError, ValueError):
         pass
     return ""
+
+
+def identified(item):
+    # Short titles still identify a record when DOI, title, authors and journal all agree.
+    return strong_match(item) or {"doi", "title", "authors", "venue"} <= set(item.matches)
 
 
 async def supplement(previous, client, route, key, lookup, *, restricted=True):
@@ -276,16 +311,50 @@ async def supplement(previous, client, route, key, lookup, *, restricted=True):
     try:
         async with asyncio.timeout(45):
             evidence = await search(client, route, key, query[:390], restricted=restricted)
-            sources = evidence.sources[:4]
-            records = await asyncio.gather(*(page_record(client, source.url, ref, anchor) for source in sources))
+            # Prefer the official issue over multiple abstract, translation and navigation pages.
+            records = []
+            canonical = journal_url(doi)
+            if canonical:
+                page = await page_record(client, canonical, ref, anchor, lookup)
+                if not page and not any(s.url == canonical for s in evidence.sources[:4]):
+                    page = await page_record(client, canonical, ref, anchor, lookup)
+                if (page and page.identifiers.doi == doi and page.source.publish_year
+                        and normalized(page.title) == normalized(ref.title)):
+                    evidence.sources[:] = [WebSource(url=canonical, title=page.title),
+                                           *(s for s in evidence.sources if s.url != canonical)]
+                    records = [page]
+            if not records:
+                # Search results often link to several views of the same PubMed record.
+                unique = {}
+                for source in evidence.sources:
+                    unique.setdefault(pubmed_id(source.url) or source.url, source)
+                evidence.sources[:] = unique.values()
+                records = await asyncio.gather(*(page_record(client, s.url, ref, anchor, lookup)
+                                                 for s in evidence.sources[:4]))
     except TimeoutError:
         raise SearchUnavailable("web_timeout") from None
-    if doi and not anchor and not any(record and record.identifiers.doi == doi for record in records):
+    # Some publishers return a challenge page. Resolve a linked article identifier via
+    # PubMed before falling back to the DOI redirect, and credit the actual metadata source.
+    linked = doi and any(academic(s.url) and normalized(unquote(urlsplit(s.url).path).split("/")[-1].removesuffix(".pdf"))
+                         == normalized(doi.split("/")[-1]) for s in evidence.sources)
+    if linked and not canonical and not any(r and r.identifiers.doi == doi for r in records):
+        try:
+            async with asyncio.timeout(8):
+                hits = await lookup("pubmed", "doi", doi)
+                for hit in hits:
+                    if hit.identifiers.doi == doi and hit.identifiers.pmid.isdigit():
+                        url = f"https://pubmed.ncbi.nlm.nih.gov/{hit.identifiers.pmid}/"
+                        evidence.sources.insert(0, WebSource(url=url, title=hit.title))
+                        records.insert(0, hit)
+                        break
+        except Exception:
+            pass
+    if doi and not anchor and not canonical and not any(record and record.identifiers.doi == doi for record in records):
         try:
             async with asyncio.timeout(12):
                 url = await publisher_url(client, doi)
-                if url and not any(item.url == url for item in sources):
-                    page = await page_record(client, url, ref, anchor)
+                if url and not any(item.url == url for item in evidence.sources[:4]):
+                    page = await page_record(client, url, ref, anchor, lookup)
                     if page and page.identifiers.doi == doi:
                         evidence.sources.insert(0, WebSource(url=url, title=page.title))
                         records.insert(0, page)
@@ -298,7 +367,8 @@ async def supplement(previous, client, route, key, lookup, *, restricted=True):
     candidates = []
     for source, record in zip(result.web.sources[:len(records)], records, strict=True):
         if record:
-            item = compare(ref, record, "web", "title").evidence
+            provider = "pubmed" if pubmed_id(source.url) else "web"
+            item = compare(ref, record, provider, "title").evidence
             if item.doi and doi and item.doi != doi:
                 continue
             if "title" not in item.matches:
@@ -308,11 +378,11 @@ async def supplement(previous, client, route, key, lookup, *, restricted=True):
             if not item.doi and not (anchor and item.pages and urlsplit(source.url).hostname == "eric.ed.gov"):
                 continue
             item = item.model_copy(update={"link": source.url, "has_issue_year": bool(
-                item.year and item.volume and item.issue and "volume" not in item.differences
+                item.year and item.volume and (item.issue or item.has_issue_year) and "volume" not in item.differences
                 and "issue" not in item.differences)})
             candidates.append((source, item))
     # A DOI discovered in the search is only a lead until its registry metadata matches.
-    if not anchor and not any(strong_match(item) for _, item in candidates) and ref.title:
+    if not anchor and not any(identified(item) for _, item in candidates) and ref.title:
         for source in result.web.sources:
             token = doi_value(unquote(urlsplit(source.url).path))
             if (not DOI.fullmatch(token) or (doi and token != doi)
@@ -323,7 +393,7 @@ async def supplement(previous, client, route, key, lookup, *, restricted=True):
                     hits = await lookup("crossref", "doi", token)
                     if hits:
                         item = compare(ref, hits[0], "crossref", "title").evidence
-                        if item.doi == token and strong_match(item):
+                        if item.doi == token and identified(item):
                             candidates.append((source, item))
             except Exception:
                 pass
@@ -348,12 +418,13 @@ async def supplement(previous, client, route, key, lookup, *, restricted=True):
             "field_sources": {**anchor.field_sources, **{k: v for k, v in best.field_sources.items()
                              if v == "web" or k not in anchor.field_sources}}})
     else:
-        valid = [(source, item) for source, item in candidates if item.doi and strong_match(item)]
+        valid = [(source, item) for source, item in candidates if item.doi and identified(item)]
         if not valid or len({item.doi for _, item in valid}) > 1 or "ambiguous" in previous.issues:
             return result
-        source, best = valid[0]
+        source, best = min(valid, key=lambda pair: (
+            "year" in pair[1].missing, not pair[1].has_issue_year, len(pair[1].missing)))
         source.fields.extend(best.matches + best.differences)
-    if not strong_match(best) or any(f in best.missing for f in ("authors", "year", "doi", "arxiv", "pmid")):
+    if not identified(best) or any(f in best.missing for f in ("authors", "year", "doi", "arxiv", "pmid")):
         return result
     issues = [issue for issue in previous.issues if issue not in {
         "last_page_unconfirmed", "fields_differ", "missing_metadata", "incomplete", "insufficient_fields",

@@ -147,6 +147,8 @@ def parse_line(raw: str, row: int, style: Style = "auto") -> Reference:
     locator = re.search(r"(?:^|[,\s])(?:vol\.\s*)?(\d{1,4})(?:\s*\((\d+)\)|,\s*no\.\s*(\d+))?\s*"
                         r"(?:[:,]|\([^)]{0,40}\d{4}\))", YEAR.sub("", tail) if marker else tail, re.I)
     pages = re.search(r"\b(\d{1,6}\s*[-–—]\s*\d{1,6})\b", tail)
+    if not pages and locator and locator[0].endswith(":"):
+        pages = re.search(r":\s*([a-z]?\d{1,9})$", tail, re.I)
     title = title.strip(' ."“”。,;')
     return Reference(row=row, raw=raw, style=style, authors=authors.strip(" .,;。()"), title=title, year=year,
                      venue=venue, kind=kind, volume=locator[1] if locator and locator[1] != year else "",

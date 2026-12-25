@@ -6,6 +6,7 @@ from paperseek_core.verification.engine import verify
 from paperseek_core.verification.parse import parse_line
 from paperseek_core.verification.web import search, supplement, SEARCH_ROUTES, SearchUnavailable
 from paperseek_core.sources.crossref import CrossrefSource
+from paperseek_core.sources.pubmed import PubMedSource
 
 DOI = "10.2307/2393553"
 TITLE = "Absorptive capacity: A new perspective on learning and innovation"
@@ -121,6 +122,94 @@ class SearchTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(result.candidates[0].pages, "2470-2489")
                 self.assertIn("authors", result.web.sources[0].fields)
                 self.assertNotIn("unresolved_doi", result.issues)
+
+    async def test_pubmed_search_links_use_only_the_identified_record(self):
+        ref = parse_line("LeCun Y, Bengio Y, Hinton G. Deep learning[J]. Nature, 2015, 521(7553):436-444. "
+                         "DOI:10.1038/nature14539.", 1)
+        url = "https://pubmed.ncbi.nlm.nih.gov/"
+        queries = []
+
+        def handler(request):
+            if request.method == "POST":
+                links = [{"url": url + suffix} for suffix in ("?sort=date&term=26017442", "26017442/")]
+                return httpx.Response(200, json={"output": [{"type": "web_search_call", "status": "completed",
+                    "action": {"type": "search", "sources": links}}]})
+            return httpx.Response(503)
+
+        async def missing(*args):
+            return []
+
+        async def by_id(*args):
+            queries.append(args)
+            return [PubMedSource._to_record("26017442", {
+                "title": "Deep learning.", "articleids": [{"idtype": "doi", "value": doi}],
+                "authors": [{"name": name} for name in ("LeCun Y", "Bengio Y", "Hinton G")],
+                "pubdate": "2015 May", "fulljournalname": "Nature", "volume": "521", "issue": "7553", "pages": "436-44",
+            }, "")]
+
+        route = dict(provider="openai", model="test", base_url="https://api.openai.com/v1")
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            for doi, year, expected in [(ref.doi, "2015", "verified"), (ref.doi, "2014", "metadata_mismatch"),
+                                        (DOI, "2015", "inconclusive")]:
+                queries.clear()
+                original = await verify(ref.model_copy(update={"year": year}), missing)
+                result = await supplement(original, client, route, "test", by_id)
+                self.assertEqual(queries, [("pubmed", "pmid", "26017442")])
+                self.assertEqual(result.verdict, expected)
+                self.assertEqual("pages" in result.web.sources[0].fields, doi == ref.doi)
+
+    async def test_journal_date_and_article_locator_are_checked(self):
+        async def missing(*args):
+            return []
+
+        def handler(request):
+            if request.method == "POST":
+                return httpx.Response(200, json={"results": [{"url": "https://www.bmj.com/content/372/bmj.n71"}]})
+            fields = dict(title=ref.title, doi=ref.doi, journal_title="BMJ", volume="372", id="372/mar29_2/n71",
+                          date="2021/03/29", author="Matthew J Page")
+            html = "".join(f'<meta name="citation_{k}" content="{v}">' for k, v in fields.items())
+            return httpx.Response(200, text=html, headers={"content-type": "text/html"})
+
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            for pages, verdict in [("n71", "verified"), ("n72", "metadata_mismatch"), ("160018", "metadata_mismatch")]:
+                ref = parse_line("Page M J, et al. The PRISMA 2020 statement: an updated guideline for reporting "
+                                 f"systematic reviews[J]. BMJ, 2021, 372:{pages}. DOI:10.1136/bmj.n71.", 1)
+                self.assertEqual(ref.pages, pages)
+                original = await verify(ref, missing)
+                result = await supplement(original, client, dict(provider="tavily", model="search",
+                                          base_url="https://api.tavily.com"), "test", missing)
+                self.assertEqual(result.verdict, verdict)
+                self.assertIn("pages", result.web.sources[0].fields)
+
+    async def test_publisher_article_lead_requires_matching_pubmed_doi(self):
+        ref = parse_line("Wilkinson M D, Dumontier M, Aalbersberg I J, et al. The FAIR Guiding Principles for "
+                         "scientific data management and stewardship[J]. Scientific Data, 2016, 3:160018. "
+                         "DOI:10.1038/sdata.2016.18.", 1)
+        self.assertEqual(ref.pages, "160018")
+
+        def handler(request):
+            if request.method == "POST":
+                return httpx.Response(200, json={"results": [{"url": "https://www.nature.com/articles/sdata201618"}]})
+            return httpx.Response(503)
+
+        async def by_id(*args):
+            if args != ("pubmed", "doi", ref.doi):
+                return []
+            return [PubMedSource._to_record("26978244", {
+                "title": ref.title, "articleids": [{"idtype": "doi", "value": doi}],
+                "authors": [{"name": name} for name in ("Wilkinson MD", "Dumontier M", "Aalbersberg IJ")],
+                "pubdate": "2016 Mar", "fulljournalname": "Scientific data", "volume": "3", "pages": "160018",
+            }, "")]
+
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            for doi in (ref.doi, DOI):
+                original = await verify(ref, by_id)
+                result = await supplement(original, client, dict(provider="tavily", model="search",
+                                          base_url="https://api.tavily.com"), "test", by_id)
+                self.assertEqual(result.verdict, "verified" if doi == ref.doi else "inconclusive")
+                if doi == ref.doi:
+                    self.assertEqual(result.web.sources[0].url, "https://pubmed.ncbi.nlm.nih.gov/26978244/")
+                    self.assertIn("pages", result.web.sources[0].fields)
 
     async def test_web_failures_do_not_all_blame_configuration(self):
         for status, expected in [(401, "web_auth"), (429, "web_rate"), (504, "web_timeout"), (200, "web_no_call")]:
