@@ -374,7 +374,7 @@ def identified(item):
     return strong_match(item) or {"doi", "title", "authors", "venue"} <= set(item.matches)
 
 
-async def supplement(previous, client, route, key, lookup, *, restricted=True, use_model=False, llm=None):
+async def supplement(previous, client, route, key, lookup, *, restricted=True, use_model=False, llm=None, doi_client=None):
     ref = previous.reference
     anchor = previous.candidates[0] if previous.candidates and strong_match(previous.candidates[0]) else None
     if previous.verdict == "identifier_conflict" or "ambiguous" in previous.issues:
@@ -442,7 +442,7 @@ async def supplement(previous, client, route, key, lookup, *, restricted=True, u
             and not any(record and record.identifiers.doi == doi for record in records)):
         try:
             async with asyncio.timeout(12):
-                _, url = await resolve_doi(client, doi)
+                _, url = await resolve_doi(doi_client or client, doi)
                 if url and not any(item.url == url for item in evidence.sources[:4]):
                     page = await page_record(client, url, ref, anchor, lookup)
                     if page and page.identifiers.doi == doi:

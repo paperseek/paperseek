@@ -68,7 +68,7 @@ def _can_report_miss(ref: Reference, checks: list[Check], candidates: list[Evide
 
 
 async def verify(ref: Reference, lookup: Lookup, *, use_model: bool = False, llm: LLMPort | None = None,
-                 doi_client=None) -> VerificationResult:
+                 doi_client=None, publisher_client=None) -> VerificationResult:
     loop = asyncio.get_running_loop()
     deadline = loop.time() + VERIFICATION_BUDGET
     review = ModelReview(use_model, llm, MODEL_BUDGET, deadline - LOOKUP_TIMEOUT)
@@ -156,7 +156,7 @@ async def verify(ref: Reference, lookup: Lookup, *, use_model: bool = False, llm
                 if not url:
                     return None
                 obtained = False
-                record = await page_record(doi_client, url, ref, existing, lookup)
+                record = await page_record(publisher_client or doi_client, url, ref, existing, lookup)
                 if not record or not record.identifiers or doi_value(record.identifiers.doi) != token:
                     return None
                 obtained = True

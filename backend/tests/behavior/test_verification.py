@@ -540,8 +540,17 @@ class VerificationTests(unittest.IsolatedAsyncioTestCase):
                 html = "".join(f'<meta name="citation_{k}" content="{v}">' for k, v in fields.items())
                 return httpx.Response(status, text=html, headers={"Content-Type": "text/html"})
 
-            async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
-                result = await verify(ref, AsyncMock(return_value=[]), doi_client=client)
+            def resolver(request):
+                self.assertEqual(request.url.host, "doi.org")
+                return handler(request)
+
+            def publisher(request):
+                self.assertEqual(request.url.host, "www.nature.com")
+                return handler(request)
+
+            async with (httpx.AsyncClient(transport=httpx.MockTransport(resolver)) as registry,
+                        httpx.AsyncClient(transport=httpx.MockTransport(publisher)) as public):
+                result = await verify(ref, AsyncMock(return_value=[]), doi_client=registry, publisher_client=public)
                 self.assertEqual(result.verdict, verdict, result)
                 self.assertEqual(result.doi_checks[0].publisher, verdict == "verified")
                 self.assertEqual(result.doi_checks[0].status, "resolved")
