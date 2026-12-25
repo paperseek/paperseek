@@ -9,7 +9,7 @@
   <p>Open-source literature search, bibliometric analysis, and abstract-based reviews.</p>
   <p>
     <a href="https://github.com/paperseek/paperseek/blob/main/LICENSE"><img alt="License: Apache 2.0" src="https://img.shields.io/badge/license-Apache%202.0-171717?style=flat-square"></a>
-    <img alt="Version 1.1.3" src="https://img.shields.io/badge/version-1.1.3-171717?style=flat-square">
+    <img alt="Version 1.1.4" src="https://img.shields.io/badge/version-1.1.4-171717?style=flat-square">
     <img alt="Python 3.12+" src="https://img.shields.io/badge/python-3.12%2B-171717?style=flat-square">
     <img alt="Vue 3" src="https://img.shields.io/badge/frontend-Vue%203-171717?style=flat-square">
     <a href="https://modelscope.cn/studios/HongMingfeng/PaperSeek"><img alt="Try it on ModelScope" src="https://img.shields.io/endpoint?url=https%3A%2F%2Fapi.paperseek.app%2Fbadges%2Fmodelscope.json&style=flat-square"></a>
@@ -62,7 +62,7 @@ Deploy the Community edition locally or on your own server with your preferred L
 Requires **Python 3.12 or newer**. The published wheel includes the prebuilt Web UI and does not require Node.js.
 
 ```sh
-python -m pip install "paperseek==1.1.3"
+python -m pip install "paperseek==1.1.4"
 paperseek serve
 ```
 
@@ -76,14 +76,14 @@ paperseek serve
 git clone https://github.com/paperseek/paperseek.git
 cd paperseek
 cp .env.example .env
-PAPERSEEK_VERSION=1.1.3 docker compose up -d
+PAPERSEEK_VERSION=1.1.4 docker compose up -d
 ```
 
 On Windows PowerShell:
 
 ```powershell
 Copy-Item .env.example .env
-$env:PAPERSEEK_VERSION = "1.1.3"
+$env:PAPERSEEK_VERSION = "1.1.4"
 docker compose up -d
 ```
 
@@ -200,7 +200,7 @@ Available subcommands: `serve`, `worker`, `search`, `doctor`, `migrate`, and `ve
 Install the version-matched MCP package in the same Python environment to integrate with Claude Desktop, Cursor, VS Code, Windsurf, or other MCP clients:
 
 ```sh
-python -m pip install "paperseek-mcp==1.1.3"
+python -m pip install "paperseek-mcp==1.1.4"
 paperseek-mcp --transport stdio
 ```
 

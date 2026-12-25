@@ -39,6 +39,8 @@ class RunConfigurationSnapshot(TypedDict, total=False):
 
     __pydantic_config__ = ConfigDict(extra="allow", strict=True)
     question: str
+    reference_context: str
+    reference_filename: str
     source: str
     search_budget: str
     field_ids: list[str]

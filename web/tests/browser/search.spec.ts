@@ -72,3 +72,44 @@ test("a running search does not block the next one; Ctrl+Enter submits", async (
   await page.getByLabel("研究问题").press("Control+Enter");
   await expect(page).toHaveURL(/\/runs\/abababab/);
 });
+
+test("reference attachment parses, previews, reports format errors, and forwards context to intent recognition", async ({ page }) => {
+  const state = await open(page, "/search");
+
+  // Unsupported Office/binary error surfaces cleanly without blocking subsequent upload
+  await page.getByTestId("search-attachment-input").setInputFiles({
+    name: "slides.ppt",
+    mimeType: "application/vnd.ms-powerpoint",
+    buffer: Buffer.from("legacy-slides"),
+  });
+  await expect(page.getByTestId("search-attachment-error")).toContainText("LibreOffice");
+
+  // Valid PDF attachment parses and shows metadata + preview
+  await page.getByTestId("search-attachment-input").setInputFiles({
+    name: "proposal.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.from("%PDF-1.4 sample proposal"),
+  });
+  await expect(page.getByTestId("search-attachment-error")).toHaveCount(0);
+  const chip = page.getByTestId("search-attachment-chip");
+  await expect(chip).toBeVisible();
+  await expect(page.getByTestId("search-attachment-name")).toHaveText("proposal.pdf");
+  await expect(chip).toContainText("前 4/6 页");
+
+  // Question remains required even when an attachment is ready
+  await expect(page.getByRole("button", { name: "开始检索" })).toBeDisabled();
+
+  await page.getByTestId("search-attachment-preview-toggle").click();
+  await expect(page.getByTestId("search-attachment-preview")).toContainText("Contrastive Graph Representation Learning");
+
+  await page.getByLabel("研究问题").fill("查找与附件框架相关的分子性质预测文献");
+  await page.getByRole("button", { name: "开始检索" }).click();
+  await expect(page).toHaveURL(/\/runs\/abababab/);
+
+  expect(state.submissions[0]).toMatchObject({
+    question: "查找与附件框架相关的分子性质预测文献",
+    reference_filename: "proposal.pdf",
+    reference_context: "Extracted PDF proposal: Contrastive Graph Representation Learning.",
+  });
+  await expect(requestsTo(state, "POST", "/runs/attachment")).toHaveLength(2);
+});

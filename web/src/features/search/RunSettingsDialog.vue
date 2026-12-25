@@ -21,15 +21,17 @@ const rows = computed(() => {
   if (mode === "embedding_rerank") pre.push(String(snap.retrieval?.embedding?.model || ""), String(snap.retrieval?.reranker?.model || ""));
   if (mode === "decision") pre.push(String(snap.retrieval?.decision?.model || ""));
   const fields = Array.isArray(snap.field_ids) ? snap.field_ids.length : 0;
-  return [
-    [u("researchQuestion"), run.question],
+  const items: Array<[string, string]> = [[u("researchQuestion"), run.question]];
+  if (snap.reference_filename) items.push([u("referenceAttachment"), String(snap.reference_filename)]);
+  items.push(
     [u("dataSource"), sourceName(run.source)],
     [u("searchBudget"), snap.search_budget ? t(String(snap.search_budget)) : t("notRecorded")],
     [u("fieldFilter"), fields ? String(fields) : snap.field_hint ? String(snap.field_hint) : u("fieldAll")],
     [u("searchModel"), snap.llm ? `${providerName(String(snap.llm.provider || ""))} · ${snap.llm.model || ""}` : t("notRecorded")],
     [u("preRanking"), pre.filter(Boolean).join(" · ")],
     [u("citationExpansion"), snap.citation_enabled === undefined ? t("notRecorded") : snap.citation_enabled ? "✓" : "—"],
-  ];
+  );
+  return items;
 });
 </script>
 

@@ -102,6 +102,8 @@ class QueryLoopPipeline:
                 request.question,
                 portfolio_required=budget.query_portfolio_enabled,
                 source_context=self.source_context,
+                reference_context=request.reference_context,
+                reference_filename=request.reference_filename,
                 language=query_language(self.source.name),
             )
             self.cancellation.raise_if_cancelled()
@@ -121,18 +123,18 @@ class QueryLoopPipeline:
                 current_query=proposal.query,
                 warnings=proposal.warnings,
             )
-            self._event(
-                "query.planned",
-                {
-                    "source": self.source.name,
-                    "intent": plan.intent,
-                    "question_type": plan.question_type,
-                    "current_query": proposal.query,
-                    "query_views": [view.model_dump(mode="json") for view in plan.query_views],
-                    "query_view_count": len(plan.query_views),
-                    "warning_count": len(proposal.warnings),
-                },
-            )
+            planned_payload: dict[str, Any] = {
+                "source": self.source.name,
+                "intent": plan.intent,
+                "question_type": plan.question_type,
+                "current_query": proposal.query,
+                "query_views": [view.model_dump(mode="json") for view in plan.query_views],
+                "query_view_count": len(plan.query_views),
+                "warning_count": len(proposal.warnings),
+            }
+            if request.reference_filename:
+                planned_payload["reference_filename"] = request.reference_filename
+            self._event("query.planned", planned_payload)
             state = await self._checkpoint(state, "query_ready", "query.plan")
 
         if state.phase not in {"query_primary_complete", "query_portfolio", "query_complete"}:

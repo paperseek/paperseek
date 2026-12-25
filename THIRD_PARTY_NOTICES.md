@@ -15,15 +15,20 @@ PaperSeek 使用 Apache License 2.0 发布。本页说明直接 Python 运行依
 | [cryptography](https://github.com/pyca/cryptography) | Apache-2.0 OR BSD-3-Clause | Authenticated encryption of saved and run credentials. |
 | [FastAPI](https://github.com/fastapi/fastapi) | MIT | HTTP API and OpenAPI schema. |
 | [httpx](https://github.com/encode/httpx) | BSD-3-Clause | Model and academic-source HTTP clients. |
+| [LiteParse](https://github.com/run-llama/liteparse) | Apache-2.0 | Local search-attachment PDF and image parsing (`liteparse==2.26.0`). |
+| [PDFium](https://pdfium.googlesource.com/pdfium/) *(via `liteparse` / [`pdfium-binaries`](https://github.com/run-llama/pdfium-binaries))* | BSD-3-Clause / Apache-2.0 (plus embedded library notices; `pdfium-binaries` packaging MIT) | Native PDF rendering and text layout extraction bundled in `liteparse`. |
+| [Tesseract OCR](https://github.com/tesseract-ocr/tesseract), [`tesseract-rs`](https://github.com/cafercangundogdu/tesseract-rs) & [Leptonica](http://www.leptonica.org/) *(via `liteparse`)* | Apache-2.0 (Tesseract), MIT (`tesseract-rs`), BSD-2-Clause (Leptonica) | Native OCR bindings compiled into `liteparse` for scanned documents and images. |
 | [SQLAlchemy](https://github.com/sqlalchemy/sqlalchemy) | MIT | Database migration support. |
 | [Uvicorn](https://github.com/encode/uvicorn) | BSD-3-Clause | ASGI server. |
 | [Pydantic](https://github.com/pydantic/pydantic) | [MIT](https://github.com/pydantic/pydantic/blob/main/LICENSE) | Typed configuration, search plans, checkpoints, and search-state contracts. |
-| [python-docx](https://github.com/python-openxml/python-docx) | MIT | Basic DOCX review export. |
+| [python-docx](https://github.com/python-openxml/python-docx) | MIT | Basic DOCX review export and pure-Python DOCX attachment fallback. |
 | [lxml](https://lxml.de/) | BSD-3-Clause (libxml2/libxslt retain their own notices) | XML serialization used by python-docx. |
 
-These packages are installed as separate Python distributions and retain their own license and copyright notices.
+These packages are installed as separate Python distributions and retain their own license and copyright notices. Full upstream license texts and copyright notices for `LiteParse`, `PDFium` (including its bundled third-party libraries), `Tesseract OCR`, `tesseract-rs`, and `Leptonica` are also shipped alongside PaperSeek in `THIRD_PARTY_LICENSES/` (and packaged inside `.dist-info/licenses/THIRD_PARTY_LICENSES/` in every built wheel and source archive).
 
-上述项目作为独立 Python 包安装，并保留各自的许可证和版权声明。
+When optional external system tools are installed on the host — [`LibreOffice`](https://www.libreoffice.org/) (MPL-2.0) for converting legacy/presentation Office attachments to PDF, or [`tessdata`](https://github.com/tesseract-ocr/tessdata) (Apache-2.0) language files for OCR — PaperSeek invokes or reads the host installation at runtime and does not bundle `LibreOffice` binaries or `tessdata` model files in its Python packages or container images.
+
+上述项目作为独立 Python 包安装，并保留各自的许可证和版权声明。`LiteParse`、`PDFium`（含其内置依赖库声明）、`Tesseract OCR`、`tesseract-rs` 与 `Leptonica` 的完整许可证文本及版权声明亦随发行包附带于 `THIRD_PARTY_LICENSES/` 目录（构建后的 wheel 与源码包内置于 `.dist-info/licenses/THIRD_PARTY_LICENSES/`）。当宿主机安装了可选的 [`LibreOffice`](https://www.libreoffice.org/)（MPL-2.0，用于传统 Office / 演示文稿转换）或 [`tessdata`](https://github.com/tesseract-ocr/tessdata)（Apache-2.0，OCR 语言数据包）时，PaperSeek 仅在运行时按需调用或读取宿主机环境，不随安装包分发 `LibreOffice` 程序或 `tessdata` 数据文件。
 
 ## PaperHub integration / PaperHub 集成
 

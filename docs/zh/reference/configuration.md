@@ -32,6 +32,8 @@ Docker Compose 或服务器部署可复制仓库根目录的 [.env.example](http
 | `PAPERSEEK_PROXY_SCOPE` | `models,ip_limited_sources,other_sources` | 指定通过 `PAPERSEEK_PROXY_URLS` 转发的请求范围 |
 | `PAPERSEEK_MAX_CONCURRENT_RUNS` | `4` | 同时执行的检索与综述任务数上限（设为 `0` 表示不限制） |
 | `PAPERSEEK_ALLOWED_HOSTS` | *（默认允许 `localhost` 与 IP）* | 允许访问服务的域名或局域网主机名列表，多个以英文逗号分隔，`*` 允许任意主机名；参见[网络访问与反向代理](../self-hosting/index.md#network-access) |
+| `PAPERSEEK_LIBREOFFICE_PATH` | *（自动探测）* | 可选，指定本机 `soffice` / `libreoffice` 可执行文件或所在目录，用于转换 `.doc`、`.pptx`、ODF/RTF 等检索参考附件 |
+| `PAPERSEEK_TESSDATA_PATH` | *（自动探测）* | 可选，指定包含 Tesseract `.traineddata`（如 `eng`、`chi_sim`）的 `tessdata` 目录，用于扫描版 PDF 与图片附件 OCR |
 
 *（`paperseek-mcp` HTTP 模式使用的 `PAPERSEEK_MCP_SERVICE_TOKEN` 等变量参见 [MCP 指南](../developers/mcp.md#streamable-http)。）*
 

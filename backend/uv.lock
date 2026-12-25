@@ -542,6 +542,21 @@ wheels = [
 ]
 
 [[package]]
+name = "liteparse"
+version = "2.26.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/20/ee/4ce96bb04dff78ff26f59b48e2be4d0949352010c2bcc5d6c0a7ec2e6e25/liteparse-2.26.0.tar.gz", hash = "sha256:e9dc4eb1a541d24b6c055e2f91542eacc0041e35a8383b7f2cabe91285c4c8da", size = 1169311, upload-time = "2026-12-17T04:39:57.673Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/0d/db/e9579704cd8318cff70222be0380f54e0849e8e0ac5f40d10914b646a90e/liteparse-2.26.0-cp310-abi3-macosx_10_12_x86_64.whl", hash = "sha256:0f37585a46306c9549abff121f2804cf22e1f78f0744981fe8b2a90c862013ef", size = 13673718, upload-time = "2026-12-17T04:39:34.49Z" },
+    { url = "https://files.pythonhosted.org/packages/3a/cd/b7cc4d871d06ec5a7a591ec0f1fd2d3100ecfc1b791a1ce6cb80dd61a963/liteparse-2.26.0-cp310-abi3-macosx_11_0_arm64.whl", hash = "sha256:678a4fca0a33ad56482f67fe072e88118e50ebe0e4481b12e2857523a7b51627", size = 12953556, upload-time = "2026-12-17T04:39:37.91Z" },
+    { url = "https://files.pythonhosted.org/packages/8f/01/9a358cecb0f6cada562ec5fb4c3df235fd8f51e6c36370be700b955efe42/liteparse-2.26.0-cp310-abi3-manylinux_2_28_aarch64.whl", hash = "sha256:735061c3aeb8e0e8b1e4af92713f6d7cef722811cd5bd4aac2f80f38e53e287f", size = 14424696, upload-time = "2026-12-17T04:39:41.339Z" },
+    { url = "https://files.pythonhosted.org/packages/b2/71/295a8ca424a0c72aaa2426d5cd5082ad2e3e09c8c58ce81a51b5a2bc04d5/liteparse-2.26.0-cp310-abi3-manylinux_2_28_x86_64.whl", hash = "sha256:2bc47a8b3357857fe95007a48a56803168766fb4825df6eb946a0bd1bf8367af", size = 14795346, upload-time = "2026-12-17T04:39:44.706Z" },
+    { url = "https://files.pythonhosted.org/packages/2d/ff/8107a4ad666d7339958570a2e37eddc421d71c03587df0a1a5f365966cad/liteparse-2.26.0-cp310-abi3-musllinux_1_2_x86_64.whl", hash = "sha256:081da63702f3fbcbf586858f2a9e8297a94f7f2c0af9399e40b93eb5f6e1989a", size = 17980131, upload-time = "2026-12-17T04:39:48.634Z" },
+    { url = "https://files.pythonhosted.org/packages/90/56/6e2804046a922e5b0c35f1ce1d073d272fc3748cb715b4e25ed542ae72fd/liteparse-2.26.0-cp310-abi3-win_amd64.whl", hash = "sha256:367ed0d5eb2b8f0c9d44d04f2f88ae2d5ffba28928cdb54ab9f95393a63db4ac", size = 13088844, upload-time = "2026-12-17T04:39:52.262Z" },
+    { url = "https://files.pythonhosted.org/packages/2c/b7/b3a7e45a5992e7ee62819fbde73a27f37963b150054b324d977e4f97d8cf/liteparse-2.26.0-cp310-abi3-win_arm64.whl", hash = "sha256:771fa13c21c4ab1e30e8d33442540c4cb09fc5ae70955dc75a1ddd98175509db", size = 12291200, upload-time = "2026-12-17T04:39:55.601Z" },
+]
+
+[[package]]
 name = "lxml"
 version = "6.1.3"
 source = { registry = "https://pypi.org/simple" }
@@ -853,7 +868,7 @@ wheels = [
 
 [[package]]
 name = "paperseek"
-version = "1.1.3"
+version = "1.1.4"
 source = { editable = "." }
 dependencies = [
     { name = "alembic" },
@@ -862,6 +877,7 @@ dependencies = [
     { name = "defusedxml" },
     { name = "fastapi" },
     { name = "httpx" },
+    { name = "liteparse" },
     { name = "openpyxl" },
     { name = "pydantic" },
     { name = "python-docx" },
@@ -883,6 +899,7 @@ requires-dist = [
     { name = "defusedxml", specifier = "==0.7.1" },
     { name = "fastapi", specifier = "==0.141.1" },
     { name = "httpx", specifier = "==0.28.1" },
+    { name = "liteparse", specifier = "==2.26.0" },
     { name = "openpyxl", specifier = "==3.1.5" },
     { name = "pydantic", specifier = "==2.14.4" },
     { name = "python-docx", specifier = "==1.2.0" },

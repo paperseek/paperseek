@@ -35,6 +35,16 @@ export interface components {
         "source_run_id" : string;
         "title" : string;
       };
+    "AttachmentPreview": {
+        "char_count" : number;
+        "filename" : string;
+        "format" : string;
+        "page_count"?: number | null;
+        "text" : string;
+        "total_pages"?: number | null;
+        "truncated"?: boolean;
+        "warnings"?: Array<string>;
+      };
     "Check": {
         "count" : number;
         "source" : string;
@@ -750,6 +760,8 @@ export interface components {
         "llm"?: components["schemas"]["ModelRouteSnapshot"];
         "llm_model_pool"?: Array<string>;
         "question"?: string;
+        "reference_context"?: string;
+        "reference_filename"?: string;
         "retrieval"?: components["schemas"]["RetrievalSnapshot"];
         "search_budget"?: string;
         "service_mode"?: string;
@@ -800,6 +812,8 @@ export interface components {
         "field_ids"?: Array<string>;
         "llm"?: components["schemas"]["LLMRouteInput"];
         "question" : string;
+        "reference_context"?: string;
+        "reference_filename"?: string;
         "retrieval"?: components["schemas"]["RetrievalRouteInput"];
         "search_budget"?: string;
         "service"?: components["schemas"]["ServiceSelectionInput"] | null;
@@ -1039,6 +1053,7 @@ export type AnalysisDetail = components["schemas"]["AnalysisDetail"];
 export type AnalysisPage = components["schemas"]["AnalysisPage"];
 export type AnalysisRename = components["schemas"]["AnalysisRename"];
 export type AnalysisSummary = components["schemas"]["AnalysisSummary"];
+export type AttachmentPreview = components["schemas"]["AttachmentPreview"];
 export type Check = components["schemas"]["Check"];
 export type CitationEdgeOutput = components["schemas"]["CitationEdgeOutput"];
 export type CitationMapOutput = components["schemas"]["CitationMapOutput"];

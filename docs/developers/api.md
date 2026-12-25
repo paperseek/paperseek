@@ -20,6 +20,7 @@ curl -X POST http://127.0.0.1:8765/api/v1/runs \
 The endpoint returns **HTTP 202 Accepted** with a JSON run snapshot containing `id` (`run_id`) and initial `status` (`queued` or `running`).
 
 - **Idempotency keys:** Use a distinct `Idempotency-Key` for each new search submission; reuse the same key and request payload only when retrying an interrupted submission request so duplicate runs are not created.
+- **Optional reference attachment (`POST /api/v1/runs/attachment`):** Send raw document bytes (`Content-Type: application/octet-stream`, up to 10 MiB) to `/api/v1/runs/attachment?filename=proposal.pdf` to extract a condensed reference excerpt (`AttachmentPreview` containing `filename`, `format`, `text`, `char_count`, `page_count`, `total_pages`, and `truncated`). Pass `text` and `filename` as optional `reference_context` and `reference_filename` fields in `POST /api/v1/runs` to ground Stage 1 intent recognition.
 
 ## 2. Monitor status, read results, and export
 

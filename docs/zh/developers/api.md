@@ -20,6 +20,7 @@ curl -X POST http://127.0.0.1:8765/api/v1/runs \
 接口返回 **HTTP 202 Accepted** 及任务快照 JSON，请记录其中的 `id`（即 `run_id`）。
 
 - **幂等键（`Idempotency-Key`）**：每次新建检索任务应使用新的幂等键；仅在因网络超时重试同一次提交请求时复用相同的幂等键与请求体，以防重复创建任务。
+- **可选参考附件解析（`POST /api/v1/runs/attachment`）**：向 `/api/v1/runs/attachment?filename=proposal.pdf` 发送原始文件字节（`Content-Type: application/octet-stream`，上限 10 MiB），可提取结构化参考摘要（返回 `AttachmentPreview`，含 `filename`、`format`、`text`、`char_count`、`page_count`、`total_pages` 与 `truncated`）。将返回的 `text` 与 `filename` 作为可选字段 `reference_context`、`reference_filename` 一并传入 `POST /api/v1/runs`，即可作为第 1 阶段检索意图识别的背景参考。
 
 ## 2. 查询状态、分页读取与导出
 

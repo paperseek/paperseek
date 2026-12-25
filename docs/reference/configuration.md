@@ -32,6 +32,8 @@ The repository's [.env.example](https://github.com/paperseek/paperseek/blob/main
 | `PAPERSEEK_PROXY_SCOPE` | `models,ip_limited_sources,other_sources` | Outbound request categories routed through `PAPERSEEK_PROXY_URLS` |
 | `PAPERSEEK_MAX_CONCURRENT_RUNS` | `4` | Maximum concurrent searches and reviews (`0` removes the limit) |
 | `PAPERSEEK_ALLOWED_HOSTS` | *(localhost & IPs)* | Comma-separated domain or LAN hostnames accepted in HTTP `Host` headers (`*` accepts any; see [Network access](../self-hosting/index.md#network-access)) |
+| `PAPERSEEK_LIBREOFFICE_PATH` | *(auto-detected)* | Optional path to the `soffice` / `libreoffice` binary (or its directory) for converting `.doc`, `.pptx`, and ODF/RTF search attachments |
+| `PAPERSEEK_TESSDATA_PATH` | *(auto-detected)* | Optional directory containing Tesseract `.traineddata` files (`eng`, `chi_sim`) for OCR on scanned PDFs and image attachments |
 
 *(For `paperseek-mcp` HTTP transport variables such as `PAPERSEEK_MCP_SERVICE_TOKEN`, see the [MCP guide](../developers/mcp.md#streamable-http).)*
 

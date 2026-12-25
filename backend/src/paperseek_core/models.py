@@ -667,6 +667,8 @@ class QueryLoopResumeState(CoreModel):
 class QueryLoopRequest(CoreModel):
     question: str = Field(min_length=1)
     source_context: str = ""
+    reference_context: str = ""
+    reference_filename: str = ""
     budget: QueryLoopBudget = Field(default_factory=QueryLoopBudget)
     resume: QueryLoopResumeState | None = None
 
@@ -837,6 +839,8 @@ class ResearchWorkflowResumeState(CoreModel):
 class ResearchWorkflowRequest(CoreModel):
     question: str = Field(min_length=1)
     source_context: str = ""
+    reference_context: str = ""
+    reference_filename: str = ""
     query_budget: QueryLoopBudget = Field(default_factory=QueryLoopBudget)
     citation_enabled: bool = True
     citation_seed_count: int = 30

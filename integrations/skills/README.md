@@ -1,6 +1,6 @@
 # PaperSeek Agent Skill
 
-`integrations/skills/paperseek/` provides an Agent Skill for coding and research agents with local shell execution (such as Claude Code, Codex, Cursor, and Antigravity). It documents how to verify or install PaperSeek Community (`1.1.3`), validate configuration, select a scholarly database, execute searches, and export saved results.
+`integrations/skills/paperseek/` provides an Agent Skill for coding and research agents with local shell execution (such as Claude Code, Codex, Cursor, and Antigravity). It documents how to verify or install PaperSeek Community (`1.1.4`), validate configuration, select a scholarly database, execute searches, and export saved results.
 
 ## Capabilities covered
 
@@ -13,7 +13,7 @@
 Install PaperSeek Community from PyPI:
 
 ```sh
-python -m pip install "paperseek==1.1.3"
+python -m pip install "paperseek==1.1.4"
 paperseek doctor --json
 ```
 

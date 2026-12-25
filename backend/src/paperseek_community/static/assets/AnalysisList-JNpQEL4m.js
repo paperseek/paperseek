@@ -1,1 +1,0 @@
-import{B as e,J as t,it as n}from"./state-DfkWH-cN.js";import{t as r}from"./SavedRecordList-BitIXqKR.js";var i=t({__name:`AnalysisList`,setup(t){return(t,i)=>(n(),e(r,{module:`bibliometrics`}))}});export{i as default};

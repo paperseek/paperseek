@@ -268,6 +268,8 @@ class ResearchWorkflow:
         return QueryLoopRequest(
             question=request.question,
             source_context=request.source_context,
+            reference_context=request.reference_context,
+            reference_filename=request.reference_filename,
             budget=request.query_budget,
             resume=resume.query,
         )

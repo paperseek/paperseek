@@ -1,4 +1,5 @@
 import type {
+  AttachmentPreview,
   CitationMap,
   ErrorResponse,
   DeletionReceipt,
@@ -92,6 +93,16 @@ export const api = {
         "Idempotency-Key": idempotencyKey,
       },
       body: JSON.stringify(payload),
+    });
+  },
+
+  parseSearchAttachment(file: File, signal?: AbortSignal): Promise<AttachmentPreview> {
+    const params = new URLSearchParams({ filename: file.name });
+    return json<AttachmentPreview>(`/api/v1/runs/attachment?${params.toString()}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/octet-stream" },
+      body: file,
+      signal,
     });
   },
 

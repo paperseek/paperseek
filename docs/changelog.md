@@ -4,7 +4,13 @@ outline: 2
 
 # Changelog
 
-Features, improvements, and upgrade notes, from the first demo to PaperSeek 1.1.3.
+Features, improvements, and upgrade notes, from the first demo to PaperSeek 1.1.4.
+
+## 1.1.4 {#v1-1-4}
+
+- Attach a reference document in [Search](guide/search.md#reference-attachment) (up to 10 MB via button or drag and drop) to ground Stage 1 intent recognition with domain terminology, methods and complementary query views while keeping your research question authoritative. Preview or remove the extracted excerpt before starting the search.
+- Parse digital PDFs, DOCX, XLSX, TXT, Markdown, TeX, BibTeX, RIS and CSV/TSV locally out of the box via `LiteParse` (`PDFium` + `Tesseract` bindings) and pure-Python OOXML fallbacks in isolated worker processes with zero idle memory overhead.
+- Support optional [LibreOffice and Tesseract language data](self-hosting/index.md#attachment-tools) (`PAPERSEEK_LIBREOFFICE_PATH`, `PAPERSEEK_TESSDATA_PATH`) in Community deployments for `.doc`, `.pptx`, ODF/RTF conversion and scanned-document OCR (pre-installed on PaperSeek online).
 
 ## 1.1.3 {#v1-1-3}
 

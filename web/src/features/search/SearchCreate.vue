@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch, watchEffect } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch, watchEffect } from "vue";
 import { useRouter } from "vue-router";
 import { api, ApiError } from "../../api/client";
 import type { HistoryItem, SourceDescriptor } from "../../api/types";
@@ -11,8 +11,11 @@ import { runState, submitSearch } from "../../state/run";
 import { connectionById, connectionStatus, connectionsOf, loadSettings, sourceSetting, workspaceSettings } from "../settings/store";
 import { invalidateHistory, listPaths, setHeader } from "../workspace/state";
 import FieldSelector from "./FieldSelector.vue";
-import { applyDefaults, type PreRankingMode } from "./search-draft";
+import { applyDefaults, clearSearchAttachment, type PreRankingMode } from "./search-draft";
 import { useSearchConfiguration } from "./use-search-configuration";
+
+const ACCEPT_ATTACHMENT = ".pdf,.docx,.doc,.pptx,.ppt,.xlsx,.xls,.odt,.odp,.ods,.rtf,.txt,.md,.markdown,.tex,.bib,.bibtex,.ris,.csv,.tsv,.png,.jpg,.jpeg,.webp,.tif,.tiff,.bmp";
+const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
 
 // singleRun: the deployment accepts one active search at a time, so an active one blocks the form.
 const props = withDefaults(defineProps<{ submissionEnabled?: boolean; singleRun?: boolean }>(), { submissionEnabled: true });
@@ -28,6 +31,15 @@ const activeRun = ref<HistoryItem | null>(null);
 const stopBusy = ref(false);
 const moreOpen = ref(false);
 const MAX = 10_000;
+const attachmentInput = ref<HTMLInputElement | null>(null);
+const attachmentBusy = ref(false);
+const pendingAttachmentName = ref("");
+const attachmentError = ref("");
+const previewOpen = ref(false);
+const draggingFile = ref(false);
+let attachmentController: AbortController | null = null;
+
+onBeforeUnmount(() => attachmentController?.abort());
 
 watchEffect(() => setHeader(u("newSearch"), { label: u("search"), to: listPaths.search }));
 onMounted(async () => {
@@ -124,13 +136,98 @@ const changed = computed(() => {
   ].filter(Boolean).length;
 });
 
+const attachmentMeta = computed(() => {
+  if (!form.referenceContext) return "";
+  const parts: string[] = [];
+  if (form.referenceFormat) parts.push(form.referenceFormat.toUpperCase());
+  if (form.referencePageCount) {
+    parts.push(
+      form.referenceTotalPages && form.referenceTotalPages > form.referencePageCount
+        ? u("referenceMetaPagesOf", { pages: form.referencePageCount, total: form.referenceTotalPages })
+        : u("referenceMetaPages", { pages: form.referencePageCount }),
+    );
+  }
+  parts.push(u("referenceMetaChars", { chars: form.referenceContext.length.toLocaleString() }));
+  if (form.referenceTruncated) parts.push(u("referenceExcerpted"));
+  parts.push(u("referenceReadyHint"));
+  return parts.join(" · ");
+});
+
+async function uploadAttachment(file: File) {
+  attachmentError.value = "";
+  if (!file.size) {
+    attachmentError.value = "attachment_empty";
+    return;
+  }
+  if (file.size > MAX_ATTACHMENT_BYTES) {
+    attachmentError.value = "attachment_too_large";
+    return;
+  }
+  attachmentController?.abort();
+  const controller = new AbortController();
+  attachmentController = controller;
+  attachmentBusy.value = true;
+  pendingAttachmentName.value = file.name;
+  try {
+    const parsed = await api.parseSearchAttachment(file, controller.signal);
+    if (attachmentController !== controller) return;
+    form.referenceFilename = parsed.filename;
+    form.referenceContext = parsed.text;
+    form.referenceFormat = parsed.format;
+    form.referencePageCount = parsed.page_count ?? null;
+    form.referenceTotalPages = parsed.total_pages ?? null;
+    form.referenceTruncated = Boolean(parsed.truncated);
+    previewOpen.value = false;
+  } catch (error) {
+    if (controller.signal.aborted) return;
+    attachmentError.value = error instanceof ApiError ? error.code : "attachment_unreadable";
+  } finally {
+    if (attachmentController === controller) {
+      attachmentBusy.value = false;
+      pendingAttachmentName.value = "";
+      attachmentController = null;
+    }
+  }
+}
+
+function onPickAttachment(event: Event) {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0];
+  input.value = "";
+  if (file) void uploadAttachment(file);
+}
+
+function onDropAttachment(event: DragEvent) {
+  draggingFile.value = false;
+  const file = event.dataTransfer?.files?.[0];
+  if (file && !attachmentBusy.value && !busy.value) void uploadAttachment(file);
+}
+
+function onDragOver(event: DragEvent) {
+  if (event.dataTransfer?.types.includes("Files")) {
+    event.preventDefault();
+    draggingFile.value = true;
+  }
+}
+
+function removeAttachment() {
+  attachmentController?.abort();
+  attachmentController = null;
+  attachmentBusy.value = false;
+  pendingAttachmentName.value = "";
+  attachmentError.value = "";
+  previewOpen.value = false;
+  clearSearchAttachment();
+}
+
 const blocker = computed(() => {
   if (needsSetup.value) return u("needLlmToStart");
-  if (!form.question.trim()) return u("enterQuestion");
+  if (attachmentBusy.value) return u("parsingReference", { name: pendingAttachmentName.value });
+  if (!form.question.trim()) return form.referenceContext ? u("enterQuestionWithAttachment") : u("enterQuestion");
   if (activeRun.value) return u("activeRunTitle");
   return "";
 });
-const canSubmit = computed(() => props.submissionEnabled && !busy.value && !blocker.value && !workspaceSettings.error &&
+const canSubmit = computed(() => props.submissionEnabled && !busy.value && !attachmentBusy.value && !blocker.value && !workspaceSettings.error &&
   Boolean(form.llmConnection && connectionById(form.llmConnection)) &&
   Boolean(sourceSetting(form.source)?.usable || sourceSetting(form.source)?.access === "temporary"));
 
@@ -146,6 +243,8 @@ async function submit() {
     const run = await submitSearch({ question: form.question, ...configurationPayload() });
     invalidateHistory("search");
     form.question = "";
+    previewOpen.value = false;
+    clearSearchAttachment();
     await router.push(`/runs/${run.id}`);
   } catch (error) {
     if (error instanceof ApiError && error.code === "active_run_exists") {
@@ -213,10 +312,128 @@ function errorText(code: string) {
         <div><h2 id="new-search-title">{{ u("newSearch") }}</h2><p>{{ u("newSearchDesc") }}</p></div>
       </div>
       <div class="cc">
-        <div class="field">
-          <label class="label" for="research-question">{{ u("researchQuestion") }}</label>
-          <textarea id="research-question" v-model="form.question" class="input textarea" rows="5" :maxlength="MAX" :placeholder="u('questionPlaceholder')" style="min-height: 120px; line-height: 22px"></textarea>
-          <p class="help">{{ u("questionHelp") }}<span v-if="form.question.length > MAX * 0.8" class="num"> · {{ form.question.length.toLocaleString() }} / {{ MAX.toLocaleString() }}</span></p>
+        <div
+          class="field"
+          @dragover="onDragOver"
+          @dragleave="draggingFile = false"
+          @drop.prevent="onDropAttachment"
+        >
+          <div class="row" style="justify-content: space-between; gap: 8px">
+            <label class="label" for="research-question">{{ u("researchQuestion") }}</label>
+            <input
+              ref="attachmentInput"
+              type="file"
+              hidden
+              :accept="ACCEPT_ATTACHMENT"
+              data-testid="search-attachment-input"
+              @change="onPickAttachment"
+            />
+            <button
+              class="btn btn-ghost btn-sm"
+              type="button"
+              style="height: 26px; padding: 0 8px"
+              :disabled="attachmentBusy || busy"
+              data-testid="search-attachment-btn"
+              @click="attachmentInput?.click()"
+            >
+              <Icon :name="attachmentBusy ? 'loader' : 'paperclip'" />
+              <span>{{ form.referenceContext ? u("replaceReference") : u("attachReference") }}</span>
+            </button>
+          </div>
+          <div style="position: relative">
+            <textarea
+              id="research-question"
+              v-model="form.question"
+              class="input textarea"
+              rows="5"
+              :maxlength="MAX"
+              :placeholder="u('questionPlaceholder')"
+              :style="{
+                minHeight: '120px',
+                lineHeight: '22px',
+                borderColor: draggingFile ? 'var(--foreground)' : undefined,
+              }"
+            ></textarea>
+            <div
+              v-if="draggingFile"
+              class="row xs medium"
+              style="position: absolute; inset: 1px; border-radius: 7px; background: color-mix(in srgb, var(--background) 88%, transparent); justify-content: center; pointer-events: none; gap: 6px"
+            >
+              <Icon name="upload" />
+              <span>{{ u("referenceDropHint") }}</span>
+            </div>
+          </div>
+          <div
+            v-if="attachmentBusy"
+            class="row xs muted"
+            style="justify-content: space-between; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--muted)"
+            data-testid="search-attachment-loading"
+          >
+            <span class="row" style="gap: 6px; min-width: 0">
+              <Icon name="loader" />
+              <span class="truncate">{{ u("parsingReference", { name: pendingAttachmentName }) }}</span>
+            </span>
+            <button class="btn btn-ghost btn-sm" type="button" style="height: 24px; padding: 0 6px" @click="removeAttachment">{{ u("cancel") }}</button>
+          </div>
+          <div
+            v-else-if="form.referenceContext"
+            class="stack"
+            style="gap: 8px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--muted)"
+            data-testid="search-attachment-chip"
+          >
+            <div class="row" style="justify-content: space-between; gap: 8px; flex-wrap: nowrap">
+              <div class="row" style="gap: 8px; min-width: 0; flex: 1">
+                <Icon name="file-text" />
+                <div class="stack" style="gap: 2px; min-width: 0">
+                  <span class="sm medium truncate" data-testid="search-attachment-name">{{ form.referenceFilename }}</span>
+                  <span class="xs muted">{{ attachmentMeta }}</span>
+                </div>
+              </div>
+              <div class="row" style="gap: 4px; flex-wrap: nowrap">
+                <button
+                  class="btn btn-ghost btn-sm"
+                  type="button"
+                  style="height: 26px; padding: 0 8px"
+                  data-testid="search-attachment-preview-toggle"
+                  @click="previewOpen = !previewOpen"
+                >
+                  {{ previewOpen ? u("hideReferencePreview") : u("previewReference") }}
+                </button>
+                <button
+                  class="btn btn-ghost btn-sm"
+                  type="button"
+                  style="height: 26px; width: 26px; padding: 0"
+                  :aria-label="u('removeReference')"
+                  :title="u('removeReference')"
+                  data-testid="search-attachment-remove"
+                  @click="removeAttachment"
+                >
+                  <Icon name="x" />
+                </button>
+              </div>
+            </div>
+            <pre
+              v-if="previewOpen"
+              class="code xs"
+              style="margin: 0; max-height: 180px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--background)"
+              data-testid="search-attachment-preview"
+            >{{ form.referenceContext }}</pre>
+          </div>
+          <div
+            v-if="attachmentError"
+            class="alert"
+            role="alert"
+            style="grid-template-columns: 16px 1fr; padding: 8px 10px"
+            data-testid="search-attachment-error"
+          >
+            <Icon name="fail" />
+            <p class="alert-title xs" style="margin: 0">{{ errorText(attachmentError) }}</p>
+          </div>
+          <p class="help">
+            {{ u("questionHelp") }}
+            <span v-if="!form.referenceContext && !attachmentBusy" class="muted"> {{ u("referenceFormatsHint") }}</span>
+            <span v-if="form.question.length > MAX * 0.8" class="num"> · {{ form.question.length.toLocaleString() }} / {{ MAX.toLocaleString() }}</span>
+          </p>
         </div>
         <div style="display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr))">
           <div class="field">

@@ -20,6 +20,11 @@ from paperseek_app.source_catalog import SOURCE_BY_ID
 from paperseek_app.pre_ranking import (
     RetrievalRouteInput, resolve_retrieval_route,
 )
+from paperseek_core.attachments import (
+    MAX_REFERENCE_CHARS,
+    condense_reference_text,
+    sanitize_attachment_filename,
+)
 
 
 class LLMRouteInput(BaseModel):
@@ -104,6 +109,8 @@ class RunConfigurationInput(BaseModel):
 
 class RunSubmission(RunConfigurationInput):
     question: str = Field(min_length=1, max_length=10_000)
+    reference_context: str = Field(default="", max_length=MAX_REFERENCE_CHARS * 2)
+    reference_filename: str = Field(default="", max_length=255)
 
 
 class DiagnosticSubmission(RunConfigurationInput):
@@ -197,7 +204,11 @@ def prepare_run_submission(
 
     contacts = {key: value.strip() for key, value in submission.source_contacts.model_dump().items()}
     contacts["pubmed_tool"] = contacts["pubmed_tool"] or "paperseek"
-    snapshot = {
+    reference_context, _ = condense_reference_text(
+        submission.reference_context,
+        max_chars=MAX_REFERENCE_CHARS,
+    )
+    snapshot: dict[str, object] = {
         "question": question,
         "source": source,
         "search_budget": search_budget,
@@ -209,6 +220,9 @@ def prepare_run_submission(
         "llm": resolve_llm_route(settings, submission.llm.model_dump()),
         "retrieval": retrieval,
     }
+    if reference_context:
+        snapshot["reference_context"] = reference_context
+        snapshot["reference_filename"] = sanitize_attachment_filename(submission.reference_filename)
     if snapshot["llm"]["provider"] not in LLM_PROVIDERS:
         _invalid(
             "unsupported_llm_provider",

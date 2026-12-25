@@ -25,7 +25,7 @@ PaperSeek `1.0` uses a **modular monolith with a durable task executor**, separa
 - **`paperseek_core`** implements query planning, multi-lane retrieval, candidate fusion, citation expansion, pre-ranking, LLM scoring, review drafting, and HTTP clients (`httpx` + `Pydantic`). It does not depend on FastAPI, user authentication, or SQLite.
 - **`paperseek_app`** coordinates run submission, worker leases, cancellation, checkpoints, and queries through explicit storage ports.
 - **`paperseek_community`** supplies SQLite repositories (with Alembic migrations), local file artifacts, credential encryption, FastAPI routes, and the six-command CLI. The published `paperseek` wheel bundles `paperseek_core`, `paperseek_app`, `paperseek_community`, and the prebuilt `web/` assets.
-- **`paperseek-mcp`** is a separate, version-matched package (`"paperseek==1.1.3"`) exposing MCP tools over `paperseek_app`.
+- **`paperseek-mcp`** is a separate, version-matched package (`"paperseek==1.1.4"`) exposing MCP tools over `paperseek_app`.
 
 ### Durable run lifecycle
 
@@ -114,7 +114,7 @@ cd web
 npx playwright test --config playwright.docs.config.ts
 ```
 
-- Update both `docs/` and `docs/zh/`. Run `npm run docs:check` to check the page pairs, published URL destinations and release pins (`1.1.3`).
+- Update both `docs/` and `docs/zh/`. Run `npm run docs:check` to check the page pairs, published URL destinations and release pins (`1.1.4`).
 - **Writing conventions:**
   - Use task-oriented headings and concise technical prose with concrete commands and configuration examples (including `macOS / Linux` and `Windows PowerShell` tabs where shell syntax differs).
   - Match UI labels defined in `web/src/locales/ui.ts` (for example, **Settings → Model service**, and search budgets **Auto / Fast / Balanced / Deep / Exhaustive**).

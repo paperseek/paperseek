@@ -30,7 +30,7 @@ Prompt your agent with a specific research question, for example:
 
 Execution sequence guided by the Skill:
 
-1. Check `paperseek version` (reusing an existing dedicated virtual environment when present, or installing `"paperseek==1.1.3"` in a Python 3.12+ virtual environment).
+1. Check `paperseek version` (reusing an existing dedicated virtual environment when present, or installing `"paperseek==1.1.4"` in a Python 3.12+ virtual environment).
 2. Run `paperseek doctor --json` offline to verify required LLM and source configuration before making network requests.
 3. Select the database matching the topic (`openalex`, `arxiv`, `paperhub`, `pubmed`, `wanfang`, `nssd`, `yiigle`, etc.) and execute `paperseek search ... --output json`.
 4. Report the `run_id`, warnings, total paper count, and top ranked papers with relevance scores, explanations, venue badges, and URLs.
