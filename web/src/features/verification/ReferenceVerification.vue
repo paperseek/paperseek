@@ -6,7 +6,7 @@ import { workspaceSettings } from "../settings/store";
 import Icon from "../../components/Icon.vue";
 import UiSelect from "../../components/UiSelect.vue";
 import { download, fields, useBatch, type Row } from "./batch";
-import { sources, useVerificationMessages } from "./messages";
+import { useVerificationMessages, useVerificationSource } from "./messages";
 
 const props = withDefaults(defineProps<{ maxRows?: number; metered?: boolean }>(), { maxRows: 500 });
 const emit = defineEmits<{ credits: [] }>();
@@ -14,7 +14,7 @@ const u = useUi();
 const translate = useVerificationMessages();
 const message = (key: string, n?: number) => ["limit", "invalid_count"].includes(key)
   ? translate(key).replace("500", String(props.maxRows)) : translate(key, n);
-const sourceName = (key: string) => key === "publisher" ? message("publisher") : sources[key];
+const sourceName = useVerificationSource();
 watchEffect(() => setHeader(u("verification")));
 const { useWeb, webPending, paid, webProgress, input, file, style, sheet, column, sheets, columns, rows, useModel, error, importing, active, running,
   completed, reset, preview, pause, run, recordId, loading } = useBatch();
@@ -252,7 +252,7 @@ function edit(row: Row) {
               <p v-if="row.result.issues.length && row.result.verdict !== 'identifier_only'">{{ row.result.issues.map(key => message(key)).join(" · ") }}</p>
               <div class="row">
                 <span v-for="(check, index) in row.result.checks" :key="index" class="attempt">
-                  {{ sources[check.source] }} · {{ message(check.via) }} · {{ message(check.status) }} ({{ check.count }})
+                  {{ sourceName(check.source) }} · {{ message(check.via) }} · {{ message(check.status) }} ({{ check.count }})
                 </span>
               </div>
               <article v-for="(item, index) in candidates(row.result)" :key="index" class="candidate">

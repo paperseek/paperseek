@@ -7,16 +7,26 @@ import UiSheet from "../../components/UiSheet.vue";
 import { useLocale } from "../../locales";
 import { useUi, useUiError } from "../../locales/ui";
 import { searchProviderDefaults, decisionModelOptions, decisionProviderDefaults, providerDefaults, rerankerProviderDefaults, retrievalProviderDefaults } from "../search/provider-presets";
+import {
+  defaultSiteForLanguage,
+  detectProviderSite,
+  hasDualSites,
+  KIND_LABELS,
+  officialEndpointSite,
+  providerKeyLink,
+  sitePreset,
+  type ProviderSite,
+} from "./provider-sites";
 import { workspaceSettings, settingsApi, type Connection, type ConnectionKind, type Probe } from "./store";
 
 const props = defineProps<{ kind: ConnectionKind; connection?: Connection; connections?: Connection[] }>();
 const emit = defineEmits<{ close: []; saved: [connection: Connection] }>();
-const { providerName } = useLocale();
+const { providerName, language } = useLocale();
 const u = useUi();
 const uiError = useUiError();
-const kinds: Array<{ value: ConnectionKind; label: string }> = [
-  { value: "llm", label: "LLM" }, { value: "embedding", label: "Embedding" }, { value: "reranker", label: "Rerank" }, { value: "decision", label: "Decision" }, { value: "search", label: "Search" },
-];
+const kinds: Array<{ value: ConnectionKind; label: string }> = (
+  ["llm", "embedding", "reranker", "decision", "search"] as const
+).map((value) => ({ value, label: KIND_LABELS[value] }));
 const tables: Record<ConnectionKind, Record<string, readonly string[]>> = {
   llm: providerDefaults,
   embedding: Object.fromEntries(Object.entries(retrievalProviderDefaults).filter(([key]) => key !== "local")),
@@ -39,7 +49,12 @@ const testing = ref(false);
 const probe = ref<Probe | null>(null);
 const error = ref("");
 const editing = computed(() => Boolean(props.connection));
+const draftKeys = reactive<Record<ProviderSite, string>>({ cn: "", intl: "" });
 
+function resetDraftKeys() {
+  draftKeys.cn = "";
+  draftKeys.intl = "";
+}
 function preset(provider: string, kind = form.kind) {
   const row = tables[kind][provider] || [];
   return kind === "llm"
@@ -47,7 +62,32 @@ function preset(provider: string, kind = form.kind) {
     : { model: row[0] || "", api_type: "", base_url: row[1] || "" };
 }
 function applyProvider(provider: string) {
-  Object.assign(form, preset(provider), { key_source: "" });
+  resetDraftKeys();
+  const base = preset(provider);
+  if (hasDualSites(provider, form.kind)) {
+    const initialSite = defaultSiteForLanguage(language.value);
+    const regional = sitePreset(provider, form.kind, initialSite);
+    if (regional.base_url) base.base_url = regional.base_url;
+    if (regional.model) base.model = regional.model;
+  }
+  Object.assign(form, base, { key_source: "" });
+}
+const dualSite = computed(() => hasDualSites(form.provider, form.kind));
+const activeSite = computed(() => detectProviderSite(form.provider, form.kind, form.base_url));
+function selectSite(site: ProviderSite) {
+  if (activeSite.value === site) return;
+  if (activeSite.value) {
+    draftKeys[activeSite.value] = form.api_key;
+  }
+  const previousPresetModel = activeSite.value
+    ? sitePreset(form.provider, form.kind, activeSite.value).model
+    : preset(form.provider).model;
+  const target = sitePreset(form.provider, form.kind, site);
+  if (target.base_url) form.base_url = target.base_url;
+  if (target.model && (!form.model.trim() || form.model.trim() === previousPresetModel)) {
+    form.model = target.model;
+  }
+  form.api_key = draftKeys[site] || "";
 }
 watch(() => form.kind, (kind, previous) => {
   if (previous === undefined || editing.value) return;
@@ -86,21 +126,20 @@ const canList = computed(() => hasModel.value && (
 ));
 const modelSuggestions = computed(() => {
   const values = form.kind === "decision" ? decisionModelOptions[form.provider as keyof typeof decisionModelOptions] : null;
-  return [...new Set([preset(form.provider).model, ...(values || []), ...catalog.value].filter(Boolean))];
+  const siteModel = activeSite.value ? sitePreset(form.provider, form.kind, activeSite.value).model : "";
+  return [...new Set([siteModel, preset(form.provider).model, ...(values || []), ...catalog.value].filter(Boolean))];
 });
 const needsKey = computed(() => form.provider !== "ollama" && form.provider !== "searxng" && !(isProtocol.value && form.model === "searxng"));
 const sameEndpoint = computed(() => props.connection?.provider === form.provider && props.connection?.base_url.replace(/\/$/, "") === form.base_url.trim().replace(/\/$/, ""));
 const canKeep = computed(() => props.connection?.has_key && !props.connection.key_source && sameEndpoint.value);
 const keyMissing = computed(() => needsKey.value && !form.api_key.trim() && !form.key_source && !canKeep.value);
-const official = (item: { provider: string; kind: ConnectionKind; base_url: string }) => {
-  const url = item.base_url.trim().replace(/\/$/, "");
-  return !!url && (preset(item.provider, item.kind).base_url === url ||
-    (item.provider === "deepseek" && url === "https://api.deepseek.com/v1"));
-};
+const endpointSite = (item: { provider: string; kind: ConnectionKind; base_url: string }) =>
+  officialEndpointSite(item, preset(item.provider, item.kind).base_url);
 const keyOptions = computed(() => {
-  if (!needsKey.value || form.provider === "custom" || !official(form)) return [];
+  const currentSite = endpointSite(form);
+  if (!needsKey.value || form.provider === "custom" || !currentSite) return [];
   const sources = (props.connections || workspaceSettings.connections).filter(c =>
-    c.has_key && !c.key_source && c.id !== props.connection?.id && c.provider === form.provider && official(c));
+    c.has_key && !c.key_source && c.id !== props.connection?.id && c.provider === form.provider && endpointSite(c) === currentSite);
   return [{ value: "", label: u(canKeep.value ? "keyStored" : "keyManual") }, ...sources.map(c => ({
     value: c.id, label: [u("keyFrom"), kinds.find(k => k.value === c.kind)?.label, c.model].join(" · "),
     hint: c.key_hint ? "••••" + c.key_hint : "",
@@ -115,6 +154,17 @@ watch(() => [form.provider, form.base_url, form.api_key, form.key_source, form.k
   error.value = "";
 });
 const host = computed(() => form.base_url.replace(/^https?:\/\//, "").split("/")[0]);
+const siteHelpText = computed(() => {
+  if (activeSite.value === "cn") return u("siteHintCn", { host: host.value });
+  if (activeSite.value === "intl") return u("siteHintIntl", { host: host.value });
+  return u("siteHintCustom", { host: host.value || "—" });
+});
+const keyLink = computed(() => providerKeyLink(form.provider, form.kind, form.base_url));
+const keyLinkLabel = computed(() => {
+  if (keyLink.value.site === "cn") return u("getKeyCn");
+  if (keyLink.value.site === "intl") return u("getKeyIntl");
+  return u("getKey");
+});
 const apiTypes = [
   { value: "openai_chat", label: "OpenAI Chat Completions" },
   { value: "openai_responses", label: "OpenAI Responses" },
@@ -187,6 +237,16 @@ async function save() {
         <span class="label">{{ u("providerLabel") }}</span>
         <UiSelect v-model="form.provider" :options="providerOptions" :label="u('providerLabel')" />
       </div>
+      <div v-if="dualSite" class="field">
+        <span class="label">{{ u("providerSite") }}</span>
+        <div class="seg" role="radiogroup" :aria-label="u('providerSite')" style="width: 100%">
+          <label v-for="site in (['cn', 'intl'] as const)" :key="site" style="flex: 1 0 0">
+            <input type="radio" name="connection-site" :value="site" :checked="activeSite === site" @change="selectSite(site)" />
+            <span class="kind-label">{{ u(site === "cn" ? "siteCn" : "siteIntl") }}</span>
+          </label>
+        </div>
+        <p class="help">{{ siteHelpText }}</p>
+      </div>
       <div v-if="isProtocol" class="field">
         <span class="label">{{ u("searchProtocol") }}</span>
         <UiSelect v-model="form.model" :options="protocols" :label="u('searchProtocol')" />
@@ -214,7 +274,10 @@ async function save() {
           <input id="connection-key" v-model="form.api_key" :type="showKey ? 'text' : 'password'" autocomplete="off" spellcheck="false" :placeholder="canKeep ? '••••••••' : ''" />
           <button class="btn btn-ghost btn-icon btn-xs" type="button" :aria-label="u(showKey ? 'hideKey' : 'showKey')" style="margin-right: 4px" @click="showKey = !showKey"><Icon :name="showKey ? 'eye-off' : 'eye'" /></button>
         </div>
-        <p v-if="canKeep" class="help">{{ u("apiKeyKeep") }}</p>
+        <p v-if="canKeep || keyLink.url" class="help">
+          <template v-if="canKeep">{{ u("apiKeyKeep") }}<template v-if="keyLink.url"> · </template></template>
+          <a v-if="keyLink.url" class="link" :href="keyLink.url" target="_blank" rel="noopener">{{ keyLinkLabel }} ↗</a>
+        </p>
       </div>
       <details style="border: 1px solid var(--border); border-radius: 10px" :open="form.provider === 'custom' || !form.base_url">
         <summary class="row" style="cursor: pointer; padding: 8px 12px; justify-content: space-between; flex-wrap: nowrap"><span class="sm medium">{{ u("advanced") }}</span><span class="xs muted row" style="gap: 4px; flex-wrap: nowrap; min-width: 0"><span class="truncate">{{ [host, form.kind === "llm" ? apiTypeLabel : ""].filter(Boolean).join(" · ") }}</span><Icon name="chevron-down" /></span></summary>

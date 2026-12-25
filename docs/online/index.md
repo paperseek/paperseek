@@ -1,6 +1,6 @@
 # PaperSeek online
 
-Access [paperseek.app](https://paperseek.app/) to use the PaperSeek workspace in the browser — search, results, bibliometrics, citation maps, and experimental literature reviews — without local installation. PaperSeek online is currently in public beta.
+Access [paperseek.app](https://paperseek.app/) to use the PaperSeek workspace in the browser — search, reference verification, bibliometrics, citation maps, and experimental literature reviews — without local installation. PaperSeek online is currently in public beta.
 
 > For a guided walkthrough, start with [Run your first search online](../get-started/online.md).
 
@@ -10,10 +10,10 @@ Switch modes at any time from the account menu at the bottom of the left sidebar
 
 | Dimension | PaperSeek Service *(Default)* | Your own key (BYOK) |
 | --- | --- | --- |
-| **Models** | Built-in models managed by PaperSeek | User-configured LLM, Embedding, Rerank, or Decision connections |
+| **Models** | Built-in models and web search routes managed by PaperSeek | User-configured LLM, Embedding, Rerank, Decision, or Search connections |
 | **Data-source keys** | Managed for standard databases *(configure your own key for WoS or Wanfang)* | User-configured keys under **Settings → Data sources** *(arXiv, Crossref, and PaperHub require no key)* |
 | **Credits** | Consumes daily credits (`20/day` in public beta) | Consumes `0` credits — billed directly by your API providers |
-| **Account** | Sign-in required | Sign-in required to save history; temporary signed-out searches are supported |
+| **Account** | Sign-in required | Sign-in required to save searches, verifications, analyses, and reviews; temporary signed-out searches are supported |
 
 Online documentation topics:
 

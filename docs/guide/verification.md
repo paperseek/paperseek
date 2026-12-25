@@ -1,50 +1,98 @@
 # Reference Verification
 
-Open **Reference Verification** in the Community sidebar to compare titles, authors, publication dates, venues and identifiers against scholarly records.
+Open **Reference Verification** in the left sidebar to paste a bibliography or upload a reference file, cross-check titles, authors, publication dates, venues, and identifiers (DOI / PMID / arXiv) against scholarly registries, and export auditable verification reports.
 
-## Import and preview
+## 1. Import and preview references
 
-- Paste one reference per line. Supported formats include APA, MLA, Chicago, GB/T 7714 and common Vancouver and AMA journal citations. A DOI, arXiv ID or PMID also works on its own.
-- Paste BibTeX or upload a TXT, BibTeX, RIS, Excel (.xlsx), CSV or TSV file. Each batch accepts up to 500 entries and 5 MiB.
-- Use one row per reference with a citation column or separate title, authors, year, venue and DOI columns. A headerless CSV uses the entire row by default. Select a column for multi-column files or choose a worksheet in Excel. Paste formulas as values first.
+### Supported inputs
 
-Paste these two lines, choose **Preview references**, then expand each entry to review the author and title fields.
+- **Paste raw text or BibTeX:** Enter one reference per line — **APA, MLA, Chicago, GB/T 7714**, and common **Vancouver / AMA** medical journal styles are detected automatically, even when mixed in the same list. You can also paste multi-entry BibTeX directly, or enter standalone **DOIs, arXiv IDs, or PMIDs**.
+- **Upload a file:** Supports `.txt`, `.bib`, `.ris`, Excel (`.xlsx`), `.csv`, and `.tsv` files up to `5 MiB` (up to **500 references** per batch in Community, or **100 references** per batch on `paperseek.app`).
+- **Spreadsheet sheets and columns:**
+  - Spreadsheets may contain a single combined citation column or separate columns for **title, authors, year, venue, and DOI** (headerless CSV files use the full row by default).
+  - For multi-sheet workbooks or multi-column tables, use the **Sheet** and **Citation column** selectors at the top of the preview card. Paste spreadsheet formulas as values before uploading.
+
+### Quick tryout
+
+Paste the two lines below and click **Preview references**, then click either row to inspect or edit its parsed fields before running verification:
 
 ```text
 LeCun Y, Bengio Y, Hinton G. Deep learning. Nature. 2015;521(7553):436-44. PMID:26017442
 arXiv:1706.03762
 ```
 
-## Read the results
+## 2. Verification workflow and verdicts
 
-Choose **Start verification**. PaperSeek checks identifiers with Crossref, DataCite, arXiv and PubMed. Title lookups depend on language and publication type and can include OpenAlex, NSSD, Wanfang and Semantic Scholar. Configure keys under **Settings → Data sources** to include Wanfang and Semantic Scholar in verification.
+When you click **Start verification**, PaperSeek checks each unique reference through a multi-stage scholarly lookup pipeline:
 
-| Result | Next step |
-| --- | --- |
-| Verified | The supplied information matches. For an identifier alone, only that identifier is verified. Expand the row to see any unconfirmed fields. |
-| Needs review | Yellow. Check conflicting fields, incomplete evidence, parsing errors or failed lookups. |
-| No match | Red. Completed searches returned no records or only unrelated records. |
+1. **Identifier lookups:** Checks cited DOIs, arXiv IDs, and PMIDs directly against **Crossref, DataCite, arXiv, and PubMed**.
+2. **Language-aware title lookups:** Queries **OpenAlex, NSSD, Wanfang Data, and Semantic Scholar** based on language and publication type (save keys under **Settings → Data sources** to include Wanfang Data and Semantic Scholar).
 
-The green, yellow and red segments show proportions across the whole batch, including when the list is filtered.
+Every row receives one of three verdicts. The green, yellow, and red progress segments always reflect proportions across the **entire batch**, even while filtering the list:
 
-Basic verification sends the cited DOI and DOIs from reliable, unambiguous matches to doi.org. It reuses existing Crossref or DataCite metadata and can read supported publisher pages for missing evidence. Expand a row to see the DOI, its origin and its resolution status. A redirect alone cannot confirm a citation. A failed lookup does not invalidate other evidence. No search service is required.
+| Verdict | Color | Meaning and recommended action |
+| --- | --- | --- |
+| **Verified** | Green | Every supplied field agrees with authoritative bibliographic metadata. When only an identifier was supplied, only that identifier is confirmed; expand the row to inspect unconfirmed fields. |
+| **Needs review** | Yellow | One or more fields differ (year, pages, authors, or venue), source metadata is incomplete, citation parsing failed, or an upstream lookup timed out. Expand the row to compare cited fields side by side with source records. |
+| **No match** | Red | Completed lookups returned zero records or only unrelated works. Double-check the title, venue, and identifiers against the original source. |
 
-Records with the same DOI are combined. Expand a result to see the sources and which one supplied the year and pages. A similar title alone cannot link two records.
+## 3. Bibliographic comparison rules
 
-If you cite 128–152 and only page 128 is available, the result says “First page matches, last page unconfirmed”. A complete range for the same DOI can confirm the end page. A different first page or an explicitly different last page still counts as a discrepancy.
+### Issue year vs. online publication year (Online First)
 
-For journal articles, check the year of the assigned issue first. If an article appeared online in 2023 and in an issue in 2024, a citation with a volume, issue or page range should use 2024. Without those details, a documented online year can also match. Expand the record to see both years when they differ. If only the online year is available, it is used. CSV keeps the cited year and adds separate candidate and online years.
+Journal articles frequently appear online a year before being assigned to a volume and issue:
 
-Use “et al.” or “等” to indicate an abbreviated author list. A source that flags its own list as truncated leaves authors unconfirmed. With optional model assistance enabled, the selected verification assistant receives difficult citations for field extraction. When a record's title agrees but its authors or venue are written differently, the model also judges whether both wordings name the same people or venue. Fields settled this way are marked **Matched by AI**. Records always come from the sources, never from the model.
+- **Citations with volume, issue, or page numbers:** PaperSeek checks the **assigned issue year** first. For example, if an article was published online in `2023` and assigned to volume 43(1) in `2024`, citing `2023` alongside the volume/issue flags a year discrepancy (`Needs review`) and displays both **Issue year** and **Published online** in the expanded details.
+- **Citations without volume/issue/page details (or online-only records):** A documented online publication year is accepted as a match.
+- **CSV export columns:** Exported CSV summaries preserve the cited year while listing `candidate_year` and `online_year` in separate columns.
 
-Select **Start verification** to save the batch in your workspace. Previewing alone creates no record. Each result is saved as it arrives. The local service continues after you leave, refresh or close the browser. Keep the service running. If it restarts, resume from saved results. Reopen it from **Verification history** to resume, retry or export a CSV summary or JSON evidence. Select **New verification** for a separate batch or **All** to search, rename, export or delete records. See the [HTTP API](../developers/api.md#verification) for automation.
+### Page ranges and same-DOI record merging
 
-## Optional web checks
+- **Cross-source merging by DOI:** Candidate records sharing the exact same DOI are merged automatically; expand a row to see every contributing database and which source supplied the year and page range. Similar titles without a shared DOI are never merged, preventing preprint metadata from mixing with published journal records.
+- **First-page-only records:** When you cite `128–152` and a registry only records the starting page `128`, PaperSeek keeps the match valid and notes **“First page matches, last page unconfirmed”** unless another record for the same DOI supplies the full range. A mismatched first page or an explicitly different end page is always flagged.
 
-Under **Settings → Model service → Verification**, select **Add configuration** to add Tavily, DeepSeek, OpenAI, Exa, Zhipu AI, Brave Search, Serper, SearXNG or a custom endpoint (Tavily, Brave or SearXNG protocol). You can reuse an existing OpenAI or DeepSeek LLM connection on its official endpoint. The key stays in sync. DeepSeek calls `/v1/tools/search` directly. OpenAI uses its native web search tool. A single eligible connection is selected if there is no dedicated search connection. Choose the verification assistant and search connection independently in the verification tab. Change ranking under Search. The writing model has its own tab.
+### DOI resolution and publisher metadata checks
 
-Select **AI assistance** and **Web verification** independently in the preview before starting a batch. Both default to off. Web verification checks only incomplete matches after database verification. The provider receives bibliographic fields, including the DOI, title, authors, journal and year. The provider may charge for calls, including connection tests.
+Basic verification resolves both cited DOIs and DOIs discovered on unambiguous candidate matches through `doi.org`, reading structured citation metadata from supported publisher pages when registry fields are incomplete:
 
-Academic mode keeps results from the supported academic domains. Other links are leads only. PaperSeek examines citation metadata on up to four academic pages and can check discovered DOIs in Crossref. When a DOI remains unresolved, it also checks the publisher on supported academic domains. Search snippets and generated text do not confirm a field. A missing paywalled page or an unavailable service can leave the original verdict unchanged. CSV and JSON exports retain web links and timestamps.
+- Expand any row with a DOI to view its **origin** (`Cited DOI` vs. `Candidate DOI`), destination link, resolution status, and whether publisher metadata was retrieved.
+- **Strict evidentiary boundary:** A successful `doi.org` HTTP redirect alone never marks a citation `Verified` without matching registry or publisher metadata; conversely, a paywall block or publisher timeout never overturns fields already verified by scholarly registries.
 
-Tavily can supply the journal’s citation block or the publication’s first page. A citation in another article’s bibliography can corroborate fields but leaves the result inconclusive. Retrying inconclusive web checks may incur another search provider charge.
+### Abbreviated author lists and optional AI assistance
+
+- **Abbreviated authors:** Citations using `et al.` or `等` match abbreviated author prefixes, whereas upstream records that mark their own author list as truncated leave the author field **Unconfirmed**.
+- **AI assistance (per-batch opt-in):** Checking **AI assistance** in the preview uses the model selected under **Settings → Model service → Verification** for two bounded tasks:
+  1. Extracting structured fields from unconventional or difficult raw citation strings;
+  2. Comparing author names or journal titles when a candidate's title matches but abbreviations, transliterations, or venue spellings differ — fields reconciled this way are explicitly badged **`Matched by AI`**, while reordered or omitted authors remain protected.
+- **No model-generated facts:** Candidate records always come from scholarly databases and publisher metadata, never from language-model memory or prose.
+
+## 4. Optional web verification
+
+For regional journals, working papers, or recent articles whose full volume/issue/page details are not yet indexed in standard bibliographic APIs, enable **Web verification** to inspect live publisher pages.
+
+### Setting up a search service
+
+Open **Settings → Model service**:
+
+1. Under **Defaults → Verification**, select your preferred **Verification assistant** and **Search service** independently.
+2. **Reuse an official OpenAI or DeepSeek LLM connection:** Existing **OpenAI** or **DeepSeek** LLM connections on their official endpoints can be selected directly for web verification without entering a duplicate key (OpenAI uses its native web search tool; DeepSeek calls `/v1/tools/search`).
+3. **Add a dedicated search connection:** Under **Model connections → Search**, click **Add connection** to configure **Tavily, Brave Search, Exa, Z.ai / Zhipu AI (GLM), Serper, SearXNG**, or a custom endpoint speaking the Tavily, Brave, or SearXNG protocol.
+
+### Scope and evidentiary safeguards
+
+- **Explicit per-batch consent:** Both **AI assistance** and **Web verification** default to off for every new batch. *(On `paperseek.app` under **PaperSeek Service**, a batch uses **1 credit** for basic checks, **2 credits** total with AI assistance, or **3 credits** total with web verification, charging only the difference if upgraded later; see [Service & credits](../online/credits.md).)*
+- **Targeted follow-up:** Web verification queries only rows that remain incomplete after database verification, sending the cited DOI, title, authors, venue, and year to the configured search provider.
+- **Search scope and corroboration limits:**
+  - **Academic sources only** *(default)*: Inspects structured citation blocks, PDF mastheads (including Tavily-extracted publisher headers), and discovered DOIs across up to four pages on supported academic and publisher domains.
+  - **All sources**: Non-academic links appear strictly as manual search leads and never confirm bibliographic fields.
+  - **Secondary bibliography rule**: Matching a citation inside another paper's reference list can corroborate individual fields, but keeps the row yellow (**Needs review**) until the primary publication record is confirmed.
+
+::: tip Retrying incomplete rows
+Clicking **Retry inconclusive and failed** re-runs failed lookups and re-checks inconclusive rows. If **Web verification** remains checked, your external search provider may bill for the additional search calls (on `paperseek.app`, retrying the same batch at the same tier does not deduct extra platform credits).
+:::
+
+## 5. Background execution, editing paused rows, and export
+
+- **Persistent background jobs:** Clicking **Start verification** creates a saved batch record and persists each row as soon as it finishes (previewing alone creates no record). Navigating to another module, refreshing the tab, or closing the browser does not interrupt an active server batch.
+- **Pausing and correcting fields:** Click **Pause** at any time (or expand a failed/pending row while paused), edit misparsed fields such as the title, authors, year, or DOI, and click **Resume** — PaperSeek updates the stored row and verifies the corrected fields without re-running completed rows.
+- **History and export:** Reopen saved batches from **Verification history** in the sidebar (or click **All** to search, rename, or delete batches), and download either a **CSV summary** or a complete **JSON evidence bundle** containing every lookup status, candidate diff, and timestamped web source. For automated pipelines, see the [HTTP API](../developers/api.md#verification).

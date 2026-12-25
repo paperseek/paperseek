@@ -223,9 +223,12 @@ test("settings opens General, remembers the last tab, and respects direct action
   await expect(nav.getByRole("tab")).toHaveText(["通用设置", /模型服务/, /数据源设置/]);
   await expect(page.getByRole("heading", { level: 2 })).toHaveText(["界面语言", "网络代理", "本机数据", "数据管理"]);
   await nav.getByRole("tab", { name: /模型服务/ }).click();
-  await expect(page.getByRole("heading", { name: "联网搜索" })).toBeVisible();
-  await expect(page.getByRole("region", { name: "模型连接" }).getByRole("radio", { name: /Search/ })).toHaveCount(0);
-  await page.getByRole("button", { name: "添加搜索服务" }).click();
+  const region = page.getByRole("region", { name: "模型连接" });
+  const searchTab = region.getByRole("radio", { name: /^Search/ });
+  await expect(searchTab).toBeVisible();
+  await searchTab.click({ force: true });
+  await expect(region).toContainText("可在「文献核验」中沿用 OpenAI 或 DeepSeek 连接");
+  await region.getByRole("button", { name: "添加连接" }).click();
   await expect(page.getByRole("dialog").getByRole("radio", { name: "Search" })).toBeChecked();
   await page.goto("/settings");
   await expect(page).toHaveURL(/\/settings\/models$/);
@@ -269,4 +272,63 @@ test("retired CSTCloud connections remain editable and deleting a web-reused LLM
   await dialog.getByRole("button", { name: "删除" }).click();
   await expect(dialog).toBeHidden();
   await expect(openaiRow).toHaveCount(0);
+});
+
+test("dual-site providers isolate China and International endpoints, draft keys, and language defaults", async ({ page }) => {
+  const state = await open(page, "/settings/models");
+  const region = page.getByRole("region", { name: "模型连接" });
+  await region.getByRole("button", { name: "添加连接" }).click();
+  const sheet = page.getByRole("dialog", { name: "添加连接" });
+  await sheet.getByRole("combobox", { name: "服务商" }).click();
+  await page.getByRole("option", { name: "月之暗面（Kimi）" }).click();
+
+  await expect(sheet.getByRole("radio", { name: "中国站" })).toBeChecked();
+  await expect(sheet).toContainText("当前使用中国站接口（api.moonshot.cn）");
+  await expect(sheet.getByRole("link", { name: /获取中国站密钥/ })).toHaveAttribute("href", /platform\.moonshot\.cn/);
+  await sheet.locator("#connection-key").fill("sk-kimi-cn-1111");
+
+  await sheet.getByText("国际站", { exact: true }).click();
+  await expect(sheet.getByRole("radio", { name: "国际站" })).toBeChecked();
+  await expect(sheet).toContainText("当前使用国际站接口（api.moonshot.ai）");
+  await expect(sheet.getByRole("link", { name: /获取国际站密钥/ })).toHaveAttribute("href", /platform\.moonshot\.ai/);
+  await expect(sheet.locator("#connection-key")).toHaveValue("");
+  await sheet.locator("#connection-key").fill("sk-kimi-intl-2222");
+
+  // Switching back and forth preserves each site's draft key separately.
+  await sheet.getByText("中国站", { exact: true }).click();
+  await expect(sheet.locator("#connection-key")).toHaveValue("sk-kimi-cn-1111");
+  await sheet.getByText("国际站", { exact: true }).click();
+  await expect(sheet.locator("#connection-key")).toHaveValue("sk-kimi-intl-2222");
+  await sheet.getByRole("button", { name: "保存" }).click();
+  await expect(sheet).toBeHidden();
+  expect(requestsTo(state, "POST", "/settings/connections").at(-1)?.body).toMatchObject({
+    provider: "moonshot",
+    base_url: "https://api.moonshot.ai/v1",
+    api_key: "sk-kimi-intl-2222",
+  });
+  await expect(region.getByRole("row", { name: /月之暗面（Kimi） · 国际站/ })).toBeVisible();
+
+  // Volcengine switches both endpoint and default model between China (Doubao) and International (BytePlus).
+  await region.getByRole("button", { name: "添加连接" }).click();
+  await sheet.getByRole("combobox", { name: "服务商" }).click();
+  await page.getByRole("option", { name: "火山方舟（豆包）" }).click();
+  await expect(sheet.locator("#connection-model")).toHaveValue("doubao-seed-2-0-mini-260428");
+  await sheet.getByText("国际站", { exact: true }).click();
+  await expect(sheet.locator("#connection-model")).toHaveValue("seed-2-0-lite-260428");
+  await expect(sheet).toContainText("ark.ap-southeast.bytepluses.com");
+  await sheet.getByRole("button", { name: "取消" }).click();
+
+  // Interface language only affects the initial default of new connections, never saved connections.
+  await page.getByRole("tab", { name: "通用设置" }).click();
+  await page.getByRole("combobox", { name: "界面语言" }).click();
+  await page.getByRole("option", { name: "English" }).click();
+  await page.getByRole("tab", { name: /Model service/ }).click();
+  const enRegion = page.getByRole("region", { name: "Model connections" });
+  await expect(enRegion.getByRole("row", { name: /Moonshot AI \(Kimi\) · International/ })).toBeVisible();
+  await enRegion.getByRole("button", { name: "Add connection" }).click();
+  const enSheet = page.getByRole("dialog", { name: "Add connection" });
+  await enSheet.getByRole("combobox", { name: "Provider" }).click();
+  await page.getByRole("option", { name: "Moonshot AI (Kimi)" }).click();
+  await expect(enSheet.getByRole("radio", { name: "International" })).toBeChecked();
+  await expect(enSheet).toContainText("api.moonshot.ai");
 });

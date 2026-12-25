@@ -132,3 +132,56 @@ class PresetsTest(unittest.IsolatedAsyncioTestCase):
         stored["search"] = "c-openai"
         self.assertTrue(replace_connection_defaults(stored, active, rows, rows[0], "c-tavily"))
         self.assertEqual(stored["search"], "c-tavily")
+
+    def test_dual_site_key_reuse_is_isolated_by_regional_endpoint(self):
+        from paperseek_app.configuration import resolve_llm_route
+        from paperseek_app.settings import KEY_LINK, SettingsError, resolve_connection_key
+        from paperseek_community.settings import CommunityDeploymentSettings
+
+        defaults = CommunityDeploymentSettings.from_environment()
+        for expected, url in (
+            ("moonshot", "https://api.moonshot.ai/v1"),
+            ("dashscope", "https://dashscope-intl.aliyuncs.com/compatible-mode/v1"),
+            ("zhipu", "https://api.z.ai/api/paas/v4"),
+            ("siliconflow", "https://api.siliconflow.com/v1"),
+            ("volcengine", "https://ark.ap-southeast.bytepluses.com/api/v3"),
+        ):
+            self.assertEqual(resolve_llm_route(defaults, {"api_type": "openai_chat", "base_url": url})["provider"], expected)
+
+        saved = {
+            "dash-cn": ({"kind": "llm", "provider": "dashscope", "base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1"}, "sk-cn"),
+            "dash-intl": ({"kind": "llm", "provider": "dashscope", "base_url": "https://dashscope-intl.aliyuncs.com/compatible-mode/v1"}, "sk-intl"),
+            "sf-intl": ({"kind": "llm", "provider": "siliconflow", "base_url": "https://api.siliconflow.com/v1"}, "sk-sf-intl"),
+        }
+        # Same international site reuses across LLM -> Reranker (even with compatible-api/v1) and Embedding.
+        self.assertEqual(
+            resolve_connection_key(
+                "reranker",
+                {"provider": "dashscope", "base_url": "https://dashscope-intl.aliyuncs.com/compatible-api/v1"},
+                KEY_LINK + "dash-intl",
+                saved.__getitem__,
+            ),
+            "sk-intl",
+        )
+        self.assertEqual(
+            resolve_connection_key(
+                "embedding",
+                {"provider": "siliconflow", "base_url": "https://api.siliconflow.com/v1"},
+                KEY_LINK + "sf-intl",
+                saved.__getitem__,
+            ),
+            "sk-sf-intl",
+        )
+        # Cross-site (China <-> International) reuse is strictly rejected.
+        for target_url, source_id in (
+            ("https://dashscope-intl.aliyuncs.com/compatible-mode/v1", "dash-cn"),
+            ("https://dashscope.aliyuncs.com/compatible-api/v1", "dash-intl"),
+            ("https://api.siliconflow.cn/v1", "sf-intl"),
+        ):
+            with self.assertRaises(SettingsError):
+                resolve_connection_key(
+                    "reranker" if "compatible-api" in target_url else "embedding",
+                    {"provider": "dashscope" if "dashscope" in target_url else "siliconflow", "base_url": target_url},
+                    KEY_LINK + source_id,
+                    saved.__getitem__,
+                )

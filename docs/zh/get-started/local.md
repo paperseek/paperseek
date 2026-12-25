@@ -37,10 +37,11 @@ paperseek serve
 
 1. 点击左侧栏底部的 **设置**，进入 **模型服务** 页面。
 2. 点击 **添加连接**，**类型**保持 **LLM**，选择**服务商**与**模型**：
-   - 内置预设涵盖 **DeepSeek**、**阿里云百炼（DashScope）**、**硅基流动（SiliconFlow）**、**Moonshot**、**智谱**、**火山引擎**、**腾讯混元**、**百度千帆**、**魔搭（ModelScope）**、**OpenAI**、**Anthropic**、**Google**、**OpenRouter**、**NVIDIA** 以及本地 **Ollama**（默认 `http://127.0.0.1:11434/v1`，未开启鉴权时密钥留空）。
-   - 若使用 **自定义（Custom）** 兼容接口，请展开 **高级** 核对 **接口地址**（通常以 `/v1` 结尾）与 **接口类型**（标准兼容接口选 `openai_chat`，OpenAI 官方 `/responses` 选 `openai_responses`，Claude 原生 `/v1/messages` 选 `anthropic_messages`）。
+   - 内置预设涵盖 **DeepSeek**、**阿里云百炼（千问）**、**硅基流动**、**月之暗面（Kimi）**、**智谱 AI（GLM）**、**火山方舟（豆包）**、**腾讯混元**、**百度千帆**、**魔搭社区（ModelScope）**、**OpenAI**、**Anthropic（Claude）**、**Google Gemini**、**OpenRouter**、**NVIDIA NIM** 以及本地 **Ollama**（默认 `http://127.0.0.1:11434/v1`，未开启鉴权时密钥留空）。
+   - 对于支持**中国站 / 国际站**的服务商（Kimi、百炼、智谱、硅基流动、火山方舟），确认顶部站点开关与你申请 API 密钥的控制台一致（切换站点会自动同步接口地址与密钥框下方的 **获取密钥** 链接）。
+   - 若使用 **自定义** 兼容接口，请展开 **高级** 核对 **接口地址**（通常以 `/v1` 结尾）与 **接口类型**（标准兼容接口选 `openai_chat`，OpenAI 官方 `/responses` 选 `openai_responses`，Claude 原生 `/v1/messages` 选 `anthropic_messages`）。
 3. 输入 **API 密钥**，可点击 **测试连接** 验证连通性，确认后点击 **保存**。
-4. 确认该连接已被选入页面上方的 **默认使用 → 检索与评分**。
+4. 确认该连接已被选入页面顶部的 **默认使用 → 文献检索 → 检索与评分**。
 
 ## 4. 发起首次检索
 
@@ -80,6 +81,7 @@ paperseek doctor --json
 
 ## 下一步
 
-- [模型与排序](../guide/models.md) — 接口协议说明、连接本地 Ollama，以及配置 Embedding + Rerank 或 Jev 决策模型初排序。
+- [文献核验](../guide/verification.md) — 批量粘贴或导入参考文献，跨数据库核对题名、作者、卷期年与 DOI。
+- [模型与排序](../guide/models.md) — 双站点服务商端点速查、本地 Ollama 连接，以及 Embedding + Rerank 或 Decision 初排序配置。
 - [数据源](../guide/sources.md) — 12 个学术数据库对比、API Key 申请地址与网络代理配置。
 - [部署与运维](../self-hosting/index.md) — Docker Compose 部署、局域网与反向代理访问、数据目录备份。

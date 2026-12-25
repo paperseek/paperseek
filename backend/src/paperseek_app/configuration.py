@@ -115,6 +115,14 @@ LEGACY_RERANKER_ROUTE_DEFAULTS: dict[str, tuple[str, str]] = {
 }
 LLM_PROVIDERS = LLM_PROVIDERS | frozenset(LEGACY_LLM_ROUTE_DEFAULTS)
 
+INTERNATIONAL_LLM_BASE_URLS: dict[str, str] = {
+    "dashscope": "https://dashscope-intl.aliyuncs.com/compatible-mode/v1",
+    "zhipu": "https://api.z.ai/api/paas/v4",
+    "moonshot": "https://api.moonshot.ai/v1",
+    "siliconflow": "https://api.siliconflow.com/v1",
+    "volcengine": "https://ark.ap-southeast.bytepluses.com/api/v3",
+}
+
 DECISION_ROUTE_DEFAULTS: dict[str, tuple[str, str]] = {
     "openrouter": ("typesafe/jev-1.16", "https://openrouter.ai/api/v1"),
     "typesafe": ("jev-1.16.0", "https://api.typesafe.ai/v1"),
@@ -167,6 +175,11 @@ def resolve_llm_route(defaults: SubmissionDefaults, requested: dict | None = Non
         if provider_defaults[:2] == (api_type, base_url):
             inferred_provider = name
             break
+    if inferred_provider == "custom":
+        for name, intl_base_url in INTERNATIONAL_LLM_BASE_URLS.items():
+            if (LLM_ROUTE_DEFAULTS[name][0], intl_base_url) == (api_type, base_url):
+                inferred_provider = name
+                break
     return {
         "provider": inferred_provider,
         "api_type": api_type,

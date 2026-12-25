@@ -334,6 +334,80 @@ def connection_value(request: ConnectionInput, retained: str = "") -> str:
     return request.api_key.strip()
 
 
+DUAL_SITE_ENDPOINTS: dict[str, dict[str, dict[str, str]]] = {
+    "moonshot": {
+        "cn": {"llm": "https://api.moonshot.cn/v1"},
+        "intl": {"llm": "https://api.moonshot.ai/v1"},
+    },
+    "dashscope": {
+        "cn": {
+            "llm": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+            "embedding": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+            "reranker": "https://dashscope.aliyuncs.com/compatible-api/v1",
+            "decision": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+        },
+        "intl": {
+            "llm": "https://dashscope-intl.aliyuncs.com/compatible-mode/v1",
+            "embedding": "https://dashscope-intl.aliyuncs.com/compatible-mode/v1",
+            "reranker": "https://dashscope-intl.aliyuncs.com/compatible-api/v1",
+            "decision": "https://dashscope-intl.aliyuncs.com/compatible-mode/v1",
+        },
+    },
+    "zhipu": {
+        "cn": {
+            "llm": "https://open.bigmodel.cn/api/paas/v4",
+            "embedding": "https://open.bigmodel.cn/api/paas/v4",
+            "search": "https://open.bigmodel.cn/api/paas/v4",
+        },
+        "intl": {
+            "llm": "https://api.z.ai/api/paas/v4",
+            "embedding": "https://api.z.ai/api/paas/v4",
+        },
+    },
+    "siliconflow": {
+        "cn": {
+            "llm": "https://api.siliconflow.cn/v1",
+            "embedding": "https://api.siliconflow.cn/v1",
+            "reranker": "https://api.siliconflow.cn/v1",
+            "decision": "https://api.siliconflow.cn/v1",
+        },
+        "intl": {
+            "llm": "https://api.siliconflow.com/v1",
+            "embedding": "https://api.siliconflow.com/v1",
+            "reranker": "https://api.siliconflow.com/v1",
+        },
+    },
+    "volcengine": {
+        "cn": {
+            "llm": "https://ark.cn-beijing.volces.com/api/v3",
+            "embedding": "https://ark.cn-beijing.volces.com/api/v3",
+        },
+        "intl": {
+            "llm": "https://ark.ap-southeast.bytepluses.com/api/v3",
+        },
+    },
+}
+
+
+def official_endpoint_site(provider: str, role: str, base_url: str) -> str:
+    """Identify the official regional site of an endpoint, or empty string for custom endpoints."""
+    if provider in {"custom", "ollama", "searxng"}:
+        return ""
+    sites = DUAL_SITE_ENDPOINTS.get(provider)
+    if sites:
+        for site, by_role in sites.items():
+            if by_role.get(role) == base_url:
+                return site
+        return ""
+    defaults = {**_legacy_provider_table(role), **_provider_table(role)}.get(provider)
+    if not defaults:
+        return ""
+    base = defaults[1]
+    if base_url == base or (provider == "deepseek" and base_url == base + "/v1"):
+        return "default"
+    return ""
+
+
 def resolve_connection_key(kind: str, route: Mapping, value: str,
                            lookup: Callable[[str], tuple[Mapping, str]]) -> str:
     """Resolve one hop in the same workspace. Validate both endpoints again on every use."""
@@ -341,16 +415,12 @@ def resolve_connection_key(kind: str, route: Mapping, value: str,
     if not source:
         return value
     saved, secret = lookup(source)
-    provider = route["provider"]
-
-    def official(item: Mapping, role: str) -> bool:
-        defaults = {**_legacy_provider_table(role), **_provider_table(role)}.get(provider)
-        if not defaults or provider in {"custom", "ollama", "searxng"} or item["provider"] != provider:
-            return False
-        base = defaults[1]
-        return bool(item["base_url"] == base or (provider == "deepseek" and item["base_url"] == base + "/v1"))
-
-    if (not secret or key_source(secret) or not official(route, kind)
-            or not official(saved, saved["kind"])):
+    provider = str(route["provider"])
+    route_site = official_endpoint_site(provider, kind, str(route["base_url"]))
+    saved_site = (
+        official_endpoint_site(provider, str(saved["kind"]), str(saved["base_url"]))
+        if saved["provider"] == provider else ""
+    )
+    if not secret or key_source(secret) or not route_site or route_site != saved_site:
         raise SettingsError("connection_key_required")
     return secret

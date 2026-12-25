@@ -37,10 +37,11 @@ PaperSeek requires one language-model (LLM) connection for query planning and re
 
 1. Click **Settings** at the bottom of the left sidebar and select **Model service**.
 2. Click **Add connection**, keep **Type** set to **LLM**, and select a **Provider** and **Model**:
-   - Built-in presets include **OpenAI**, **Anthropic**, **Google**, **DeepSeek**, **OpenRouter**, **DashScope**, **SiliconFlow**, **Moonshot**, **Zhipu**, **NVIDIA**, **ModelScope**, local **Ollama** (`http://127.0.0.1:11434/v1`, API key optional), and **Custom** OpenAI-compatible endpoints.
+   - Built-in presets include **OpenAI**, **Anthropic (Claude)**, **Google Gemini**, **DeepSeek**, **OpenRouter**, **Alibaba Cloud Model Studio (Qwen)**, **SiliconFlow**, **Moonshot AI (Kimi)**, **Z.ai / Zhipu AI (GLM)**, **Volcengine Ark / BytePlus (Doubao)**, **NVIDIA NIM**, **ModelScope**, local **Ollama** (`http://127.0.0.1:11434/v1`, API key optional), and **Custom** OpenAI-compatible endpoints.
+   - For dual-region providers (Kimi, Alibaba Model Studio, Z.ai / Zhipu, SiliconFlow, and Volcengine / BytePlus), verify that the **Site** toggle (**International** or **China**) matches the console where your API key was created.
    - For a **Custom** endpoint, expand **Advanced** to verify the **Base URL** (typically ending in `/v1`) and **API type** (`openai_chat` for OpenAI-compatible `/chat/completions`, `openai_responses` for OpenAI `/responses`, or `anthropic_messages` for Claude `/v1/messages`).
-3. Enter your **API key**, optionally click **Test connection** to verify connectivity, and click **Save**.
-4. Confirm the saved connection is selected under **Defaults → Search and scoring**.
+3. Enter your **API key** (use the **Get a key** link beneath the input if needed), optionally click **Test connection**, and click **Save**.
+4. Confirm the saved connection is selected under **Defaults → Search → Search and scoring**.
 
 ## 4. Submit a search
 
@@ -80,6 +81,7 @@ For HTTP 401/404/429 errors, proxy configuration, or slow searches, refer to [Tr
 
 ## Next steps
 
-- [Models & ranking](../guide/models.md) — provider presets, Ollama configuration, and Embedding + Rerank or Jev pre-ranking.
+- [Reference Verification](../guide/verification.md) — paste or upload reference lists to verify titles, authors, publication years, and DOIs.
+- [Models & ranking](../guide/models.md) — dual-site provider endpoints, Ollama setup, and Embedding + Rerank or Decision pre-ranking.
 - [Data sources](../guide/sources.md) — database comparison, API key links, and network proxy setup.
 - [Self-hosting](../self-hosting/index.md) — Docker Compose deployment, LAN / reverse-proxy access, and backups.

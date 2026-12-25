@@ -15,13 +15,13 @@ const sections: SidebarSection[] = [
   ]],
   ['User guides', '使用指南', [
     ['Overview', '概览', 'guide/'],
-    ['Research workflow', '检索工作流', [
+    ['Core features', '核心功能', [
       ['Search', '文献检索', 'guide/search'],
       ['Results & history', '结果与历史', 'guide/results'],
       ['Citation maps', '引用图谱', 'guide/citation-map'],
       ['Bibliometrics', '文献计量', 'guide/bibliometrics'],
-      ['Reviews · Experimental', '综述 · 实验性', 'guide/reviews'],
       ['Reference Verification', '文献核验', 'guide/verification'],
+      ['Reviews · Experimental', '综述 · 实验性', 'guide/reviews'],
     ]],
     ['Setup', '配置', [
       ['Data sources', '数据源', 'guide/sources'],

@@ -8,6 +8,7 @@ import { toast } from "../../components/toast";
 import { useLocale } from "../../locales";
 import { useUi } from "../../locales/ui";
 import { connectionOptions, connectionsOf, loadSettings, settingsApi, workspaceSettings, type Connection, type ConnectionKind, type Defaults } from "./store";
+import { KIND_LABELS } from "./provider-sites";
 import WebOptions from "./WebOptions.vue";
 import FunctionTabs from "./FunctionTabs.vue";
 import { useVerificationMessages } from "../verification/messages";
@@ -67,11 +68,11 @@ const rankKinds = computed(() => ranking.value === "decision" ? ["decision"] as 
       <template v-if="tab === 'search'">
         <div class="field"><span class="label">{{ u("preRanking") }}</span>
           <UiSelect v-model="ranking" :options="preOptions" :label="u('preRanking')" size="sm" /></div>
-        <div v-for="kind in rankKinds" :key="kind" class="field"><span class="label">{{ kind }}</span>
+        <div v-for="kind in rankKinds" :key="kind" class="field"><span class="label">{{ KIND_LABELS[kind] }}</span>
           <button v-if="!connectionsOf(kind).length" class="btn btn-outline btn-sm" type="button" @click="adding = kind">
             <Icon name="plus" />{{ m("addConfig") }}
           </button>
-          <UiSelect v-else :model-value="defaults[kind]" :options="connectionOptions(kind)" :label="kind" size="sm"
+          <UiSelect v-else :model-value="defaults[kind]" :options="connectionOptions(kind)" :label="KIND_LABELS[kind]" size="sm"
             :placeholder="u('needsConnection')" @update:model-value="save({ [kind]: $event })" /></div>
       </template>
       <WebOptions v-if="tab === 'verify'" :defaults="defaults" :options="searchOptions" personal @save="save" @add="adding = 'search'" />

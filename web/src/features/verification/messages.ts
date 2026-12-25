@@ -135,3 +135,17 @@ export const sources: Record<string, string> = {
   web: "Web", crossref: "Crossref", datacite: "DataCite", arxiv: "arXiv", pubmed: "PubMed", nssd: "NSSD",
   wanfang: "Wanfang", openalex: "OpenAlex", semanticscholar: "Semantic Scholar",
 };
+const localizedSources: Record<string, [string, string]> = {
+  web: ["联网搜索", "Web"],
+  nssd: ["国家哲社科", "NSSD"],
+  wanfang: ["万方数据", "Wanfang"],
+  publisher: ["出版页", "Publisher"],
+};
+export function useVerificationSource() {
+  const { language } = useLocale();
+  return (key: string): string => {
+    const pair = localizedSources[key];
+    if (pair) return pair[language.value === "zh" ? 0 : 1];
+    return sources[key] || key;
+  };
+}

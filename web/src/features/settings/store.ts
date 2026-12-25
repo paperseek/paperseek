@@ -2,6 +2,8 @@ import { reactive } from "vue";
 import { api, json } from "../../api/client";
 import type { components } from "../../api/generated";
 import type { SourceDescriptor } from "../../api/types";
+import { useUi } from "../../locales/ui";
+import { detectProviderSite } from "./provider-sites";
 
 type Schema = components["schemas"];
 export type Connection = Schema["ConnectionOutput"];
@@ -104,12 +106,17 @@ export const settingsApi = {
 
 /** Select options for saved connections of one kind, with test-status dots. */
 export function connectionOptions(kind: ConnectionKind) {
-  return connectionsOf(kind).map((item) => ({
-    value: item.id,
-    label: item.model,
-    desc: item.base_url.replace(/^https?:\/\//, ""),
-    status: connectionStatus(item),
-  }));
+  const u = useUi();
+  return connectionsOf(kind).map((item) => {
+    const site = detectProviderSite(item.provider, item.kind, item.base_url);
+    const endpoint = item.base_url.replace(/^https?:\/\//, "");
+    return {
+      value: item.id,
+      label: item.model,
+      desc: site ? `${u(site === "cn" ? "siteCn" : "siteIntl")} · ${endpoint}` : endpoint,
+      status: connectionStatus(item),
+    };
+  });
 }
 
 /** The saved LLM connection matching a recorded route, if any. */
