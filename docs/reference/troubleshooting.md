@@ -87,7 +87,7 @@ This indicates that the writing model could not be reached or returned an invali
 ### A DOI resolves or a web link is found, yet the row stays yellow (`Needs review`)
 
 - **Redirect vs. metadata confirmation:** A `doi.org` redirect confirms only that the DOI exists. If the cited year matches the online-first date rather than the assigned volume/issue year, page numbers or authors differ, or the publisher page blocked metadata extraction while registry records remain incomplete, the row stays yellow for manual inspection.
-- **Secondary bibliography hits:** Finding a citation inside another paper's reference list corroborates individual fields without confirming the primary publication record (see [Reference Verification](../guide/verification.md#3-bibliographic-comparison-rules)).
+- **Secondary bibliography hits:** Finding a citation inside another paper's reference list corroborates individual fields without confirming the primary publication record (see [Reference Verification](../guide/verification.md#bibliographic-comparison-rules)).
 - **“Original search route changed” prompt:** When resuming or retrying a batch whose original web search connection was removed or whose service mode changed, review **Settings → Model service → Verification** and click **Use current service** to proceed.
 
 ---

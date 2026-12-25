@@ -36,7 +36,7 @@ Every row receives one of three verdicts. The green, yellow, and red progress se
 | **Needs review** | Yellow | One or more fields differ (year, pages, authors, or venue), source metadata is incomplete, citation parsing failed, or an upstream lookup timed out. Expand the row to compare cited fields side by side with source records. |
 | **No match** | Red | Completed lookups returned zero records or only unrelated works. Double-check the title, venue, and identifiers against the original source. |
 
-## 3. Bibliographic comparison rules
+## 3. Bibliographic comparison rules {#bibliographic-comparison-rules}
 
 ### Issue year vs. online publication year (Online First)
 
