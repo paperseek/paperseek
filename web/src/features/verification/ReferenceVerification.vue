@@ -33,17 +33,18 @@ function modelNotes(result: NonNullable<Row["result"]>) {
   if (result.wording_model === "assisted" && !result.issues.includes("model_matched")) notes.push(message("wording_assisted"));
   return notes;
 }
-function outcome(row: Row) {
-  switch (row.result?.verdict) {
-    case "verified":
-    case "identifier_only": return "verified";
-    case "metadata_mismatch":
-    case "identifier_conflict":
-    case "suspected_not_found": return "metadata_mismatch";
-    case "inconclusive":
-    case "parse_failed": return "inconclusive";
-    default: return "";
+function outcome({ result }: Row) {
+  if (!result) return "";
+  if (result.verdict === "verified" || result.verdict === "identifier_only") return "verified";
+  if (result.verdict === "suspected_not_found") return "suspected_not_found";
+  // Saved inconclusive results can include unrelated title hits alongside a failed provider.
+  if (result.verdict === "inconclusive" && !result.reference.uncertain &&
+      result.checks.some(check => check.status === "no_match" && (!result.reference.title || check.via === "title")) &&
+      !result.checks.some(check => ["found", "partial", "invalid"].includes(check.status)) &&
+      !candidates(result).length && !result.web?.sources.some(source => source.fields?.length)) {
+    return "suspected_not_found";
   }
+  return "inconclusive";
 }
 function candidates(result: NonNullable<Row["result"]>) {
   if (result.verdict !== "inconclusive" && result.verdict !== "suspected_not_found") return result.candidates;
@@ -55,7 +56,7 @@ function note(row: Row) {
   return row === rows.value[active.value] ? "checking" : "pending";
 }
 const counts = computed(() => {
-  const totals = { verified: 0, inconclusive: 0, metadata_mismatch: 0 };
+  const totals = { verified: 0, inconclusive: 0, suspected_not_found: 0 };
   for (const row of rows.value) {
     const key = outcome(row);
     if (key) totals[key]++;
@@ -219,7 +220,7 @@ function edit(row: Row) {
             <p v-if="row.duplicate" class="muted">{{ message('duplicate', row.duplicate) }}</p>
             <p v-if="row.error" role="alert">{{ message(row.error) }}</p>
             <template v-if="row.result">
-              <p v-if="row.result.verdict === 'suspected_not_found'">{{ message("reviewMissing") }}</p>
+              <p v-if="outcome(row) === 'suspected_not_found'">{{ message("reviewMissing") }}</p>
               <p v-else-if="row.result.verdict === 'parse_failed'">{{ message("parse_failed") }}</p>
               <article v-if="row.result.web" class="candidate stack">
                 <strong>{{ message("webChecked") }} · {{ row.result.web.provider }} · {{ row.result.web.model }}</strong>
@@ -315,7 +316,7 @@ details[open] .disclosure { transform: rotate(180deg); }
 .attempt { font-size: 12px; color: var(--muted-foreground); }
 .verified { --tone: #16a34a; color: #166534; background: #dcfce7; }
 .inconclusive { --tone: #eab308; color: #854d0e; background: #fef3c7; }
-.metadata_mismatch { --tone: #dc2626; color: #991b1b; background: #fee2e2; }
+.suspected_not_found { --tone: #dc2626; color: #991b1b; background: #fee2e2; }
 .failure { color: var(--destructive); }
 .candidate { padding-top: 12px; }
 .candidate a { text-decoration: underline; }

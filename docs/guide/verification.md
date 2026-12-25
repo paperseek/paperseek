@@ -22,8 +22,8 @@ Choose **Start verification**. PaperSeek checks identifiers with Crossref, DataC
 | Result | Next step |
 | --- | --- |
 | Verified | The supplied information matches. For an identifier alone, only that identifier is verified. Expand the row to see any unconfirmed fields. |
-| Inconclusive | Yellow. Expand the result to check incomplete evidence or parsing errors. |
-| Differences | Red. Review conflicting fields or a missing match manually. |
+| Needs review | Yellow. Check conflicting fields, incomplete evidence, parsing errors or failed lookups. |
+| No match | Red. Completed searches returned no records or only unrelated records. |
 
 The green, yellow and red segments show proportions across the whole batch, including when the list is filtered.
 

@@ -99,7 +99,7 @@ test("verification displays and exports the issue and online years separately", 
   await page.getByRole("textbox", { name: /每行一条/ }).fill(reference.raw);
   await page.getByRole("button", { name: "预览引文" }).click();
   await page.getByRole("button", { name: "开始核验" }).click();
-  await expect(page.locator(".entry .metadata_mismatch")).toBeVisible();
+  await expect(page.locator("summary .status")).toHaveText("需人工核对");
   await page.locator("summary").click();
   const comparison = page.locator(".comparison");
   await expect(comparison).toContainText("卷期年 2024");
@@ -242,19 +242,45 @@ test("badges, counts and proportional segments cover all results independently o
   await page.getByRole("button", { name: "预览引文" }).click();
   await page.getByRole("button", { name: "开始核验" }).click();
   await expect(page.locator(".overview h2")).toContainText("7 / 7");
-  await expect(page.locator("summary .status")).toHaveText(["已核实", "已核实", "有出入", "有出入", "有出入", "证据不足", "证据不足"]);
+  await expect(page.locator("summary .status")).toHaveText(["已核实", "已核实", "需人工核对", "需人工核对", "无法匹配", "需人工核对", "需人工核对"]);
   const bar = page.getByRole("progressbar");
   await expect(bar).toHaveAttribute("aria-valuenow", "7");
   await expect(bar.locator("span")).toHaveCount(3);
   const widths = () => bar.locator("span").evaluateAll(segments => segments.map(el =>
     Math.round(el.getBoundingClientRect().width * 7 / el.parentElement!.getBoundingClientRect().width)));
-  expect(await widths()).toEqual([2, 2, 3]);
+  expect(await widths()).toEqual([2, 4, 1]);
   const filter = page.getByRole("combobox", { name: "筛选结果" });
   await filter.click();
-  await expect(page.getByRole("option")).toHaveText(["全部 (7)", "已核实 (2)", "证据不足 (2)", "有出入 (3)"]);
-  await page.getByRole("option", { name: "有出入 (3)" }).click();
-  await expect(page.locator("summary")).toHaveCount(3);
-  expect(await widths()).toEqual([2, 2, 3]);
+  await expect(page.getByRole("option")).toHaveText(["全部 (7)", "已核实 (2)", "需人工核对 (4)", "无法匹配 (1)"]);
+  await page.getByRole("option", { name: "无法匹配 (1)" }).click();
+  await expect(page.locator("summary .status")).toHaveText("无法匹配");
+  expect(await widths()).toEqual([2, 4, 1]);
+});
+
+test("only completed searches with no plausible records show no match", async ({ page }) => {
+  await open(page, "/verification");
+  const miss = { source: "openalex", via: "title", status: "no_match", count: 0 };
+  const offline = { ...miss, source: "wanfang", status: "unavailable" };
+  const unrelated = { source: "openalex", via: "title", title: "Unrelated", similarity: 0.2, matches: [], differences: ["title"] };
+  const cases = [
+    { checks: [miss] },
+    { checks: [{ ...miss, count: 1 }, offline], candidates: [unrelated] },
+    { checks: [offline, { ...miss, status: "no_key" }] },
+    { checks: [{ ...miss, via: "doi" }, offline] },
+    { checks: [{ ...miss, status: "partial", count: 1 }], candidates: [{ ...unrelated, similarity: 0.8 }] },
+    { checks: [miss], web: { provider: "tavily", sources: [{ fields: ["title", "authors"] }] } },
+  ];
+  const references = cases.map((_, i) => ({ row: i + 1, raw: "Example " + i, title: "Example " + i }));
+  await page.route("**/verification/preview?*", route => route.fulfill({ json: { references, columns: [], sheets: [] } }));
+  await mockJob(page, () => ({ rows: references.map((reference, i) => ({ citation: reference,
+    result: { reference, verdict: "inconclusive", model: "off", issues: [], candidates: [], ...cases[i] } })) }));
+  await page.locator("textarea").fill(references.map(ref => ref.raw).join("\n"));
+  await page.getByRole("button", { name: "预览引文" }).click();
+  await page.getByRole("button", { name: "开始核验" }).click();
+  await expect(page.locator("summary .status")).toHaveText([
+    "无法匹配", "无法匹配", "需人工核对", "需人工核对", "需人工核对", "需人工核对",
+  ]);
+  await expect(page.getByRole("progressbar")).toHaveAttribute("aria-valuetext", "已核实 (0) · 需人工核对 (4) · 无法匹配 (2)");
 });
 
 test("retrying interrupted web verification preserves completed checks", async ({ page }) => {
@@ -277,7 +303,7 @@ test("retrying interrupted web verification preserves completed checks", async (
   await page.getByText("联网核验", { exact: true }).click();
   await page.getByRole("button", { name: "开始核验" }).click();
   await expect(page.getByRole("alert")).toContainText("原核验结果已保留");
-  await expect(page.locator("summary .status")).toHaveText("有出入");
+  await expect(page.locator("summary .status")).toHaveText("需人工核对");
   await page.reload();
   await page.getByRole("button", { name: "继续核验" }).click();
   await expect(page.locator("summary .status")).toHaveText("已核实");
