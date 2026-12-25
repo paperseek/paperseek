@@ -25,6 +25,7 @@ This reference maps workspace feature responsibilities across `backend/src/` and
 | Bibliometric storage ports & record models | `paperseek_app/bibliometrics/ports.py`, `paperseek_app/bibliometrics/models.py` |
 | Community SQLite persistence & FastAPI routes | `paperseek_community/persistence/sqlite_bibliometrics.py`, `paperseek_community/api_routes/bibliometrics.py` |
 | Venue ranking matching (ShowJCR, PKU Core, CSSCI) & acceptance | `paperseek_core/journal_metrics.py`, `paperseek_core/acceptance.py`, `paperseek_core/sources/openreview.py` |
+| Reference parsing, registry/web verification & BibTeX/CSV/JSON export | `paperseek_core/verification/`, `paperseek_app/verification.py`, `paperseek_community/persistence/sqlite_verification.py`, `paperseek_community/api_routes/verification.py` |
 | Shared settings validation & connectivity probes | `paperseek_app/settings.py`, `paperseek_app/settings_probes.py` |
 | Review structured output parsing & JSON repair | `paperseek_core/review/structured.py` |
 | Review evidence extraction & outline planning | `paperseek_core/review/planning.py` |
@@ -32,6 +33,7 @@ This reference maps workspace feature responsibilities across `backend/src/` and
 | App shell, sidebar navigation & module history | `web/src/features/workspace/` |
 | Search composer, live stages & model connection sheet | `web/src/features/search/`, `web/src/features/settings/ConnectionSheet.vue` |
 | Bibliometrics views, controls & Web Worker graph layout | `web/src/features/bibliometrics/` |
+| Reference Verification import, preview, filters & BibTeX export | `web/src/features/verification/` |
 | Review workspace, outline editor & evidence inspector | `web/src/features/review/` |
 
 ## Implementation invariants
@@ -49,4 +51,4 @@ This reference maps workspace feature responsibilities across `backend/src/` and
 
 ## Verification after workspace changes
 
-Run `test_bibliometrics.py`, run-recovery and import-boundary checks, `npm --prefix web run typecheck`, and the Playwright suites in `web/tests/browser/` (`shell.spec.ts`, `settings.spec.ts`, `records.spec.ts`, `reviews.spec.ts`). For synthetic corpus profiling on 3,000–10,000 papers, use `backend/scripts/benchmark_bibliometrics.py`.
+Run `test_bibliometrics.py`, `test_verification*.py`, run-recovery and import-boundary checks, `npm --prefix web run typecheck`, and the Playwright suites in `web/tests/browser/` (`shell.spec.ts`, `settings.spec.ts`, `records.spec.ts`, `verification.spec.ts`, `reviews.spec.ts`). For synthetic corpus profiling on 3,000–10,000 papers, use `backend/scripts/benchmark_bibliometrics.py`.

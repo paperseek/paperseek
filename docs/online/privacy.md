@@ -17,11 +17,11 @@ You can run an exploratory one-off search on `paperseek.app` without creating an
 
 - **In-memory credential lifetime:** Keys entered for a signed-out search remain in server memory only for the duration of that run and are never persisted to disk, the database, or browser storage.
 - **Temporary session results:** Results are held in server memory — reloading the current tab works while the session remains active, but closing the tab, session expiration, or a server restart clears the run.
-- **Saving research records:** Sign in **before** submitting a search if you want to retain it — temporary runs are not imported into account history upon signing in afterwards, and **Bibliometrics**, **Reviews**, **Settings**, and saved **History** require an authenticated account.
+- **Saving research records:** Sign in **before** submitting a search if you want to retain it — temporary runs are not imported into account history upon signing in afterwards, and **Reference Verification**, **Bibliometrics**, **Reviews**, **Settings**, and saved **History** require an authenticated account.
 
 ## Account history
 
-Searches, bibliometric analyses, and reviews created while signed in are saved to your account so you can reopen and export them across devices. Vultr hosts the backend and stores this work in Tokyo, Japan.
+Searches, reference verifications, bibliometric analyses, and reviews created while signed in are saved to your account so you can reopen and export them across devices. Vultr hosts the backend and stores this work in Tokyo, Japan.
 
 **Export important work promptly and keep your own copies.** We regularly back up user data to a separate server, but we cannot guarantee against data loss or promise a full recovery. Changes made since the last backup may be lost.
 

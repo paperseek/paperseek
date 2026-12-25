@@ -1,6 +1,6 @@
 # Your account
 
-An account on [paperseek.app](https://paperseek.app/) stores your search history, bibliometric analyses, review projects, saved API keys, and daily credits across browser sessions. *(Self-hosted Community installations operate locally and do not use a PaperSeek account.)*
+An account on [paperseek.app](https://paperseek.app/) stores your search history, reference verifications, bibliometric analyses, review projects, saved API keys, and daily credits across browser sessions. *(Self-hosted Community installations operate locally and do not use a PaperSeek account.)*
 
 ## Register an account
 
@@ -29,7 +29,7 @@ Open **Account & credits** from the bottom-left account menu (or navigate to **S
 - **Sign-in methods:** Link or unlink GitHub, Hugging Face, and ModelScope, or configure a password for an OAuth-created account. Unlinking an OAuth provider retains all saved workspace history.
 - **Data management:**
   - **Clear keys:** Removes all model connections and data-source keys saved to your account. Enter `clear saved keys` to confirm. Tasks already submitted continue unaffected.
-  - **Clear history:** Stops active tasks and removes all searches, bibliometric analyses, reviews, and export files from your workspace. Enter `clear` to confirm. This action cannot be undone. Credit usage logs remain unchanged. See [Data & privacy](privacy.md) for details on backups.
+  - **Clear history:** Stops active tasks and removes all searches, reference verifications, bibliometric analyses, reviews, and export files from your workspace. Enter `clear` to confirm. This action cannot be undone. Credit usage logs remain unchanged. See [Data & privacy](privacy.md) for details on backups.
 
 Signing out of the browser leaves any already-running background tasks executing on the server.
 

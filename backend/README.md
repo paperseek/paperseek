@@ -1,8 +1,8 @@
 # PaperSeek
 
-**Open-source literature search, bibliometric analysis, and abstract-based reviews.**
+**Open-source literature search, reference verification, bibliometric analysis, and abstract-based reviews.**
 
-PaperSeek turns a natural-language research question into a prioritized reading list. It plans and refines queries, retrieves candidate papers from a selected scholarly database, expands citations on OpenAlex when enabled, and scores each paper against the question with a written explanation. Results can be explored in a bilingual Web workspace, filtered by journal rankings and conference acceptance, analyzed with corpus bibliometrics, exported to Zotero or EndNote, and synthesized into cited review drafts from selected abstracts.
+PaperSeek turns a natural-language research question into a prioritized reading list. It plans and refines queries, retrieves candidate papers from a selected scholarly database, expands citations on OpenAlex when enabled, and scores each paper against the question with a written explanation. Results can be explored in a bilingual Web workspace (with Light, Dark, and System themes), filtered by journal rankings and conference acceptance, audited in Reference Verification, analyzed with corpus bibliometrics, exported to Zotero or EndNote, and synthesized into cited review drafts from selected abstracts.
 
 [GitHub repository](https://github.com/paperseek/paperseek) · [Documentation](https://docs.paperseek.app/) · [中文文档](https://docs.paperseek.app/zh/) · [Try online](https://paperseek.app/)
 
@@ -15,12 +15,13 @@ python -m pip install "paperseek==1.1.3"
 paperseek serve
 ```
 
-Open [http://127.0.0.1:8765](http://127.0.0.1:8765), configure an LLM connection under **Settings → Model service** (with presets for OpenAI, Anthropic, Google Gemini, DeepSeek, OpenRouter, DashScope, SiliconFlow, local Ollama, and custom OpenAI-compatible endpoints), and submit a research question.
+Open [http://127.0.0.1:8765](http://127.0.0.1:8765), configure an LLM connection under **Settings → Model service** (with presets for OpenAI, Anthropic, Google Gemini, DeepSeek, OpenRouter, Alibaba Cloud Model Studio, SiliconFlow, Moonshot AI, Z.ai / Zhipu AI, Volcengine Ark / BytePlus, local Ollama, and custom OpenAI-compatible endpoints), and submit a research question.
 
 ## Key features
 
 - **Twelve scholarly databases:** OpenAlex, arXiv, Crossref, DataCite, Semantic Scholar, PubMed, Google Scholar (via Serper), PaperHub top CS conferences (+ accepted OpenReview papers), Web of Science Starter, and three Chinese databases (Wanfang Data, NSSD, and Chinese Medical Journals, queried in Chinese).
-- **Iterative retrieval & ranking:** Multi-round query refinement, optional OpenAlex citation expansion, local fusion / Embedding + Rerank / System One (Jev) pre-ranking, and LLM relevance scoring with explanations.
+- **Iterative retrieval & ranking:** Multi-round query refinement, optional OpenAlex citation expansion, local fusion / Embedding + Rerank / Decision (Jev) pre-ranking, and LLM relevance scoring with explanations.
+- **Reference verification:** Server-side batch checks (up to 500 citations per batch) across Crossref, DataCite, arXiv, PubMed, OpenAlex, Semantic Scholar, NSSD, and Wanfang, with optional AI assistance, web verification, and dual-mode BibTeX, CSV, and JSON exports.
 - **Venue rankings & open-access links:** Automatic CAS tiers, JCR quartiles and Impact Factor, CCF classes (via ShowJCR), PKU Core / CSSCI labels, Oral / Spotlight / Poster conference badges, and optional Unpaywall open-access PDF lookup.
 - **Exports & history:** Persistent local SQLite history, interactive citation maps, bibliometric analysis over the retrieved candidate pool, and CSV, JSON, BibTeX, and RIS exports.
 - **Abstract-based reviews (Experimental):** Topic-based paper selection, editable outlines, section-by-section drafting with abstract-linked citations, and Markdown, Word (`.docx`), and BibTeX exports.
