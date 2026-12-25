@@ -160,7 +160,7 @@ def register_verification_routes(
             record = await run_in_threadpool(store.get, str(payload.record_id))
             if not record or record.use_model != payload.use_model or record.paper_count != len(payload.references):
                 raise HTTPException(404)
-            for row, ref in zip(record.rows, sorted(payload.references, key=lambda ref: ref.row)):
+            for row, ref in zip(record.rows, sorted(payload.references, key=lambda ref: ref.row), strict=True):
                 if row.citation.row != ref.row or row.citation.raw != ref.raw:
                     raise HTTPException(409, "citation_changed")
                 if row.result:
