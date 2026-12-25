@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import Literal
 from urllib.parse import SplitResult, urlsplit
 
@@ -159,6 +159,24 @@ class SecretsClearOutput(BaseModel):
     source_keys: int
     proxies: int = 0
 
+
+
+def can_reuse_search(row: Mapping) -> bool:
+    """Only the original provider's native endpoint can use an LLM connection for web search."""
+    if row["kind"] != "llm" or row["provider"] not in ("openai", "deepseek"):
+        return False
+    base = SEARCH_ROUTES[row["provider"]][1]
+    return row["base_url"] == base or (row["provider"] == "deepseek" and row["base_url"] == base + "/v1")
+
+
+def search_default(rows: Sequence, selected: str) -> str:
+    dedicated = [str(row["id"]) for row in rows if row["kind"] == "search"]
+    reusable = [str(row["id"]) for row in rows if can_reuse_search(row)]
+    if selected in dedicated or selected in reusable:
+        return selected
+    if dedicated:
+        return dedicated[0]
+    return reusable[0] if len(reusable) == 1 else ""
 
 
 def _provider_table(kind: str) -> Mapping[str, tuple[str, ...]]:

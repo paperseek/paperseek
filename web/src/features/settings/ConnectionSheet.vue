@@ -126,8 +126,8 @@ async function save() {
     <form id="connection-form" class="stack" style="gap: 16px" autocomplete="off" @submit.prevent="save">
       <div class="field">
         <span class="label">{{ u("kind") }}</span>
-        <div class="seg" role="radiogroup" :aria-label="u('kind')" style="width: 100%; flex-wrap: wrap">
-          <label v-for="item in kinds" :key="item.value" style="flex: 1 1 0"><input v-model="form.kind" type="radio" name="connection-kind" :value="item.value" :disabled="editing" /><span style="width: 100%; padding: 0 6px">{{ item.label }}</span></label>
+        <div class="seg" role="radiogroup" :aria-label="u('kind')" style="width: 100%">
+          <label v-for="item in kinds" :key="item.value" style="flex: 1 0 auto"><input v-model="form.kind" type="radio" name="connection-kind" :value="item.value" :disabled="editing" /><span class="kind-label">{{ item.label }}</span></label>
         </div>
       </div>
       <div class="field">
@@ -170,3 +170,10 @@ async function save() {
     </template>
   </UiSheet>
 </template>
+
+<style scoped>
+.seg .kind-label { width: 100%; padding-inline: 8px; white-space: nowrap; }
+@media (max-width: 420px) {
+  .seg .kind-label { padding-inline: 3px; font-size: 12px; }
+}
+</style>

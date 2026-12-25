@@ -170,7 +170,7 @@ function edit(row: Row) {
               <input v-model="useWeb" type="checkbox" :disabled="importing || !searchReady" />
               <span class="box"><Icon name="check" /></span>{{ message("useWeb") }}
             </label>
-            <RouterLink v-if="!searchReady" class="help" to="/settings/models">{{ message("configureWeb") }} ↗</RouterLink>
+            <RouterLink v-if="!searchReady" class="help" to="/settings/models?task=verify">{{ message("configureWeb") }} ↗</RouterLink>
           </div>
           <div class="row actions">
             <span v-if="metered" class="muted" aria-live="polite">{{ message("estimate", estimate) }}</span>

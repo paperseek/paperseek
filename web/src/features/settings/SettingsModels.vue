@@ -52,7 +52,12 @@ async function saveDefault(patch: Partial<Defaults>) {
 function roles(item: Connection): string[] {
   const value = defaults.value;
   if (!value) return [];
-  if (item.kind === "llm") return [value.search_llm === item.id ? u("useSearch") : "", value.review_llm === item.id ? u("useReview") : "", value.verification_llm === item.id ? (language.value === "zh" ? "核验默认" : "Verification") : ""].filter(Boolean);
+  if (item.kind === "llm") return [
+    value.search_llm === item.id ? u("useSearch") : "",
+    value.review_llm === item.id ? u("useReview") : "",
+    value.verification_llm === item.id ? (language.value === "zh" ? "核验默认" : "Verification") : "",
+    value.search === item.id ? (language.value === "zh" ? "联网核验" : "Web verification") : "",
+  ].filter(Boolean);
   return value[item.kind] === item.id ? [u("useDefault")] : [];
 }
 function initial(item: Connection) {
@@ -116,7 +121,7 @@ async function saved() {
 
   <div class="toolbar">
     <div class="seg" role="radiogroup" :aria-label="u('modelKinds')">
-      <label v-for="item in kinds" :key="item.value"><input v-model="kind" type="radio" name="model-kind" :value="item.value" /><span>{{ item.label }} · {{ connectionsOf(item.value).length }}</span></label>
+      <label v-for="item in kinds" :key="item.value"><input v-model="kind" type="radio" name="model-kind" :value="item.value" /><span style="white-space: nowrap">{{ item.label }} · {{ connectionsOf(item.value).length }}</span></label>
     </div>
     <div class="row end" style="gap: 8px">
       <button class="btn btn-outline btn-sm" type="button" :disabled="!rows.length || testing.size > 0" @click="testAll"><Icon v-if="testing.size" name="loader" />{{ u("testAll") }}</button>

@@ -21,9 +21,11 @@ from paperseek_app.settings import (
     ProxySettingsInput,
     SettingsError,
     SourceSettingsInput,
+    can_reuse_search,
     key_hint,
     normalize_route,
     requires_key,
+    search_default,
 )
 from paperseek_app.source_catalog import SOURCE_BY_ID, SOURCES
 from paperseek_app.submission import RunSubmission
@@ -104,7 +106,7 @@ class WorkspaceSettingsStore:
 
     def connection_secret(self, connection_id: str, kind: str | None = None) -> tuple[dict[str, str], str]:
         row = self._row(connection_id)
-        if kind is not None and row["kind"] != kind:
+        if kind is not None and row["kind"] != kind and not (kind == "search" and can_reuse_search(row)):
             raise SettingsError("connection_kind_mismatch")
         route = {key: row[key] for key in ("provider", "api_type", "base_url", "model")}
         return route, self._decrypt(f"connection|{row['id']}", row["ciphertext"], row["nonce"])
@@ -223,7 +225,7 @@ class WorkspaceSettingsStore:
         """Stored choices, falling back to the first saved connection of each kind."""
         stored = self._stored_defaults()
         rows = self._connection_rows()
-        ids = {kind: [row["id"] for row in rows if row["kind"] == kind] for kind in ("llm", "embedding", "reranker", "decision", "search")}
+        ids = {kind: [row["id"] for row in rows if row["kind"] == kind] for kind in ("llm", "embedding", "reranker", "decision")}
 
         def pick(name: str, kind: str) -> str:
             value = stored.get(name, "")
@@ -238,7 +240,7 @@ class WorkspaceSettingsStore:
             "search_llm": pick("search_llm", "llm"),
             "review_llm": pick("review_llm", "llm"),
             "verification_llm": pick("verification_llm", "llm"),
-            "search": pick("search", "search"),
+            "search": search_default(rows, stored.get("search", "")),
             "web_mode": stored.get("web_mode", "manual"),
             "web_scope": stored.get("web_scope", "academic"),
             "pre_ranking": mode if mode in {"local_fusion", "embedding_rerank", "decision"} else "local_fusion",
@@ -255,13 +257,15 @@ class WorkspaceSettingsStore:
     def save_defaults(self, request: DefaultsInput,
                       deployment: CommunityDeploymentSettings | None = None) -> dict[str, str]:
         stored = self._stored_defaults()
-        rows = {row["id"]: row["kind"] for row in self._connection_rows()}
+        rows = {row["id"]: row for row in self._connection_rows()}
         kinds = {"search_llm": "llm", "review_llm": "llm", "verification_llm": "llm", "search": "search",
                  "embedding": "embedding",
                  "reranker": "reranker", "decision": "decision"}
         for name, value in request.model_dump(exclude_none=True).items():
-            if name in kinds and value and rows.get(value) != kinds[name]:
-                raise SettingsError("connection_not_found", 404)
+            if name in kinds and value:
+                row = rows.get(value)
+                if not row or (row["kind"] != kinds[name] and not (name == "search" and can_reuse_search(row))):
+                    raise SettingsError("connection_not_found", 404)
             if name == "source" and value and not any(item["id"] == value and item["usable"] for item in self.sources(deployment)):
                 raise SettingsError("source_unavailable")
             stored[name] = value

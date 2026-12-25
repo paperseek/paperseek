@@ -146,13 +146,34 @@ test("verification preferences and search connections are independent", async ({
   await page.getByRole("tab", { name: "文献核验" }).click();
   await expect(page.getByRole("combobox", { name: "搜索服务" })).toBeVisible();
   await expect(page.getByRole("combobox", { name: "联网补充核验" })).toHaveCount(0);
-  await page.getByRole("radio", { name: "Search" }).check({ force: true });
-  await page.getByRole("button", { name: "添加连接" }).first().click();
+  await page.getByRole("combobox", { name: "搜索服务" }).click();
+  await page.getByRole("option", { name: /沿用 LLM.*DeepSeek.*deepseek-chat/ }).click();
+  await expect.poll(() => state.defaults.search).toBe(ids.llm);
+  expect(requestsTo(state, "PUT", "/settings/defaults").at(-1)?.body).toEqual({ search: ids.llm });
+  await page.getByRole("button", { name: "新增配置" }).click();
   const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("radio", { name: "Search" })).toBeChecked();
+  const system = dialog.getByText("System One", { exact: true });
+  expect(await system.evaluate(el => el.scrollHeight <= el.clientHeight)).toBe(true);
   await dialog.getByRole("combobox", { name: "服务商" }).click();
   await page.getByRole("option", { name: "Tavily" }).click();
   await expect(dialog.locator("#connection-model")).toHaveCount(0);
   await dialog.locator("#connection-key").fill("test-value");
   await dialog.getByRole("button", { name: "保存" }).click();
   expect(requestsTo(state, "POST", "/settings/connections")[0].body).toMatchObject({kind: "search", provider: "tavily"});
+});
+
+test("empty web service opens the Search form directly and excludes custom LLM endpoints", async ({ page }) => {
+  const state = createState();
+  state.connections[0].base_url = "https://custom.example.com";
+  await open(page, "/settings/models?task=verify", state);
+  await expect(page.getByRole("combobox", { name: "搜索服务" })).toHaveCount(0);
+  await expect(page.getByRole("combobox", { name: "搜索范围" })).toHaveCount(0);
+  await page.getByRole("button", { name: "新增配置" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("radio", { name: "Search" })).toBeChecked();
+  await dialog.locator("#connection-key").fill("test-value");
+  await dialog.getByRole("button", { name: "保存" }).click();
+  await expect(page.getByRole("combobox", { name: "搜索服务" })).toContainText("OpenAI Web Search");
+  await expect(page.getByRole("combobox", { name: "搜索范围" })).toBeVisible();
 });

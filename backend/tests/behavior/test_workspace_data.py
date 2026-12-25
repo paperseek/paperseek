@@ -10,6 +10,9 @@ from fixtures.review_support import ROUTE, ReviewLLM, create_source, review_sett
 from sqlalchemy import create_engine, text
 
 from paperseek_app.review.execution import ReviewExecution
+from paperseek_app.settings import ConnectionInput, DefaultsInput, SettingsError
+from paperseek_community.credentials import EncryptedRunCredentialStore
+from paperseek_community.workspace_settings import WorkspaceSettingsStore
 from paperseek_community.api import create_app
 
 
@@ -41,6 +44,29 @@ class WorkspaceDataTest(unittest.TestCase):
             "source_run_id": self.source.id, "paper_uids": ["fixed-001", "fixed-002"], "topic": "Compare",
             "language": "en", "length": "short", "section_count": 1})
         self.assertEqual(response.status_code, 201, response.text)
+
+    def test_search_reuses_a_native_llm_without_copying_its_key(self):
+        store = WorkspaceSettingsStore(self.database, EncryptedRunCredentialStore(self.database))
+        deep = store.create_connection(ConnectionInput(kind="llm", provider="deepseek", api_key="original"))
+        self.assertEqual(store.defaults()["search"], deep["id"])
+        other = store.create_connection(ConnectionInput(kind="llm", provider="openai", api_key="second"))
+        self.assertEqual(store.defaults()["search"], "")
+        store.save_defaults(DefaultsInput(search=other["id"]))
+        store.update_connection(other["id"], ConnectionInput(kind="llm", provider="openai", model="new", api_key="rotated"))
+        route, key = store.connection_secret(store.defaults()["search"], "search")
+        self.assertEqual((route["model"], key), ("new", "rotated"))
+        public = self.client.get("/api/v1/settings").json()
+        self.assertEqual(len(public["connections"]), 2)
+        self.assertNotIn("rotated", str(public))
+        store.update_connection(other["id"], ConnectionInput(kind="llm", provider="openai",
+                                base_url="https://custom.example.org/v1", api_key="custom"))
+        with self.assertRaises(SettingsError):
+            store.save_defaults(DefaultsInput(search=other["id"]))
+        with self.assertRaises(SettingsError):
+            store.connection_secret(other["id"], "search")
+        dedicated = store.create_connection(ConnectionInput(kind="search", provider="brave", api_key="own"))
+        self.assertEqual(store.defaults()["search"], dedicated["id"])
+        self.assertEqual(store.save_defaults(DefaultsInput(search=deep["id"]))["search"], deep["id"])
 
     def test_summary_counts_saved_records_and_running_tasks(self):
         self.create_review()
