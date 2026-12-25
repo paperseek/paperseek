@@ -76,7 +76,8 @@ def register_community_verification(app: FastAPI, settings: CommunityDeploymentS
             if previous:
                 return await supplement(previous, client, route, model_key, create_lookup(source),
                                         restricted=scope == "academic", use_model=payload.use_model, llm=llm)
-            return await verify(payload.reference, create_lookup(source), use_model=payload.use_model, llm=llm)
+            return await verify(payload.reference, create_lookup(source), use_model=payload.use_model, llm=llm,
+                                doi_client=client)
 
     register_verification_routes(app, lambda: workspace, check, history,
                                  job_store=lambda _: closing(SQLiteVerificationStore(database)))

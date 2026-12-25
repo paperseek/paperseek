@@ -5,6 +5,7 @@ import asyncio
 from datetime import UTC, datetime
 from html.parser import HTMLParser
 import re
+from typing import Literal
 from urllib.parse import parse_qs, quote, unquote, urlsplit
 
 import httpx
@@ -259,9 +260,13 @@ def pubmed_id(url: str) -> str:
     return token if re.fullmatch(r"[1-9][0-9]{0,8}", token) else ""
 
 
+def publisher_allowed(url: str) -> bool:
+    return academic(url) or urlsplit(url).hostname in {"www.chndoi.org", "pubsonline.informs.org"}
+
+
 async def page_record(client, url, ref, anchor, lookup):
     # Only read published metadata from an allowlisted HTTPS origin, never a provider-supplied redirect.
-    if not academic(url):
+    if not safe_link(url) or not publisher_allowed(url):
         return None
     # PubMed's public HTML may be an interstitial. Read the exact linked record via ESummary.
     pmid = pubmed_id(url)
@@ -337,19 +342,31 @@ def journal_url(doi: str, ref=None) -> str:
     return ""
 
 
-async def publisher_url(client, doi):
-    """Resolve the DOI without following a redirect to an untrusted host."""
+DoiStatus = Literal["resolved", "not_found", "unavailable"]
+
+
+class DoiResolution(CoreModel):
+    doi: str
+    origin: Literal["citation", "candidate"]
+    status: DoiStatus
+    publisher: bool | None = None
+
+
+async def resolve_doi(client, doi: str) -> tuple[DoiStatus, str]:
+    """A resolver redirect identifies a destination, not the paper or its bibliographic fields."""
     if not DOI.fullmatch(doi) or {".", ".."}.intersection(doi.split("/")):
-        return ""
+        return "unavailable", ""
     try:
         async with client.stream("GET", "https://doi.org/" + quote(doi, safe="/"),
-                                 follow_redirects=False, timeout=5) as response:
+                                 follow_redirects=False, timeout=4) as response:
             url = response.headers.get("location", "")
-            if response.is_redirect and safe_link(url) and academic(url):
-                return url
+            if response.status_code == 404:
+                return "not_found", ""
+            if response.is_redirect and safe_link(url):
+                return "resolved", url if publisher_allowed(url) else ""
     except (httpx.HTTPError, ValueError):
         pass
-    return ""
+    return "unavailable", ""
 
 
 def identified(item):
@@ -421,10 +438,11 @@ async def supplement(previous, client, route, key, lookup, *, restricted=True, u
                         break
         except Exception:
             pass
-    if doi and not anchor and not canonical and not any(record and record.identifiers.doi == doi for record in records):
+    if (doi and not anchor and not canonical and not any(d.doi == doi for d in previous.doi_checks)
+            and not any(record and record.identifiers.doi == doi for record in records)):
         try:
             async with asyncio.timeout(12):
-                url = await publisher_url(client, doi)
+                _, url = await resolve_doi(client, doi)
                 if url and not any(item.url == url for item in evidence.sources[:4]):
                     page = await page_record(client, url, ref, anchor, lookup)
                     if page and page.identifiers.doi == doi:
@@ -481,6 +499,9 @@ async def supplement(previous, client, route, key, lookup, *, restricted=True, u
             token = doi_value(unquote(urlsplit(source.url).path))
             if (not DOI.fullmatch(token) or (doi and token != doi)
                     or {".", ".."}.intersection(token.split("/"))):
+                continue
+            if (token == doi_value(ref.doi) and any(check.source == "crossref" and check.via == "doi"
+                    and check.status in {"found", "no_match"} for check in previous.checks)):
                 continue
             try:
                 async with asyncio.timeout(8):

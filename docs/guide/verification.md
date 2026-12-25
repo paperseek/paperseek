@@ -27,6 +27,8 @@ Choose **Start verification**. PaperSeek checks identifiers with Crossref, DataC
 
 The green, yellow and red segments show proportions across the whole batch, including when the list is filtered.
 
+Basic verification sends the cited DOI and DOIs from reliable, unambiguous matches to doi.org. It reuses existing Crossref or DataCite metadata and can read supported publisher pages for missing evidence. Expand a row to see the DOI, its origin and its resolution status. A redirect alone cannot confirm a citation. A failed lookup does not invalidate other evidence. No search service is required.
+
 Records with the same DOI are combined. Expand a result to see the sources and which one supplied the year and pages. A similar title alone cannot link two records.
 
 If you cite 128–152 and only page 128 is available, the result says “First page matches, last page unconfirmed”. A complete range for the same DOI can confirm the end page. A different first page or an explicitly different last page still counts as a discrepancy.

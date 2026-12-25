@@ -23,7 +23,7 @@ function csvCell(value: unknown) {
 }
 
 function csv(rows: Row[]) {
-  const lines = [["row", "raw", "verdict", "duplicate_of", ...fields, "issues", "checks", "candidate", "differences", "evidence", "web_provider", "web_checked_at", "web_sources", "candidate_year", "online_year"]];
+  const lines = [["row", "raw", "verdict", "duplicate_of", ...fields, "issues", "checks", "candidate", "differences", "evidence", "web_provider", "web_checked_at", "web_sources", "candidate_year", "online_year", "doi_checks"]];
   for (const row of rows) {
     const result = row.result;
     const reference = result?.reference || row.citation;
@@ -35,7 +35,8 @@ function csv(rows: Row[]) {
       evidence.map(item => item.link).join(" | "), result?.web?.provider || "", result?.web?.checked_at || "",
       result?.web?.sources.map(s => s.url + " [" + (s.fields || []).join(", ") + "]").join(" | ") || "",
       evidence.map(item => item.year).join(" | "),
-      evidence.map(item => item.online_year).join(" | ")]);
+      evidence.map(item => item.online_year).join(" | "),
+      result?.doi_checks?.map(d => [d.origin, d.doi, d.status, d.publisher ?? ""].join(":")).join(" | ") || ""]);
   }
   return "\uFEFF" + lines.map(line => line.map(csvCell).join(",")).join("\r\n");
 }

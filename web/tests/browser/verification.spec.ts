@@ -94,6 +94,7 @@ test("verification displays and exports the issue and online years separately", 
   }));
   await mockJob(page, () => ({ rows: [{ citation: reference, result: {
     reference, verdict: "metadata_mismatch", model: "off", issues: ["fields_differ"], checks: [],
+    doi_checks: [{ doi: "10.1234/example", origin: "candidate", status: "resolved", publisher: false }],
     candidates: [{ title: "Example", source: "crossref", via: "title", year: "2024", online_year: "2023", differences: ["year"] }],
   } }] }));
   await page.getByRole("textbox", { name: /每行一条/ }).fill(reference.raw);
@@ -101,6 +102,9 @@ test("verification displays and exports the issue and online years separately", 
   await page.getByRole("button", { name: "开始核验" }).click();
   await expect(page.locator("summary .status")).toHaveText("需人工核对");
   await page.locator("summary").click();
+  await expect(page.getByRole("link", { name: /10.1234\/example/ })).toHaveAttribute("href", "https://doi.org/10.1234/example");
+  await expect(page.locator("p.attempt")).toContainText("候选 DOI");
+  await expect(page.locator("p.attempt")).toContainText("已解析 · 未获取到匹配的出版页记录");
   const comparison = page.locator(".comparison");
   await expect(comparison).toContainText("卷期年 2024");
   await expect(comparison).toContainText("在线发表 2023");
@@ -109,7 +113,7 @@ test("verification displays and exports the issue and online years separately", 
   await page.getByRole("button", { name: "导出 CSV" }).click();
   const csv = await readFile(await (await exported).path(), "utf8");
   expect(csv).toContain('"candidate_year","online_year"');
-  expect(csv.trim()).toMatch(/"2024","2023"$/);
+  expect(csv.trim()).toContain('"2024","2023","candidate:10.1234/example:resolved:false"');
 });
 
 test("a merged record with only the first page never marks the cited range as different", async ({ page }) => {

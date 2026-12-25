@@ -203,6 +203,12 @@ export interface components {
         "pass" : number;
         "warning" : number;
       };
+    "DoiResolution": {
+        "doi" : string;
+        "origin" : "citation" | "candidate";
+        "publisher"?: boolean | null;
+        "status" : "resolved" | "not_found" | "unavailable";
+      };
     "EmbeddingRouteInput": {
         "base_url"?: string;
         "model"?: string;
@@ -954,6 +960,7 @@ export interface components {
         "batch_credits"?: number;
         "candidates" : Array<components["schemas"]["Evidence"]>;
         "checks" : Array<components["schemas"]["Check"]>;
+        "doi_checks"?: Array<components["schemas"]["DoiResolution"]>;
         "issues" : Array<string>;
         "model" : "off" | "unavailable" | "assisted" | "fallback";
         "parsing_model" : "off" | "unavailable" | "assisted" | "fallback";
@@ -1043,6 +1050,7 @@ export type DiagnosticCheckOutput = components["schemas"]["DiagnosticCheckOutput
 export type DiagnosticOutput = components["schemas"]["DiagnosticOutput"];
 export type DiagnosticSubmission = components["schemas"]["DiagnosticSubmission"];
 export type DiagnosticSummaryOutput = components["schemas"]["DiagnosticSummaryOutput"];
+export type DoiResolution = components["schemas"]["DoiResolution"];
 export type EmbeddingRouteInput = components["schemas"]["EmbeddingRouteInput"];
 export type ErrorDetails = components["schemas"]["ErrorDetails"];
 export type ErrorOutput = components["schemas"]["ErrorOutput"];

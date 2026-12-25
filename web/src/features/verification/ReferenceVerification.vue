@@ -14,6 +14,7 @@ const u = useUi();
 const translate = useVerificationMessages();
 const message = (key: string, n?: number) => ["limit", "invalid_count"].includes(key)
   ? translate(key).replace("500", String(props.maxRows)) : translate(key, n);
+const sourceName = (key: string) => key === "publisher" ? message("publisher") : sources[key];
 watchEffect(() => setHeader(u("verification")));
 const { useWeb, webPending, paid, webProgress, input, file, style, sheet, column, sheets, columns, rows, useModel, error, importing, active, running,
   completed, reset, preview, pause, run, recordId, loading } = useBatch();
@@ -222,6 +223,12 @@ function edit(row: Row) {
             <template v-if="row.result">
               <p v-if="outcome(row) === 'suspected_not_found'">{{ message("reviewMissing") }}</p>
               <p v-else-if="row.result.verdict === 'parse_failed'">{{ message("parse_failed") }}</p>
+              <p v-for="check in row.result.doi_checks" :key="check.doi" class="attempt">
+                {{ message("doi_" + check.origin) }} ·
+                <a :href="'https://doi.org/' + encodeURIComponent(check.doi).replaceAll('%2F', '/')" target="_blank" rel="noopener noreferrer">{{ check.doi }} ↗</a>
+                · {{ message("doi_" + check.status) }}
+                <span v-if="check.publisher != null"> · {{ message(check.publisher ? "publisherRead" : "publisherMissing") }}</span>
+              </p>
               <article v-if="row.result.web" class="candidate stack">
                 <strong>{{ message("webChecked") }} · {{ row.result.web.provider }} · {{ row.result.web.model }}</strong>
                 <small class="muted">{{ new Date(row.result.web.checked_at).toLocaleString() }}</small>
@@ -240,7 +247,7 @@ function edit(row: Row) {
               </div>
               <article v-for="(item, index) in candidates(row.result)" :key="index" class="candidate">
                 <div class="row spread">
-                  <strong>{{ item.sources?.length ? item.sources.map(key => sources[key]).join(" + ") : sources[item.source] }} · {{ message(item.via) }}</strong>
+                  <strong>{{ item.sources?.length ? item.sources.map(sourceName).join(" + ") : sourceName(item.source) }} · {{ message(item.via) }}</strong>
                   <a v-if="item.link" :href="item.link" target="_blank" rel="noopener noreferrer">{{ message('sourceLink') }} ↗</a>
                 </div>
                 <div class="comparison">
@@ -258,7 +265,7 @@ function edit(row: Row) {
                         <small v-if="item.missing?.includes(field)" class="muted"> · {{ message('unconfirmed') }}</small>
                         <small v-if="field === 'pages' && item.missing?.includes('last_page')" class="muted"> · {{ message('firstPageOnly') }}</small>
                         <small v-if="item.assisted?.includes(field)" class="muted"> · {{ message('assisted') }}</small>
-                        <small v-if="item.field_sources?.[field] && (field === 'year' || field === 'pages')" class="muted"> · {{ sources[item.field_sources[field]] }}</small>
+                        <small v-if="item.field_sources?.[field] && (field === 'year' || field === 'pages')" class="muted"> · {{ sourceName(item.field_sources[field]) }}</small>
                       </span>
                     </template>
                   </template>
@@ -319,7 +326,7 @@ details[open] .disclosure { transform: rotate(180deg); }
 .suspected_not_found { --tone: #dc2626; color: #991b1b; background: #fee2e2; }
 .failure { color: var(--destructive); }
 .candidate { padding-top: 12px; }
-.candidate a { text-decoration: underline; }
+.candidate a, .attempt a { text-decoration: underline; overflow-wrap: anywhere; }
 .comparison { display: grid; grid-template-columns: minmax(58px, 14%) 1fr 1fr; gap: 8px; margin-top: 12px; font-size: 13px; }
 @media (max-width: 640px) {
   .verification { padding-block: 16px; }

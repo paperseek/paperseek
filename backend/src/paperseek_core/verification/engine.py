@@ -9,7 +9,7 @@ from paperseek_core.models import CoreModel
 from paperseek_core.ports import LLMPort
 from .lookup import FieldName, Lookup, MissingKey
 from .match import CJK, Evidence, ambiguous, combine_doi, compare, distinctive, normalized, ModelReview, ModelStatus, strong_match
-from .web import WebEvidence
+from .web import DoiResolution, WebEvidence, journal_url, page_record, resolve_doi
 from .parse import ARXIV, DOI, Reference, assist, doi_value
 
 VERIFICATION_BUDGET = 35.0
@@ -35,6 +35,7 @@ class VerificationResult(CoreModel):
     model: ModelStatus
     parsing_model: ModelStatus
     wording_model: ModelStatus
+    doi_checks: list[DoiResolution] = []
     web: WebEvidence | None = None
     batch_credits: int = 0
 
@@ -66,7 +67,8 @@ def _can_report_miss(ref: Reference, checks: list[Check], candidates: list[Evide
     )
 
 
-async def verify(ref: Reference, lookup: Lookup, *, use_model: bool = False, llm: LLMPort | None = None) -> VerificationResult:
+async def verify(ref: Reference, lookup: Lookup, *, use_model: bool = False, llm: LLMPort | None = None,
+                 doi_client=None) -> VerificationResult:
     loop = asyncio.get_running_loop()
     deadline = loop.time() + VERIFICATION_BUDGET
     review = ModelReview(use_model, llm, MODEL_BUDGET, deadline - LOOKUP_TIMEOUT)
@@ -78,6 +80,7 @@ async def verify(ref: Reference, lookup: Lookup, *, use_model: bool = False, llm
         else:
             parsing = "unavailable"
 
+    doi_checks: list[DoiResolution] = []
     checks: list[Check] = []
     identifiers: list[Evidence] = []
     candidates: list[Evidence] = []
@@ -112,7 +115,7 @@ async def verify(ref: Reference, lookup: Lookup, *, use_model: bool = False, llm
             issues.append("authors_unconfirmed")
         if any(item.assisted for item in shown):
             issues.append("model_matched")
-        return VerificationResult(reference=ref, verdict=verdict, checks=checks, model=model,
+        return VerificationResult(reference=ref, verdict=verdict, checks=checks, model=model, doi_checks=doi_checks,
                                   parsing_model=parsing, wording_model=review.status,
                                   issues=list(dict.fromkeys([*issues, *reasons])), candidates=shown)
 
@@ -141,6 +144,30 @@ async def verify(ref: Reference, lookup: Lookup, *, use_model: bool = False, llm
         checks.append(Check(source=source, via=via, status=status, count=len(evidence)))
         return evidence
 
+    async def publisher(token: str, origin, existing: Evidence | None) -> Evidence | None:
+        status, obtained = "unavailable", None
+        try:
+            async with asyncio.timeout_at(min(deadline, loop.time() + 7)):
+                status, url = await resolve_doi(doi_client, token)
+                if existing and not existing.differences and not existing.missing:
+                    return None
+                # Some Chinese journals publish canonical DOI pages even when doi.org returns 404.
+                url = journal_url(token) or url
+                if not url:
+                    return None
+                obtained = False
+                record = await page_record(doi_client, url, ref, existing, lookup)
+                if not record or not record.identifiers or doi_value(record.identifiers.doi) != token:
+                    return None
+                obtained = True
+                via = "doi" if origin == "citation" else "title"
+                compared = compare(ref, record, "publisher", via)
+                return await review.reconcile(ref, compared)
+        except (TimeoutError, ValueError):
+            return None
+        finally:
+            doi_checks.append(DoiResolution(doi=token, origin=origin, status=status, publisher=obtained))
+
     targets = (
         ("doi", ref.doi, ("datacite", "crossref") if ref.doi.lower().startswith("10.48550/") else ("crossref", "datacite"), DOI),
         ("arxiv", ref.arxiv, ("arxiv",), ARXIV),
@@ -163,6 +190,18 @@ async def verify(ref: Reference, lookup: Lookup, *, use_model: bool = False, llm
             unresolved.append(field)
             pending.add(field)
             issues.append("unresolved_" + field)
+
+    if doi_client is not None and ref.doi and "invalid_doi" not in issues:
+        token = doi_value(ref.doi)
+        existing = next((item for item in identifiers if item.doi == token), None)
+        page = await publisher(token, "citation", existing)
+        if page and not existing and "doi" in pending:
+            identifiers.append(page)
+            unresolved.remove("doi")
+            pending.remove("doi")
+            issues.remove("unresolved_doi")
+        elif page and existing and strong_match(page) and strong_match(existing):
+            identifiers[identifiers.index(existing)] = combine_doi([existing, page])
 
     has_title = len(normalized(ref.title)) >= 2
     if not has_title and not identifiers:
@@ -203,7 +242,7 @@ async def verify(ref: Reference, lookup: Lookup, *, use_model: bool = False, llm
 
     if has_title:
         hits: list[Evidence] = []
-        tried_doi = False
+        tried_doi = ""
         for source in title_sources(ref):
             hits.extend(await search(source, "title", ref.title))
             candidates = by_doi(hits)
@@ -218,7 +257,7 @@ async def verify(ref: Reference, lookup: Lookup, *, use_model: bool = False, llm
                         and DOI.fullmatch(best.doi) and not {".", ".."}.intersection(best.doi.split("/"))
                         and any(check.source == "crossref" for check in checks)
                         and not any(hit.source == "crossref" and hit.doi == best.doi for hit in hits)):
-                    tried_doi = True
+                    tried_doi = best.doi
                     extra = await search("crossref", "doi", best.doi)
                     if extra and extra[0].doi == best.doi:
                         # The user supplied a title. Keep the stricter title matching threshold.
@@ -232,6 +271,27 @@ async def verify(ref: Reference, lookup: Lookup, *, use_model: bool = False, llm
                 if (pending.issubset(best.matches) and (not best.differences or online_only_difference)
                         and not {"authors", "year", "last_page"}.intersection(best.missing)):
                     break
+        strong = [item for item in candidates if strong_match(item)]
+        if doi_client is not None and not ref.uncertain and strong and not ambiguous(strong):
+            best = max(strong, key=rank)
+            token = best.doi
+            if (token and token != doi_value(ref.doi) and DOI.fullmatch(token)
+                    and not {".", ".."}.intersection(token.split("/"))):
+                extra = []
+                # Reuse any same-DOI registry hit, including an earlier exact lookup for dates or pages.
+                if not any(hit.doi == token and hit.source in {"crossref", "datacite"} for hit in hits):
+                    for name in ("crossref", "datacite"):
+                        if name == "crossref" and tried_doi == token:
+                            continue
+                        found = await search(name, "doi", token)
+                        if found and found[0].doi == token:
+                            extra.append(found[0].model_copy(update={"via": "title"}))
+                            break
+                page = await publisher(token, "candidate", combine_doi([best, *extra]))
+                if page and strong_match(page):
+                    extra.append(page)
+                if extra:
+                    candidates = by_doi(hits + extra)
     if conflict:
         return finish("identifier_conflict")
     strong = [item for item in candidates if strong_match(item)]
