@@ -20,12 +20,12 @@ The sidebar displays history entries for the active module:
 
 ## Settings sections
 
-Select **Settings** in the sidebar footer to manage workspace configuration across four sections:
+**Settings** opens **General** on the first visit and remembers the last section. Links from tasks open the relevant settings directly.
 
-- **Model APIs** (`/settings/models`; **Model service** online) — configure and test LLM, Embedding, Reranker, and Decision connections, and assign default models for search and review writing.
-- **Data sources** (`/settings/sources`) — configure data-source API keys, update or import local ShowJCR / PKU Core / CSSCI journal-ranking tables, and set an Unpaywall contact email for open-access PDF lookups.
-- **General** (`/settings/general`) — change the interface language (English / 简体中文) and configure an optional HTTP(S) **Network proxy**.
-- **User** (`/settings/user`) — view and copy the local data directory path (or view account details and daily credits online), **Clear saved keys**, or **Clear history** (both require typing a confirmation phrase; clearing history stops running tasks first).
+- **General** (`/settings/general`) — choose the service for new tasks online. Both editions offer interface language settings. Community also has network proxy settings.
+- **Model service** (`/settings/models`) — select defaults for search, review writing and verification. Manage model connections and web search services separately.
+- **Data sources** (`/settings/sources`) — check availability in the current mode, manage keys and options, and test connections. This section also contains journal rankings and open access links.
+- **Data management** (**Account** online, `/settings/user`) — copy the local data directory in Community or manage sign-in methods and view credits online. Clearing keys or history requires a confirmation phrase.
 
 Return to the active research module via the sidebar navigation or the browser Back button.
 

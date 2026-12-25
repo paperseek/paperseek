@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Settings › User (Community): where local data lives, saved keys, and data management.
+// Settings › Data management (Community): where local data lives, saved keys, and data management.
 import { computed, onMounted, ref } from "vue";
 import { json } from "../../api/client";
 import type { components } from "../../api/generated";
@@ -42,7 +42,10 @@ async function copyPath() {
         </div>
         <div class="setrow">
           <span class="stack" style="gap: 2px"><span class="sm medium">{{ u("savedKeys") }}</span><span class="xs muted">{{ u("savedKeysDesc", keys) }}</span></span>
-          <RouterLink class="btn btn-ghost btn-sm" to="/settings/models" style="height: 28px">{{ u("manage") }}</RouterLink>
+          <div class="row">
+            <RouterLink class="btn btn-ghost btn-sm" to="/settings/models">{{ u("tab_models") }}</RouterLink>
+            <RouterLink class="btn btn-ghost btn-sm" to="/settings/sources">{{ u("tab_sources") }}</RouterLink>
+          </div>
         </div>
       </div>
     </section>

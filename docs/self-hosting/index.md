@@ -13,7 +13,7 @@ python -m pip install "paperseek==1.1.3"
 paperseek serve
 ```
 
-Open [http://127.0.0.1:8765](http://127.0.0.1:8765) and configure a model connection under **Settings → Model APIs**.
+Open [http://127.0.0.1:8765](http://127.0.0.1:8765) and configure a model connection under **Settings → Model service**.
 
 ### Install from a repository checkout
 

@@ -66,7 +66,7 @@ On `paperseek.app`, **Your own key** initiates requests from cloud servers and r
 ### A review outline or section fails {#a-review-outline-or-section-fails}
 
 - **Saved progress is retained:** Completed sections and saved outlines remain stored; there is no need to recreate the review project.
-- **Retry failed operations:** Resolve the model connectivity, quota, or timeout issue under **Settings → Model APIs** (or switch the writing model inside the review workspace), then retry — PaperSeek reuses verified evidence and completed sections, regenerating only missing or failed sections.
+- **Retry failed operations:** Resolve the model connectivity, quota, or timeout issue under **Settings → Model service** (or switch the writing model inside the review workspace), then retry — PaperSeek reuses verified evidence and completed sections, regenerating only missing or failed sections.
 - **Long Detailed reviews:** Select a model with reliable structured-JSON output and sufficient output-token capacity, and choose papers with informative research abstracts.
 
 ### Auto-select by topic returns nothing usable {#auto-select-by-topic-returns-nothing-usable}

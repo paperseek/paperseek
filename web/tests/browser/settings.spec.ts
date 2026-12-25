@@ -2,9 +2,9 @@ import { expect, test } from "@playwright/test";
 import { createState, ids, requestsTo } from "./mock-backend";
 import { open } from "./workspace-helpers";
 
-test("model API tab lists connections with use, connectivity and actions", async ({ page }) => {
+test("model service tab lists connections with use, connectivity and actions", async ({ page }) => {
   await open(page, "/settings/models");
-  await expect(page.getByRole("tab", { name: /模型 API/ })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tab", { name: /模型服务/ })).toHaveAttribute("aria-selected", "true");
   const rows = page.locator(".table tbody tr");
   await expect(rows).toHaveCount(2);
   await expect(rows.nth(0)).toContainText("deepseek-chat");
@@ -105,9 +105,9 @@ test("general tab changes the interface language", async ({ page }) => {
   await expect(page.getByRole("tab", { name: "General" })).toBeVisible();
 });
 
-test("user tab shows local data and clears saved keys only after the exact phrase", async ({ page }) => {
+test("data management shows local data and clears saved keys only after the exact phrase", async ({ page }) => {
   const state = await open(page, "/settings/user");
-  await expect(page.getByRole("tab", { name: "用户" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tab", { name: "数据管理" })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByText("~/.paperseek")).toBeVisible();
   await expect(page.getByText("2 个模型连接、0 个数据源密钥")).toBeVisible();
   await page.getByRole("button", { name: "清空密钥" }).click();
@@ -206,4 +206,25 @@ test("new presets and key reuse are scoped to the native provider", async ({ pag
   await expect(source).toHaveCount(0);
   await expect(sheet.locator("#connection-key")).toHaveValue("");
   await expect(sheet.getByRole("button", { name: "保存" })).toBeDisabled();
+});
+
+test("settings opens General, remembers the last tab, and respects direct actions", async ({ page }) => {
+  await open(page, "/settings");
+  await expect(page).toHaveURL(/\/settings\/general$/);
+  const nav = page.getByRole("tablist", { name: "设置" });
+  await expect(nav.getByRole("tab")).toHaveText(["通用", /模型服务/, /数据源/, "数据管理"]);
+  await nav.getByRole("tab", { name: /模型服务/ }).click();
+  await expect(page.getByRole("heading", { name: "联网搜索" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "模型连接" }).getByRole("radio", { name: /Search/ })).toHaveCount(0);
+  await page.getByRole("button", { name: "添加搜索服务" }).click();
+  await expect(page.getByRole("dialog").getByRole("radio", { name: "Search" })).toBeChecked();
+  await page.goto("/settings");
+  await expect(page).toHaveURL(/\/settings\/models$/);
+  await page.goto("/search");
+  await page.getByRole("combobox", { name: "数据源" }).click();
+  await page.getByRole("link", { name: /配置 Web of Science/ }).click();
+  await expect(page.getByRole("dialog", { name: /配置 Web of Science/ })).toBeVisible();
+  await expect(page).toHaveURL(/\/settings\/sources$/);
+  await page.reload();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 });

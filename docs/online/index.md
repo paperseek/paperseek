@@ -6,7 +6,7 @@ Access [paperseek.app](https://paperseek.app/) to use the PaperSeek workspace in
 
 ## Execution modes
 
-Switch modes at any time from the account menu at the bottom of the left sidebar or under **Settings → Model service**:
+Switch modes at any time from the account menu at the bottom of the left sidebar or under **Settings → General → Service**.
 
 | Dimension | PaperSeek Service *(Default)* | Your own key (BYOK) |
 | --- | --- | --- |

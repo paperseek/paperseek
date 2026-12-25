@@ -3,7 +3,7 @@
 PaperSeek resolves configuration across three precedence layers:
 
 1. **Deployment defaults** (`PAPERSEEK_*` environment variables, or `.env` under Docker Compose),
-2. **Workspace settings** saved in the Web UI (**Settings → Model APIs / Data sources / General**), and
+2. **Workspace settings** saved in the Web UI (**Settings → Model service / Data sources / General**), and
 3. **Per-run parameters** selected in the search form or CLI flags (stored as an immutable snapshot on each saved run).
 
 ## Community environment variables
@@ -37,7 +37,7 @@ The repository's [.env.example](https://github.com/paperseek/paperseek/blob/main
 
 ### Web UI Settings vs. process environment
 
-- **Web UI (`paperseek serve`):** Starting `paperseek serve` does not require pre-setting `PAPERSEEK_LLM_*` in the terminal — connections can be added and saved directly under **Settings → Model APIs** and **Settings → Data sources**.
+- **Web UI (`paperseek serve`):** Starting `paperseek serve` does not require pre-setting `PAPERSEEK_LLM_*` in the terminal — connections can be added and saved directly under **Settings → Model service** and **Settings → Data sources**.
 - **Docker Compose:** Compose loads `.env` automatically and passes those variables to the container.
 - **CLI (`paperseek search`) and `paperseek-mcp`:** Export `PAPERSEEK_*` variables in your shell or MCP client `env` dictionary (direct Python CLI invocations read the active process environment and do not load `.env` automatically):
 
@@ -95,5 +95,5 @@ $env:PAPERSEEK_PROXY_SCOPE = "models,ip_limited_sources"
 ## Protocol, Base URL, and optional ranking notes
 
 - **Protocol & Base URL matching:** OpenAI-compatible endpoints typically use `PAPERSEEK_LLM_API_TYPE=openai_chat` with a Base URL ending in `/v1` (without appending `/chat/completions`). Use `openai_responses` for OpenAI `/v1/responses` and `anthropic_messages` for Anthropic `/v1/messages`. See [Models & ranking](../guide/models.md).
-- **Pre-ranking connections:** **Local fusion** requires no external ranking endpoint. **Embedding + Rerank** and **Decision** (such as TypeSafe Jev) use dedicated connections configured under **Settings → Model APIs**.
+- **Pre-ranking connections:** **Local fusion** requires no external ranking endpoint. **Embedding + Rerank** and **Decision** (such as TypeSafe Jev) use dedicated connections configured under **Settings → Model service**.
 - **PaperSeek online:** On `paperseek.app`, **PaperSeek Service** uses platform-managed model endpoints, while **Your own key** validates and stores public provider endpoints under your account — see [PaperSeek online](../online/index.md).

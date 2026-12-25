@@ -4,7 +4,7 @@ PaperSeek uses a **language model (LLM)** for query planning, relevance scoring,
 
 ## 1. Configure an LLM connection
 
-In Community (or online under **Your own key**), open **Settings → Model APIs → Add connection** (**Settings → Model service** online):
+In Community (or online under **Your own key**), open **Settings → Model service → Add connection**:
 
 1. Keep **Type** set to **LLM** and choose a **Provider**. Built-in presets are provided for:
    - **Global providers:** OpenAI, Anthropic, Google Gemini, OpenRouter, NVIDIA NIM
@@ -69,7 +69,7 @@ Multi-lane retrieval and citation expansion can collect hundreds or thousands of
 
 ### Configuring Decision (Jev) or Embedding + Rerank
 
-1. Open **Settings → Model APIs → Add connection**.
+1. Open **Settings → Model service → Add connection**.
 2. Set **Type** to **Decision** (for TypeSafe `jev-1.16.0` or SiliconFlow `SemIf`), or add an **Embedding** connection (and optional **Reranker** connection).
 3. Save the connection, then select the pre-ranking mode under **Defaults → Candidate pre-ranking** (or per search under **More options**).
 

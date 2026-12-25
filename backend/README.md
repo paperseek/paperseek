@@ -15,7 +15,7 @@ python -m pip install "paperseek==1.1.3"
 paperseek serve
 ```
 
-Open [http://127.0.0.1:8765](http://127.0.0.1:8765), configure an LLM connection under **Settings → Model APIs** (with presets for OpenAI, Anthropic, Google Gemini, DeepSeek, OpenRouter, DashScope, SiliconFlow, local Ollama, and custom OpenAI-compatible endpoints), and submit a research question.
+Open [http://127.0.0.1:8765](http://127.0.0.1:8765), configure an LLM connection under **Settings → Model service** (with presets for OpenAI, Anthropic, Google Gemini, DeepSeek, OpenRouter, DashScope, SiliconFlow, local Ollama, and custom OpenAI-compatible endpoints), and submit a research question.
 
 ## Key features
 

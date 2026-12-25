@@ -117,7 +117,7 @@ npx playwright test --config playwright.docs.config.ts
 - Update both `docs/` and `docs/zh/`. Run `npm run docs:check` to check the page pairs, published URL destinations and release pins (`1.1.3`).
 - **Writing conventions:**
   - Use task-oriented headings and concise technical prose with concrete commands and configuration examples (including `macOS / Linux` and `Windows PowerShell` tabs where shell syntax differs).
-  - Match UI labels defined in `web/src/locales/ui.ts` (for example, **Settings → Model APIs** in Community, **Settings → Model service** online, and search budgets **Auto / Fast / Balanced / Deep / Exhaustive**).
+  - Match UI labels defined in `web/src/locales/ui.ts` (for example, **Settings → Model service**, and search budgets **Auto / Fast / Balanced / Deep / Exhaustive**).
   - State feature scope where relevant (for example, bibliometrics analyzes the retrieved candidate pool, and reviews synthesize available abstracts rather than full-text PDFs).
 - Link directly to current pages in both languages. After moving a published page, update every internal link and preserve the original public URL in `docs/.vitepress/redirects.mjs`. The docs browser tests check built links, section IDs, and assets.
 

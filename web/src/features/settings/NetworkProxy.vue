@@ -59,7 +59,7 @@ async function saveProxy() {
 
 <template>
   <!-- Only a server that exposes proxy settings (Community) returns them. -->
-  <section v-if="proxy" class="card c" aria-labelledby="proxy-title" style="max-width: 880px; margin-top: 24px">
+  <section v-if="proxy" class="card c" aria-labelledby="proxy-title" style="max-width: 880px">
     <div class="card-header"><div><h2 id="proxy-title" class="card-title">{{ u("proxyTitle") }}</h2><p class="help" style="margin-top: 4px">{{ u("proxyDesc") }}</p></div></div>
     <div class="card-content stack" style="gap: 0">
       <div class="setrow">

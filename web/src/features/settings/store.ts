@@ -7,7 +7,10 @@ type Schema = components["schemas"];
 export type Connection = Schema["ConnectionOutput"];
 export type ConnectionKind = Connection["kind"];
 export type ConnectionInput = Schema["ConnectionInput"];
-export type SourceSetting = Schema["SourceSettingOutput"];
+export type SourceSetting = Schema["SourceSettingOutput"] & {
+  // A deployment can supply credentials or require a personal key even for optional sources.
+  access?: "provided" | "personal" | "temporary" | "unavailable";
+};
 export type Defaults = Schema["DefaultsOutput"];
 export type Probe = Schema["ProbeOutput"];
 export type ProxySettings = Schema["ProxySettingsOutput"];
@@ -33,17 +36,27 @@ export const workspaceSettings = reactive({
 });
 
 let pending: Promise<void> | null = null;
+let revision = 0;
+/** A response for a previous account or service must never replace the active settings. */
+export function invalidateSettings() {
+  revision++;
+  pending = null;
+  Object.assign(workspaceSettings, { loaded: false, connections: [], sources: [], defaults: null, proxy: null });
+}
+
 export function loadSettings(force = false): Promise<void> {
   if (workspaceSettings.loaded && !force) return Promise.resolve();
   if (pending) return pending;
   workspaceSettings.loading = true;
   workspaceSettings.error = false;
+  const current = revision;
   pending = (async () => {
     try {
       const [value, descriptors] = await Promise.all([
         json<Schema["WorkspaceSettingsOutput"]>(root),
         workspaceSettings.descriptors.length ? Promise.resolve(workspaceSettings.descriptors) : api.sources(),
       ]);
+      if (current !== revision) return;
       workspaceSettings.connections = value.connections;
       workspaceSettings.sources = value.sources;
       workspaceSettings.defaults = value.defaults;
@@ -51,10 +64,12 @@ export function loadSettings(force = false): Promise<void> {
       workspaceSettings.descriptors = descriptors;
       workspaceSettings.loaded = true;
     } catch {
-      workspaceSettings.error = true;
+      if (current === revision) workspaceSettings.error = true;
     } finally {
-      workspaceSettings.loading = false;
-      pending = null;
+      if (current === revision) {
+        workspaceSettings.loading = false;
+        pending = null;
+      }
     }
   })();
   return pending;

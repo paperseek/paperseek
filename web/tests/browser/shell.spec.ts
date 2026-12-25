@@ -70,7 +70,9 @@ for (const width of [390, 1440]) {
     await expect(page.getByTestId("result-card").first()).toBeVisible();
     expect(await noHorizontalOverflow(page)).toBe(true);
     await page.goto("/settings/models");
-    await expect(page.locator(".table-wrap")).toBeVisible();
+    await expect(page.getByRole("region", { name: "模型连接" }).locator(".table-wrap")).toBeVisible();
+    const table = page.locator(".settings-table").first();
+    expect(await table.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
     expect(await noHorizontalOverflow(page)).toBe(true);
     if (width < 900) {
       await expect(page.locator(".app > .sb")).toHaveCount(0);

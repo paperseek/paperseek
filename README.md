@@ -67,7 +67,7 @@ paperseek serve
 ```
 
 1. Open [http://127.0.0.1:8765](http://127.0.0.1:8765) in your browser (no PaperSeek account is required).
-2. Open **Settings → Model APIs → Add connection** in the bottom-left sidebar, select an LLM provider (or local **Ollama**), enter your API key, and click **Save**.
+2. Open **Settings → Model service → Add connection** in the bottom-left sidebar, select an LLM provider (or local **Ollama**), enter your API key, and click **Save**.
 3. Return to **Search**, choose a data source (such as **OpenAlex** or **arXiv**, which work without a data-source key), and submit a research question.
 
 ### Option 2: Deploy with Docker Compose

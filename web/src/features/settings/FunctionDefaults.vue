@@ -17,7 +17,8 @@ const u = useUi();
 const m = useVerificationMessages();
 const emit = defineEmits<{ changed: [] }>();
 const adding = ref<ConnectionKind>();
-const tab = ref(useRoute().query.task === "verify" ? "verify" : "search");
+const task = useRoute().query.task;
+const tab = ref(task === "verify" || task === "review" ? task : "search");
 const searchOptions = computed(() => [
   ...connectionsOf("search"),
   ...connectionsOf("llm").filter(c => c.has_key && (

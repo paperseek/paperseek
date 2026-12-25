@@ -3,7 +3,7 @@
 PaperSeek 的配置按以下三个层级依次生效：
 
 1. **服务端部署默认值**（进程环境变量 `PAPERSEEK_*`，或 Docker Compose 加载的 `.env` 文件）；
-2. **工作区全局设置**（Web 界面 **设置 → 模型 API / 数据源 / 通用** 中加密保存的连接与密钥）；
+2. **工作区全局设置**（Web 界面 **设置 → 模型服务 / 数据源 / 通用** 中加密保存的连接与密钥）；
 3. **单次任务参数**（检索表单 **更多选项** 或 CLI 命令行参数，提交后作为只读快照保存在对应历史记录中）。
 
 ## 社区版环境变量
@@ -37,7 +37,7 @@ Docker Compose 或服务器部署可复制仓库根目录的 [.env.example](http
 
 ### Web 界面设置与进程环境变量
 
-- **使用 Web 界面（`paperseek serve`）**：无需预先在终端设置 `PAPERSEEK_LLM_*`，启动 `paperseek serve` 后可直接在 **设置 → 模型 API** 与 **设置 → 数据源** 中配置并保存连接。
+- **使用 Web 界面（`paperseek serve`）**：无需预先在终端设置 `PAPERSEEK_LLM_*`，启动 `paperseek serve` 后可直接在 **设置 → 模型服务** 与 **设置 → 数据源** 中配置并保存连接。
 - **使用 Docker Compose**：`docker compose` 会自动读取 `.env` 文件并将变量传入容器。
 - **使用命令行（`paperseek search`）或 `paperseek-mcp`**：CLI 与 MCP 作为独立进程读取当前进程环境变量（直接执行 Python 命令不会自动加载工作目录下的 `.env` 文件），请在 Shell 或 MCP 客户端配置 `env` 中声明：
 
@@ -95,5 +95,5 @@ $env:PAPERSEEK_PROXY_SCOPE = "models,ip_limited_sources"
 ## 接口协议与可选排序补充
 
 - **协议与基础地址匹配**：大多数 OpenAI 兼容服务使用 `openai_chat`，基础地址通常以 `/v1` 结尾（无需拼接 `/chat/completions`）；OpenAI 官方 Responses 接口使用 `openai_responses`；Claude 原生接口使用 `anthropic_messages`。详见[模型与排序](../guide/models.md)。
-- **初排序连接配置**：默认的**本地融合**无需配置外部接口；启用 **Embedding + Rerank** 或 **Decision**（如 TypeSafe Jev、硅基流动 `SemIf`）时，需在 **设置 → 模型 API** 中添加对应类型的连接。
+- **初排序连接配置**：默认的**本地融合**无需配置外部接口；启用 **Embedding + Rerank** 或 **Decision**（如 TypeSafe Jev、硅基流动 `SemIf`）时，需在 **设置 → 模型服务** 中添加对应类型的连接。
 - **在线版说明**：在 `paperseek.app` 上，**PaperSeek 服务**由平台管理模型连接，**自带密钥**模式仅允许保存通过安全校验的公网接口地址，详见[在线服务概览](../online/index.md)。

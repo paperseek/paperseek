@@ -4,7 +4,7 @@
 
 ## 1. 提交检索任务
 
-在服务端已完成模型连接配置（通过 Web **设置 → 模型 API** 保存，或设置了 `PAPERSEEK_LLM_*` 环境变量）后，向 `/api/v1/runs` 发送 `POST` 请求：
+在服务端已完成模型连接配置（通过 Web **设置 → 模型服务** 保存，或设置了 `PAPERSEEK_LLM_*` 环境变量）后，向 `/api/v1/runs` 发送 `POST` 请求：
 
 ```sh
 curl -X POST http://127.0.0.1:8765/api/v1/runs \

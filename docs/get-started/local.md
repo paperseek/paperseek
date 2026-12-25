@@ -35,7 +35,7 @@ Open **[http://127.0.0.1:8765](http://127.0.0.1:8765)** in your browser and keep
 
 PaperSeek requires one language-model (LLM) connection for query planning and relevance scoring:
 
-1. Click **Settings** at the bottom of the left sidebar to open **Model APIs**.
+1. Click **Settings** at the bottom of the left sidebar and select **Model service**.
 2. Click **Add connection**, keep **Type** set to **LLM**, and select a **Provider** and **Model**:
    - Built-in presets include **OpenAI**, **Anthropic**, **Google**, **DeepSeek**, **OpenRouter**, **DashScope**, **SiliconFlow**, **Moonshot**, **Zhipu**, **NVIDIA**, **ModelScope**, local **Ollama** (`http://127.0.0.1:11434/v1`, API key optional), and **Custom** OpenAI-compatible endpoints.
    - For a **Custom** endpoint, expand **Advanced** to verify the **Base URL** (typically ending in `/v1`) and **API type** (`openai_chat` for OpenAI-compatible `/chat/completions`, `openai_responses` for OpenAI `/responses`, or `anthropic_messages` for Claude `/v1/messages`).

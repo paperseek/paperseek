@@ -168,7 +168,7 @@ function current(record: HistoryRecord): boolean {
       <slot name="history-off" :module="module" />
     </div>
     <div class="sb-group sb-foot">
-      <RouterLink class="sb-btn" :class="{ active: settings }" to="/settings/models" :aria-current="settings ? 'page' : undefined" @click="emit('navigate')"><Icon name="settings" />{{ u("settings") }}</RouterLink>
+      <RouterLink class="sb-btn" :class="{ active: settings }" to="/settings" :aria-current="settings ? 'page' : undefined" @click="emit('navigate')"><Icon name="settings" />{{ u("settings") }}</RouterLink>
       <a class="sb-btn" href="https://docs.paperseek.app/" target="_blank" rel="noopener"><Icon name="circle-help" />{{ u("docs") }}</a>
     </div>
     <div class="sb-head" style="padding-top: 0">
