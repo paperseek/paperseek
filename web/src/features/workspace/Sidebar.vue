@@ -2,6 +2,8 @@
 import { computed, nextTick, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import Icon, { type IconName } from "../../components/Icon.vue";
+import { useLocale } from "../../locales";
+import { useTheme } from "../../locales/theme";
 import { useUi } from "../../locales/ui";
 import { runState } from "../../state/run";
 import { reviewDraft } from "../review/review-draft";
@@ -13,6 +15,8 @@ import WorkspaceSettingsMenu from "./WorkspaceSettingsMenu.vue";
 const props = defineProps<{ visible: boolean; historyEnabled?: boolean }>();
 const emit = defineEmits<{ navigate: [] }>();
 const route = useRoute();
+const { language } = useLocale();
+const { isDark } = useTheme();
 const u = useUi();
 const settings = computed(() => route.name === "settings");
 const module = computed(() => currentModule(route));
@@ -22,9 +26,14 @@ const searchInput = ref<HTMLInputElement>();
 const modules: Array<{ id: WorkspaceModule; icon: IconName; label: WorkspaceModule }> = [
   { id: "search", icon: "search", label: "search" },
   { id: "bibliometrics", icon: "chart", label: "bibliometrics" },
-  { id: "reviews", icon: "file-text", label: "reviews" },
   { id: "verification", icon: "check", label: "verification" },
+  { id: "reviews", icon: "file-text", label: "reviews" },
 ];
+const docsUrl = computed(() => (
+  language.value === "zh"
+    ? "https://docs.paperseek.app/zh/get-started/"
+    : "https://docs.paperseek.app/get-started/"
+));
 const newLabel = computed(() => u(({
   search: "newSearch", bibliometrics: "newAnalysis", reviews: "newReview", verification: "newVerification",
 } as const)[module.value]));
@@ -75,8 +84,8 @@ function icon(record: HistoryRecord): IconName {
       failed: "fail", cancelled: "circle-minus" } as Record<string, IconName>)[value] || "text-search";
   }
   if (module.value === "bibliometrics") return "chart";
-  if (module.value === "verification") return "check";
   if (record.active) return "loader";
+  if (module.value === "verification") return "check";
   return value === "reviewGeneratedNeedsCheck" || value === "reviewPhase_needs_attention" ? "warn" : "file";
 }
 function badge(record: HistoryRecord): { text: string; muted: boolean } {
@@ -98,7 +107,7 @@ function current(record: HistoryRecord): boolean {
 <template>
   <aside class="sb" :aria-label="u('nav')">
     <div class="sb-head">
-      <RouterLink class="sb-brand" to="/search" aria-label="PaperSeek" @click="emit('navigate')"><img src="/paperseek-lockup.svg" alt="PaperSeek" style="height: 22px; width: auto; display: block" /></RouterLink>
+      <RouterLink class="sb-brand" to="/search" aria-label="PaperSeek" @click="emit('navigate')"><img :src="isDark ? '/paperseek-lockup-dark.svg' : '/paperseek-lockup.svg'" alt="PaperSeek" style="height: 22px; width: auto; display: block" /></RouterLink>
     </div>
     <div class="sb-group" style="gap: 8px">
       <div class="sb-new">
@@ -168,8 +177,8 @@ function current(record: HistoryRecord): boolean {
       <slot name="history-off" :module="module" />
     </div>
     <div class="sb-group sb-foot">
-      <RouterLink class="sb-btn" :class="{ active: settings }" to="/settings/models" :aria-current="settings ? 'page' : undefined" @click="emit('navigate')"><Icon name="settings" />{{ u("settings") }}</RouterLink>
-      <a class="sb-btn" href="https://docs.paperseek.app/" target="_blank" rel="noopener"><Icon name="circle-help" />{{ u("docs") }}</a>
+      <RouterLink class="sb-btn" :class="{ active: settings }" to="/settings" :aria-current="settings ? 'page' : undefined" @click="emit('navigate')"><Icon name="settings" />{{ u("settings") }}</RouterLink>
+      <a class="sb-btn" :href="docsUrl" target="_blank" rel="noopener"><Icon name="circle-help" />{{ u("docs") }}</a>
     </div>
     <div class="sb-head" style="padding-top: 0">
       <slot name="account"><WorkspaceSettingsMenu /></slot>

@@ -35,6 +35,16 @@ export interface components {
         "source_run_id" : string;
         "title" : string;
       };
+    "AttachmentPreview": {
+        "char_count" : number;
+        "filename" : string;
+        "format" : string;
+        "page_count"?: number | null;
+        "text" : string;
+        "total_pages"?: number | null;
+        "truncated"?: boolean;
+        "warnings"?: Array<string>;
+      };
     "Check": {
         "count" : number;
         "source" : string;
@@ -81,7 +91,8 @@ export interface components {
         "api_key"?: string | null;
         "api_type"?: string;
         "base_url"?: string;
-        "kind" : "llm" | "embedding" | "reranker" | "decision";
+        "key_source"?: string;
+        "kind" : "llm" | "embedding" | "reranker" | "decision" | "search";
         "model"?: string;
         "provider" : string;
       };
@@ -92,7 +103,8 @@ export interface components {
         "has_key" : boolean;
         "id" : string;
         "key_hint"?: string;
-        "kind" : "llm" | "embedding" | "reranker" | "decision";
+        "key_source"?: string;
+        "kind" : "llm" | "embedding" | "reranker" | "decision" | "search";
         "model" : string;
         "provider" : string;
         "requires_key" : boolean;
@@ -110,7 +122,8 @@ export interface components {
         "api_type"?: string;
         "base_url"?: string;
         "id"?: string;
-        "kind" : "llm" | "embedding" | "reranker" | "decision";
+        "key_source"?: string;
+        "kind" : "llm" | "embedding" | "reranker" | "decision" | "search";
         "model"?: string;
         "provider" : string;
       };
@@ -129,7 +142,7 @@ export interface components {
     "DecisionRouteInput": {
         "base_url"?: string;
         "model"?: string;
-        "provider"?: "typesafe" | "siliconflow";
+        "provider"?: "openrouter" | "typesafe" | "siliconflow" | "dashscope" | "openai" | "google" | "nvidia" | "ollama" | "custom";
       };
     "DefaultsInput": {
         "decision"?: string | null;
@@ -137,9 +150,13 @@ export interface components {
         "pre_ranking"?: "local_fusion" | "embedding_rerank" | "decision" | null;
         "reranker"?: string | null;
         "review_llm"?: string | null;
+        "search"?: string | null;
         "search_llm"?: string | null;
         "source"?: string | null;
         "unpaywall_email"?: string | null;
+        "verification_llm"?: string | null;
+        "web_mode"?: "manual" | "automatic" | null;
+        "web_scope"?: "academic" | "all" | null;
       };
     "DefaultsOutput": {
         "decision" : string;
@@ -147,9 +164,13 @@ export interface components {
         "pre_ranking" : "local_fusion" | "embedding_rerank" | "decision";
         "reranker" : string;
         "review_llm" : string;
+        "search"?: string;
         "search_llm" : string;
         "source" : string;
         "unpaywall_email"?: string | null;
+        "verification_llm"?: string;
+        "web_mode"?: "manual" | "automatic";
+        "web_scope"?: "academic" | "all";
       };
     "DeletionReceipt": {
         "deleted_at" : string;
@@ -192,6 +213,12 @@ export interface components {
         "pass" : number;
         "warning" : number;
       };
+    "DoiResolution": {
+        "doi" : string;
+        "origin" : "citation" | "candidate";
+        "publisher"?: boolean | null;
+        "status" : "resolved" | "not_found" | "unavailable";
+      };
     "EmbeddingRouteInput": {
         "base_url"?: string;
         "model"?: string;
@@ -216,14 +243,20 @@ export interface components {
         "authors" : string;
         "differences" : Array<string>;
         "doi" : string;
+        "field_sources"?: {
+        [key: string]: string;
+      };
+        "has_issue_year"?: boolean;
         "issue" : string;
         "link" : string;
         "matches" : Array<string>;
         "missing" : Array<string>;
+        "online_year"?: string;
         "pages" : string;
         "pmid" : string;
         "similarity" : number;
         "source" : string;
+        "sources"?: Array<string>;
         "title" : string;
         "venue" : string;
         "via" : "doi" | "arxiv" | "pmid" | "title";
@@ -727,6 +760,8 @@ export interface components {
         "llm"?: components["schemas"]["ModelRouteSnapshot"];
         "llm_model_pool"?: Array<string>;
         "question"?: string;
+        "reference_context"?: string;
+        "reference_filename"?: string;
         "retrieval"?: components["schemas"]["RetrievalSnapshot"];
         "search_budget"?: string;
         "service_mode"?: string;
@@ -777,6 +812,8 @@ export interface components {
         "field_ids"?: Array<string>;
         "llm"?: components["schemas"]["LLMRouteInput"];
         "question" : string;
+        "reference_context"?: string;
+        "reference_filename"?: string;
         "retrieval"?: components["schemas"]["RetrievalRouteInput"];
         "search_budget"?: string;
         "service"?: components["schemas"]["ServiceSelectionInput"] | null;
@@ -893,9 +930,18 @@ export interface components {
         "created_at" : string;
         "id" : string;
         "paper_count" : number;
+        "progress"?: components["schemas"]["VerificationProgress"] | null;
         "rows" : Array<components["schemas"]["VerificationRow"]>;
         "title" : string;
         "use_model" : boolean;
+      };
+    "VerificationJob": {
+        "confirm_web_change"?: boolean;
+        "record_id"?: string | null;
+        "references" : Array<components["schemas"]["Reference"]>;
+        "retry"?: boolean;
+        "use_model"?: boolean;
+        "use_web"?: boolean;
       };
     "VerificationPage": {
         "items" : Array<components["schemas"]["VerificationSummary"]>;
@@ -907,22 +953,36 @@ export interface components {
         "references" : Array<components["schemas"]["Reference"]>;
         "sheets" : Array<string>;
       };
+    "VerificationProgress": {
+        "active"?: number | null;
+        "error"?: string;
+        "failed"?: Array<number>;
+        "running"?: boolean;
+        "use_web"?: boolean;
+        "web_current"?: number;
+        "web_total"?: number;
+      };
     "VerificationRename": {
         "title" : string;
       };
     "VerificationRequest": {
         "record_id"?: string | null;
         "reference" : components["schemas"]["Reference"];
+        "supplement"?: boolean;
         "use_model"?: boolean;
       };
     "VerificationResult": {
+        "batch_credits"?: number;
         "candidates" : Array<components["schemas"]["Evidence"]>;
         "checks" : Array<components["schemas"]["Check"]>;
+        "doi_checks"?: Array<components["schemas"]["DoiResolution"]>;
         "issues" : Array<string>;
         "model" : "off" | "unavailable" | "assisted" | "fallback";
         "parsing_model" : "off" | "unavailable" | "assisted" | "fallback";
         "reference" : components["schemas"]["Reference"];
         "verdict" : "verified" | "identifier_only" | "metadata_mismatch" | "identifier_conflict" | "suspected_not_found" | "inconclusive" | "parse_failed";
+        "web"?: components["schemas"]["WebEvidence"] | null;
+        "web_selection"?: components["schemas"]["WebSelection"] | null;
         "wording_model" : "off" | "unavailable" | "assisted" | "fallback";
       };
     "VerificationRow": {
@@ -935,6 +995,29 @@ export interface components {
         "paper_count" : number;
         "title" : string;
         "use_model" : boolean;
+      };
+    "WebEvidence": {
+        "calls" : number;
+        "checked_at" : string;
+        "cost_usd"?: number | null;
+        "input_tokens"?: number | null;
+        "model" : string;
+        "output_tokens"?: number | null;
+        "provider" : string;
+        "sources" : Array<components["schemas"]["WebSource"]>;
+      };
+    "WebSelection": {
+        "connection" : string;
+        "endpoint_hash" : string;
+        "mode" : "community" | "paperseek" | "byok";
+        "model" : string;
+        "provider" : string;
+        "scope" : "academic" | "all";
+      };
+    "WebSource": {
+        "fields"?: Array<string>;
+        "title" : string;
+        "url" : string;
       };
     "WorkspaceSettingsOutput": {
         "connections" : Array<components["schemas"]["ConnectionOutput"]>;
@@ -970,6 +1053,7 @@ export type AnalysisDetail = components["schemas"]["AnalysisDetail"];
 export type AnalysisPage = components["schemas"]["AnalysisPage"];
 export type AnalysisRename = components["schemas"]["AnalysisRename"];
 export type AnalysisSummary = components["schemas"]["AnalysisSummary"];
+export type AttachmentPreview = components["schemas"]["AttachmentPreview"];
 export type Check = components["schemas"]["Check"];
 export type CitationEdgeOutput = components["schemas"]["CitationEdgeOutput"];
 export type CitationMapOutput = components["schemas"]["CitationMapOutput"];
@@ -991,6 +1075,7 @@ export type DiagnosticCheckOutput = components["schemas"]["DiagnosticCheckOutput
 export type DiagnosticOutput = components["schemas"]["DiagnosticOutput"];
 export type DiagnosticSubmission = components["schemas"]["DiagnosticSubmission"];
 export type DiagnosticSummaryOutput = components["schemas"]["DiagnosticSummaryOutput"];
+export type DoiResolution = components["schemas"]["DoiResolution"];
 export type EmbeddingRouteInput = components["schemas"]["EmbeddingRouteInput"];
 export type ErrorDetails = components["schemas"]["ErrorDetails"];
 export type ErrorOutput = components["schemas"]["ErrorOutput"];
@@ -1073,13 +1158,18 @@ export type SupportFinding = components["schemas"]["SupportFinding"];
 export type TestOutput = components["schemas"]["TestOutput"];
 export type VerificationCreate = components["schemas"]["VerificationCreate"];
 export type VerificationDetail = components["schemas"]["VerificationDetail"];
+export type VerificationJob = components["schemas"]["VerificationJob"];
 export type VerificationPage = components["schemas"]["VerificationPage"];
 export type VerificationPreview = components["schemas"]["VerificationPreview"];
+export type VerificationProgress = components["schemas"]["VerificationProgress"];
 export type VerificationRename = components["schemas"]["VerificationRename"];
 export type VerificationRequest = components["schemas"]["VerificationRequest"];
 export type VerificationResult = components["schemas"]["VerificationResult"];
 export type VerificationRow = components["schemas"]["VerificationRow"];
 export type VerificationSummary = components["schemas"]["VerificationSummary"];
+export type WebEvidence = components["schemas"]["WebEvidence"];
+export type WebSelection = components["schemas"]["WebSelection"];
+export type WebSource = components["schemas"]["WebSource"];
 export type WorkspaceSettingsOutput = components["schemas"]["WorkspaceSettingsOutput"];
 export type WorkspaceSummary = components["schemas"]["WorkspaceSummary"];
 export type WrittenSection = components["schemas"]["WrittenSection"];

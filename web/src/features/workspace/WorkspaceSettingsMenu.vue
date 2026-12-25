@@ -56,7 +56,7 @@ const u = useUi();
       @click="setLanguage(option)"
     >{{ option === "zh" ? "简体中文" : "English" }}<Icon v-if="language === option" name="check" class="check" /></button>
     <div class="opt-sep" role="separator"></div>
-    <RouterLink class="opt" role="menuitem" data-menu-item to="/settings/models"><Icon name="settings" />{{ u("settings") }}</RouterLink>
+    <RouterLink class="opt" role="menuitem" data-menu-item to="/settings"><Icon name="settings" />{{ u("settings") }}</RouterLink>
     <a class="opt" role="menuitem" data-menu-item href="https://docs.paperseek.app/" target="_blank" rel="noopener"><Icon name="circle-help" />{{ u("docs") }}</a>
     <slot name="session" />
   </UiMenu>

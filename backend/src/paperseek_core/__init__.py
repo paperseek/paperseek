@@ -11,7 +11,7 @@ from paperseek_core.models import (
     PaperSource,
 )
 
-__version__ = "1.1.2"
+__version__ = "1.1.4"
 
 __all__ = [
     "PaperAuthor",

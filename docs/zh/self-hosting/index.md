@@ -9,11 +9,11 @@ PaperSeek 社区版将检索引擎、Vue 前端工作区、本地 SQLite 数据�
 环境要求：**Python 3.12 或更高版本**。官方 wheel 安装包已内置前端静态资源，无需安装 Node.js。*（说明：采用 Intel 芯片的旧款 macOS 设备因上游缺少预编译 `cryptography` 二进制包，直接执行 `pip install` 需具备 Rust 编译工具链；改用 Docker Compose 部署可免去该依赖。）*
 
 ```sh
-python -m pip install "paperseek==1.1.2"
+python -m pip install "paperseek==1.1.4"
 paperseek serve
 ```
 
-启动后访问 [http://127.0.0.1:8765](http://127.0.0.1:8765)，在 **设置 → 模型 API** 中配置模型连接即可使用。
+启动后访问 [http://127.0.0.1:8765](http://127.0.0.1:8765)，在 **设置 → 模型服务** 中配置模型连接即可使用。
 
 ### 从 Git 源码安装
 
@@ -35,13 +35,13 @@ paperseek serve
 git clone https://github.com/paperseek/paperseek.git
 cd paperseek
 cp .env.example .env
-PAPERSEEK_VERSION=1.1.2 docker compose up -d
+PAPERSEEK_VERSION=1.1.4 docker compose up -d
 ```
 ```powershell [Windows PowerShell]
 git clone https://github.com/paperseek/paperseek.git
 cd paperseek
 Copy-Item .env.example .env
-$env:PAPERSEEK_VERSION = "1.1.2"
+$env:PAPERSEEK_VERSION = "1.1.4"
 docker compose up -d
 ```
 :::
@@ -109,10 +109,17 @@ Docker Compose 部署可在 `.env` 中配置 `PAPERSEEK_ALLOWED_HOSTS=papers.exa
 - 代理转发时保留原始 `Host` 请求头（包含非默认端口）。
 - 若由反向代理终止 TLS（HTTPS），需转发原始协议头（如 `X-Forwarded-Proto: https`），并通过 `FORWARDED_ALLOW_IPS` 配置 Uvicorn 信任该代理服务器地址。
 
+## 检索参考附件的可选系统组件 {#attachment-tools}
+
+PaperSeek 安装包已内置 `LiteParse`（原生 `PDFium` 与 `Tesseract` 绑定）以及纯 Python `.docx` / `.xlsx` 解析器，带文字层的 PDF、Word `.docx`、Excel `.xlsx` 与各类纯文本 / 题录附件无需安装额外系统软件即可直接解析。社区版自部署可按需配置以下两个可选组件（均仅在上传对应文件时按需单次调用，平时不驻留后台也不占用空闲内存）：
+
+- **`LibreOffice`（`soffice`）**：用于将 `.pptx`、`.ppt`、`.doc`、`.xls`、`.odt`、`.odp`、`.ods` 与 `.rtf` 等 Office 文档转换为 PDF 后提取版面文本（例如 Debian / Ubuntu 可执行 `apt-get install --no-install-recommends libreoffice-writer-nogui libreoffice-impress-nogui libreoffice-calc-nogui`，macOS 可执行 `brew install --cask libreoffice`，Windows 安装标准版 LibreOffice 即可自动识别）。若安装在自定义路径，可通过环境变量 `PAPERSEEK_LIBREOFFICE_PATH` 指定可执行文件或目录。
+- **Tesseract 语言数据包（`tessdata`）**：用于对无文字层的扫描版 PDF 与上传图片执行本地 OCR 识别（例如 Debian / Ubuntu 可执行 `apt-get install --no-install-recommends tesseract-ocr-eng tesseract-ocr-chi-sim`）。自定义语言包目录可通过 `PAPERSEEK_TESSDATA_PATH` 指定。
+
 ## 数据备份与恢复
 
 1. 备份前先停止 `paperseek serve`（以及独立 `paperseek worker` 或 Docker 容器），确保 SQLite 未完成写入全部提交至磁盘。
 2. 完整复制整个数据目录（`~/.paperseek/` 或 `paperseek-data` 数据卷），确保 `paperseek.db`、`artifacts/` 与 `credentials.master.key` 保持在同一目录层级。
 3. 恢复数据时，建议先在独立临时路径启动服务，验证历史记录、导出文件与密钥连接正常后，再替换正式环境目录。
 
-完整环境变量说明参见[配置参考](../reference/configuration.md)，旧版本升级步骤参见[升级至 1.1.2](upgrade.md)。
+完整环境变量说明参见[配置参考](../reference/configuration.md)，旧版本升级步骤参见[升级至 1.1.4](upgrade.md)。

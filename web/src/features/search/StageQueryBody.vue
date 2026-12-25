@@ -2,6 +2,7 @@
 import { computed } from "vue";
 import type { RunEvent } from "../../api/types";
 import Disclosure from "../../components/Disclosure.vue";
+import Icon from "../../components/Icon.vue";
 import { useLocale } from "../../locales";
 
 const props = defineProps<{ events: RunEvent[]; source: string }>();
@@ -26,6 +27,10 @@ const views = computed<Array<Record<string, unknown>>>(() => (Array.isArray(plan
   <div class="stack" style="gap: 12px" data-testid="stage-query-audit">
     <p v-if="!events.length" class="sm muted">{{ t("noQueryYet") }}</p>
     <template v-else>
+      <div v-if="planned?.reference_filename" class="row xs muted" style="gap: 6px" data-testid="stage-query-attachment">
+        <Icon name="paperclip" />
+        <span>{{ t("referenceAttachment") }}: {{ planned.reference_filename }}</span>
+      </div>
       <div v-if="planned?.intent" class="stack" style="gap: 4px"><span class="xs muted medium">{{ t("interpretedIntent") }}</span><p class="sm">{{ planned.intent }}</p></div>
       <div v-if="list('core_concepts').length" class="stack" style="gap: 6px">
         <span class="xs muted medium">{{ t("coreConcepts") }}</span>

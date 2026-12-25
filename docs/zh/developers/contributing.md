@@ -25,7 +25,7 @@ PaperSeek `1.0` 采用**模块化单体与持久化任务执行器**架构，将
 - **`paperseek_core`**：实现查询拆解、多路召回、候选融合、引用扩展、排序、综述生成及 HTTP 客户端（基于 `Pydantic` 与 `httpx`，不依赖 FastAPI、账户认证或 SQLite）。
 - **`paperseek_app`**：负责任务提交、Worker 租约、取消、检查点与数据查询，通过显式端口（Ports）访问底层存储。
 - **`paperseek_community`**：提供 SQLite 存储（Alembic 版本迁移）、本地产物目录、AES-GCM 凭据加密、FastAPI 路由及六命令 CLI。发布的 `paperseek` wheel 同时包含以上三个 Python 包及预构建前端静态资源。
-- **`paperseek-mcp`**：独立安装且版本严格一致（`"paperseek==1.1.2"`）的 MCP 协议层，直接调用 `paperseek_app` 服务。
+- **`paperseek-mcp`**：独立安装且版本严格一致（`"paperseek==1.1.4"`）的 MCP 协议层，直接调用 `paperseek_app` 服务。
 
 ### 持久化任务生命周期
 
@@ -83,10 +83,11 @@ npm --prefix web run build
 
 | 功能模块 | 对应测试文件 |
 | --- | --- |
-| 任务提交、默认配置与检索式语法 | `test_submission.py`、`test_query_syntax.py`（API / CLI / MCP 仅验证参数转发与错误码映射） |
+| 任务提交、默认配置与检索式语法 | `test_submission.py`、`test_search_attachments.py`、`test_query_syntax.py`（API / CLI / MCP 仅验证参数转发与错误码映射） |
 | 召回、数据源与排序 | `test_query_*`、`test_search_*`、`test_candidate_selection.py`、`test_ranking.py`、`test_source_http.py`、`test_model_http.py`、`test_http_retry.py` |
 | 综述证据与正文生成 | `test_review_evidence.py`、`test_review_planning.py`、`test_review_generation.py`、`test_review_selection.py`、`test_review_output.py` |
 | 综述持久化与接口 | `test_review_storage.py`、`test_review_api.py` |
+| 文献核验与持久化 | `test_verification*.py` |
 | 任务执行、结果与计量 | `test_run_*`、`test_worker.py`、`test_results.py`、`test_bibliometrics.py` |
 
 测试断言应针对影响用户的核心行为（请求映射、排序结果、访问权限与主机校验、数据完整性），避免绑定界面具体文案或私有函数名。开发期间可先执行目标测试模块：
@@ -114,10 +115,10 @@ cd web
 npx playwright test --config playwright.docs.config.ts
 ```
 
-- 同步维护 `docs/` 和 `docs/zh/` 下的对应页面。运行 `npm run docs:check` 检查双语页面、旧网址的目标页面和固定版本号（`1.1.2`）。
+- 同步维护 `docs/` 和 `docs/zh/` 下的对应页面。运行 `npm run docs:check` 检查双语页面、旧网址的目标页面和固定版本号（`1.1.4`）。
 - **编写约定**：
   - 标题以操作任务为导向，采用简洁规范的技术文档表述，优先提供可直接复制执行的命令与配置示例（macOS/Linux 与 Windows PowerShell 语法不同时使用 `code-group` 并列展示）。
-  - 界面按钮、菜单与标签名称与 `web/src/locales/ui.ts` 保持一致（如社区版为 **设置 → 模型 API**，在线版为 **设置 → 模型服务**；检索预算为 **自动 / 快速 / 均衡 / 深入 / 全面**）。
+  - 界面按钮、菜单与标签名称与 `web/src/locales/ui.ts` 保持一致（如**设置 → 模型服务**；检索预算为 **自动 / 快速 / 均衡 / 深入 / 全面**）。
   - 在对应功能页面注明数据与方法边界（例如文献计量统计当次检索获取的去重候选集，综述基于论文摘要合成、正式引用前需核对原文全文）。
 - 中英文站内链接均直达现行页面。移动已发布的页面时，同步更新所有站内引用，并在 `docs/.vitepress/redirects.mjs` 保留对外发布过的原网址。文档浏览器测试会检查构建产物中的链接、章节锚点和资源。
 

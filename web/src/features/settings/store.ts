@@ -2,12 +2,17 @@ import { reactive } from "vue";
 import { api, json } from "../../api/client";
 import type { components } from "../../api/generated";
 import type { SourceDescriptor } from "../../api/types";
+import { useUi } from "../../locales/ui";
+import { detectProviderSite } from "./provider-sites";
 
 type Schema = components["schemas"];
 export type Connection = Schema["ConnectionOutput"];
 export type ConnectionKind = Connection["kind"];
 export type ConnectionInput = Schema["ConnectionInput"];
-export type SourceSetting = Schema["SourceSettingOutput"];
+export type SourceSetting = Schema["SourceSettingOutput"] & {
+  // A deployment can supply credentials or require a personal key even for optional sources.
+  access?: "provided" | "personal" | "temporary" | "unavailable";
+};
 export type Defaults = Schema["DefaultsOutput"];
 export type Probe = Schema["ProbeOutput"];
 export type ProxySettings = Schema["ProxySettingsOutput"];
@@ -33,17 +38,27 @@ export const workspaceSettings = reactive({
 });
 
 let pending: Promise<void> | null = null;
+let revision = 0;
+/** A response for a previous account or service must never replace the active settings. */
+export function invalidateSettings() {
+  revision++;
+  pending = null;
+  Object.assign(workspaceSettings, { loaded: false, connections: [], sources: [], defaults: null, proxy: null });
+}
+
 export function loadSettings(force = false): Promise<void> {
   if (workspaceSettings.loaded && !force) return Promise.resolve();
   if (pending) return pending;
   workspaceSettings.loading = true;
   workspaceSettings.error = false;
+  const current = revision;
   pending = (async () => {
     try {
       const [value, descriptors] = await Promise.all([
         json<Schema["WorkspaceSettingsOutput"]>(root),
         workspaceSettings.descriptors.length ? Promise.resolve(workspaceSettings.descriptors) : api.sources(),
       ]);
+      if (current !== revision) return;
       workspaceSettings.connections = value.connections;
       workspaceSettings.sources = value.sources;
       workspaceSettings.defaults = value.defaults;
@@ -51,10 +66,12 @@ export function loadSettings(force = false): Promise<void> {
       workspaceSettings.descriptors = descriptors;
       workspaceSettings.loaded = true;
     } catch {
-      workspaceSettings.error = true;
+      if (current === revision) workspaceSettings.error = true;
     } finally {
-      workspaceSettings.loading = false;
-      pending = null;
+      if (current === revision) {
+        workspaceSettings.loading = false;
+        pending = null;
+      }
     }
   })();
   return pending;
@@ -78,6 +95,7 @@ export const settingsApi = {
   update: (id: string, body: ConnectionInput) => json<Connection>(`${root}/connections/${id}`, send("PUT", body)),
   remove: (id: string, replacement = "") =>
     json<void>(`${root}/connections/${id}${replacement ? `?replacement=${encodeURIComponent(replacement)}` : ""}`, { method: "DELETE" }),
+  models: (body: Schema["ConnectionTestInput"]) => json<string[]>(`${root}/connections/models`, send("POST", body)),
   testDraft: (body: Schema["ConnectionTestInput"]) => json<Probe>(`${root}/connections/test`, send("POST", body)),
   test: (id: string) => json<Probe>(`${root}/connections/${id}/test`, { method: "POST" }),
   saveDefaults: (body: Schema["DefaultsInput"]) => json<Defaults>(`${root}/defaults`, send("PUT", body)),
@@ -88,12 +106,17 @@ export const settingsApi = {
 
 /** Select options for saved connections of one kind, with test-status dots. */
 export function connectionOptions(kind: ConnectionKind) {
-  return connectionsOf(kind).map((item) => ({
-    value: item.id,
-    label: item.model,
-    desc: item.base_url.replace(/^https?:\/\//, ""),
-    status: connectionStatus(item),
-  }));
+  const u = useUi();
+  return connectionsOf(kind).map((item) => {
+    const site = detectProviderSite(item.provider, item.kind, item.base_url);
+    const endpoint = item.base_url.replace(/^https?:\/\//, "");
+    return {
+      value: item.id,
+      label: item.model,
+      desc: site ? `${u(site === "cn" ? "siteCn" : "siteIntl")} · ${endpoint}` : endpoint,
+      status: connectionStatus(item),
+    };
+  });
 }
 
 /** The saved LLM connection matching a recorded route, if any. */

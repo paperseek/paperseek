@@ -4,7 +4,21 @@ outline: 2
 
 # Changelog
 
-Features, improvements, and upgrade notes, from the first demo to PaperSeek 1.1.2.
+Features, improvements, and upgrade notes, from the first demo to PaperSeek 1.1.4.
+
+## 1.1.4 {#v1-1-4}
+
+- Attach a reference document in [Search](guide/search.md#reference-attachment) (up to 10 MB via button or drag and drop) to ground Stage 1 intent recognition with domain terminology, methods and complementary query views while keeping your research question authoritative. Preview or remove the extracted excerpt before starting the search.
+- Parse digital PDFs, DOCX, XLSX, TXT, Markdown, TeX, BibTeX, RIS and CSV/TSV locally out of the box via `LiteParse` (`PDFium` + `Tesseract` bindings) and pure-Python OOXML fallbacks in isolated worker processes with zero idle memory overhead.
+- Support optional [LibreOffice and Tesseract language data](self-hosting/index.md#attachment-tools) (`PAPERSEEK_LIBREOFFICE_PATH`, `PAPERSEEK_TESSDATA_PATH`) in Community deployments for `.doc`, `.pptx`, ODF/RTF conversion and scanned-document OCR (pre-installed on PaperSeek online).
+
+## 1.1.3 {#v1-1-3}
+
+- Verify up to 500 references per Community batch (100 online). Jobs continue on the server after you leave the page. Drag and drop files to import, click the three-color status pills (**Verified**, **Needs review**, **No match**) to filter rows, expand all review items in one click, edit pending rows while paused, and export **BibTeX (verified only)** or **BibTeX (all entries)** alongside CSV and JSON.
+- Combine evidence for the same DOI, prefer the assigned issue year over Online First dates when volume/issue/pages are cited, and leave an unknown end page unconfirmed when the starting page matches. Resolve DOIs from citations and unambiguous matches during basic verification.
+- Choose AI assistance and web verification per batch. Web retries reuse the original service and scope, and switching services requires confirmation. On PaperSeek online, literature reviews now cost **3 credits** (down from 5), and reference verification uses **1 / 2 / 3** tiered credits per batch.
+- Configure search, verification, and review models separately above a unified five-tab connection manager (`LLM`, `Embedding`, `Rerank`, `Decision`, `Search`), with **China / International** dual-site switching and isolated keys for Moonshot AI (Kimi), Alibaba Cloud Model Studio (Qwen), Z.ai / Zhipu AI (GLM), SiliconFlow, and Volcengine Ark / BytePlus, monochrome vector provider icons, compatible OpenAI / DeepSeek search reuse, and full backward compatibility for previously saved `CSTCloud` and `Volcengine` Embedding connections.
+- Add **Light**, **Dark**, and **System** workspace appearance themes, protect modals and configuration drawers against accidental dismissal during text selection or unsaved edits, and point **Docs & help** directly to `/get-started/`.
 
 ## 1.1.2 {#v1-1-2}
 

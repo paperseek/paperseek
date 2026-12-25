@@ -169,6 +169,8 @@ class CommunityExecutionResolver:
                     run.source,
                     field_hint,
                 ),
+                reference_context=str(run.config_snapshot.get("reference_context") or ""),
+                reference_filename=str(run.config_snapshot.get("reference_filename") or ""),
                 query_budget=query_budget,
                 citation_enabled=bool(run.config_snapshot.get("citation_enabled", True)),
                 citation_seed_count=preset.citation_seed_count,

@@ -16,6 +16,13 @@ State the primary subject alongside the relationship, mechanism, or comparison y
 
 Questions may be written in English or Chinese (up to 10,000 characters) without manual Boolean operators. PaperSeek automatically builds queries in the target database's language and query syntax.
 
+### Attaching a reference document {#reference-attachment}
+
+Click **Attach reference** above the question box (or drag and drop a file onto the input, up to **10 MB**) to supply a seed paper, research proposal, thesis outline, slide deck, or bibliography as context:
+
+- **How it informs the search:** PaperSeek parses up to the first **12 pages** locally and condenses up to **8,000 characters** of core academic text (which you can inspect via **Preview extracted text** or remove before submitting). The excerpt is passed **only to Stage 1 (Intent and queries)** as untrusted background reference material to resolve shorthand references (such as *"this paper's framework"* or *"the proposed method"*) and extract domain terminology and complementary query views. Your typed **Research question** remains required and determines the actual search objective.
+- **Supported formats:** Digital **PDF**, **DOCX**, **XLSX**, **TXT**, **Markdown**, **TeX**, **BibTeX**, **RIS**, and **CSV / TSV** parse out of the box. Presentation and legacy Office files (`.pptx`, `.ppt`, `.doc`, `.xls`, `.odt`, `.odp`, `.ods`, `.rtf`) convert automatically on [PaperSeek online](https://paperseek.app/) and on self-hosted instances where optional [LibreOffice](../self-hosting/index.md#attachment-tools) is installed; scanned PDFs and images (`.png`, `.jpg`, `.webp`, `.tiff`) use OCR when Tesseract `tessdata` is installed.
+
 ## Selecting a data source and field scope
 
 Each search run executes against **one selected data source**:

@@ -1,9 +1,37 @@
-"""TypeSafe and SiliconFlow SystemOne wire protocol (no SDK dependency)."""
+"""Provider wire formats for preliminary relevance scoring."""
 from __future__ import annotations
+
+import json
 
 from paperseek_core.models import DecisionBatchResult, DecisionScore
 from paperseek_core.http_retry import MODEL_ATTEMPTS
 from paperseek_core.sources.http import AsyncHttpTransport, TRANSIENT_STATUSES
+
+
+def decision_request(provider, base, model, state, questions, key):
+    headers = {"Content-Type": "application/json"}
+    if key:
+        if provider == "google":
+            headers["x-goog-api-key"] = key
+        else:
+            headers["Authorization"] = f"Bearer {key}"
+    path = "decisions" if provider in {"openai", "google", "openrouter"} else "systemone"
+    if provider in {"typesafe", "siliconflow", "custom"}:
+        return f"{base}/{path}", headers, {"model": model, "state": state, "questions": questions}
+    # Bibliographic IDs can contain punctuation. Use short, reversible question names.
+    items = {}
+    for i, question in enumerate(questions.values()):
+        item = dict(question)
+        item["instructions"] = json.dumps(item["instructions"], ensure_ascii=False)
+        name = f"q{i}"
+        if provider == "openai":
+            item["name"] = name
+            item["levels"] = [{"label": str(j), "description": level}
+                              for j, level in enumerate(item.pop("criteria"))]
+        items[name] = item
+    data = {"model": model, "questions": list(items.values()) if provider == "openai" else items}
+    data["input" if provider in {"google", "openai"} else "state"] = json.dumps(state, ensure_ascii=False)
+    return f"{base}/{path}", headers, data
 
 
 class SystemOneAdapter:
@@ -16,17 +44,23 @@ class SystemOneAdapter:
         self.api_key = api_key
 
     async def score(self, state: dict, questions: dict) -> DecisionBatchResult:
-        if not self.api_key.strip():
+        if not self.api_key.strip() and self.provider != "ollama":
             raise ValueError("A decision-model credential is required.")
+        url, headers, data = decision_request(self.provider, self.base_url, self.model, state, questions, self.api_key)
         response, _ = await self.transport.request(
-            self.provider, "POST", f"{self.base_url}/systemone",
-            headers={"Authorization": f"Bearer {self.api_key}", "Content-Type": "application/json"},
-            json={"model": self.model, "state": state, "questions": questions},
+            self.provider, "POST", url, headers=headers, json=data,
             timeout=60, attempts=MODEL_ATTEMPTS, retry_statuses=TRANSIENT_STATUSES,
         )
         response.raise_for_status()
         body = response.json()
         answers = body.get("answers")
+        if self.provider == "openai" and isinstance(answers, list) and len(answers) == len(questions):
+            answers = {a.get("name"): a for a in answers}
+        if self.provider not in {"typesafe", "siliconflow", "custom"} and isinstance(answers, dict):
+            names = {f"q{i}": key for i, key in enumerate(questions)}
+            if set(answers) != set(names):
+                raise ValueError("Decision answer names do not match the submitted batch.")
+            answers = {names[k]: answer for k, answer in answers.items()}
         if not isinstance(answers, dict) or set(answers) != set(questions):
             raise ValueError("Decision answers must match every candidate exactly once.")
         scores = {}

@@ -20,6 +20,7 @@ curl -X POST http://127.0.0.1:8765/api/v1/runs \
 The endpoint returns **HTTP 202 Accepted** with a JSON run snapshot containing `id` (`run_id`) and initial `status` (`queued` or `running`).
 
 - **Idempotency keys:** Use a distinct `Idempotency-Key` for each new search submission; reuse the same key and request payload only when retrying an interrupted submission request so duplicate runs are not created.
+- **Optional reference attachment (`POST /api/v1/runs/attachment`):** Send raw document bytes (`Content-Type: application/octet-stream`, up to 10 MiB) to `/api/v1/runs/attachment?filename=proposal.pdf` to extract a condensed reference excerpt (`AttachmentPreview` containing `filename`, `format`, `text`, `char_count`, `page_count`, `total_pages`, and `truncated`). Pass `text` and `filename` as optional `reference_context` and `reference_filename` fields in `POST /api/v1/runs` to ground Stage 1 intent recognition.
 
 ## 2. Monitor status, read results, and export
 
@@ -60,7 +61,10 @@ curl -fsS "$base/preview?format=txt&style=auto" \
 - `POST /api/v1/verification/preview` takes raw text or file bytes, up to 5 MiB and 500 references. Set `format` to `txt`, `bib`, `bibtex`, `ris`, `csv`, `tsv` or `xlsx`. Optional `style` accepts `auto`, `apa`, `mla`, `chicago`, `gb`, `vancouver` or `ama`. Both `sheet` and `column` start at zero. The defaults select the first sheet and detect the column automatically (`-1`).
 - To save progress, send `references` and `use_model` to `POST /api/v1/verification/history`. Pass the returned `id` as `record_id` on each check with the same row number, original citation and model setting. Omit it for a standalone check.
 - List batches with `GET /api/v1/verification/history?query=&offset=0`. Use `GET`, `PATCH` (with `title`) or `DELETE` on `/api/v1/verification/history/{id}` to retrieve, rename or delete a batch.
+- Submit `references`, `use_model` and `use_web` to `POST /api/v1/verification/jobs`. A 202 response identifies the server-side batch. Read `progress` from its history detail. Pause with `POST /api/v1/verification/history/{id}/pause`. Submit the same batch with `record_id` to resume and optionally `retry: true` for inconclusive rows.
 - `POST /api/v1/verification/check` takes a single `reference` and optional `use_model` (default `false`). The response includes `verdict`, `checks`, `issues` and `candidates` with field comparisons. See [Reference Verification](../guide/verification.md).
+- To enable assistance on an existing batch, call `POST /api/v1/verification/history/{id}/assist` and set `use_model` to `true` on subsequent checks.
+- To supplement a saved result, repeat the check with its `record_id` and `supplement` set to `true`. The server uses the saved evidence and the configured Search connection. A completed search returns the provider, time and sources in `web`. Repeating this request reuses the saved web result. HTTP 503 leaves the previous result intact.
   `parsing_model` and `wording_model` report AI use for parsing and author or venue comparison separately. Each can be `off`, `unavailable`, `assisted` or `fallback`. The `model` field summarizes both stages. Each candidate lists fields matched by AI in `assisted`.
   Each check has a 35-second limit, including up to 15 seconds of model time shared by parsing and field comparison. Lookups that reach the overall limit have status `budget_exhausted` in `checks`. When a direct DOI lookup misses, title searches continue looking for a record with that DOI.
 - HTTP 413 indicates an oversized upload. HTTP 422 indicates invalid input or citation fields.

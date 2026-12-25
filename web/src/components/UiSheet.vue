@@ -4,11 +4,16 @@ import { onBeforeUnmount, onMounted, ref } from "vue";
 import Icon from "./Icon.vue";
 import { useUi } from "../locales/ui";
 
-defineProps<{ title: string; description?: string; busy?: boolean }>();
+const props = withDefaults(
+  defineProps<{ title: string; description?: string; busy?: boolean; closeOnBackdrop?: boolean }>(),
+  { closeOnBackdrop: true },
+);
 const emit = defineEmits<{ close: [] }>();
 const sheet = ref<HTMLDialogElement>();
 const u = useUi();
 let trigger: HTMLElement | null = null;
+let pressedOutside = false;
+
 onMounted(() => {
   trigger = document.activeElement as HTMLElement;
   sheet.value?.showModal();
@@ -18,13 +23,41 @@ onBeforeUnmount(() => {
   sheet.value?.close();
   if (trigger?.isConnected) trigger.focus();
 });
-function backdrop(event: MouseEvent) {
-  if (event.target === sheet.value) emit("close");
+
+function isOutside(event: MouseEvent, el: HTMLElement): boolean {
+  if (event.detail === 0) return false;
+  const rect = el.getBoundingClientRect();
+  return (
+    event.clientX < rect.left ||
+    event.clientX > rect.right ||
+    event.clientY < rect.top ||
+    event.clientY > rect.bottom
+  );
+}
+function onPointerDown(event: PointerEvent) {
+  pressedOutside = Boolean(sheet.value && event.target === sheet.value && isOutside(event, sheet.value));
+}
+function onBackdropClick(event: MouseEvent) {
+  const shouldClose =
+    !props.busy &&
+    props.closeOnBackdrop &&
+    pressedOutside &&
+    Boolean(sheet.value && event.target === sheet.value && isOutside(event, sheet.value)) &&
+    !globalThis.getSelection?.()?.toString();
+  pressedOutside = false;
+  if (shouldClose) emit("close");
 }
 </script>
 
 <template>
-  <dialog ref="sheet" class="sheet" :aria-label="title" @cancel.prevent="!busy && emit('close')" @click="!busy && backdrop($event)">
+  <dialog
+    ref="sheet"
+    class="sheet"
+    :aria-label="title"
+    @cancel.prevent="!busy && emit('close')"
+    @pointerdown="onPointerDown"
+    @click="onBackdropClick"
+  >
     <div class="sheet-head">
       <h2 class="card-title">{{ title }}</h2>
       <p v-if="description" class="help">{{ description }}</p>

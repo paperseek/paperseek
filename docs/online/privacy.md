@@ -6,7 +6,7 @@ This page describes how [paperseek.app](https://paperseek.app/) handles saved AP
 
 - **Encryption at rest:** Model connections and data-source keys saved in **Settings** are encrypted on the PaperSeek server and decrypted solely when executing tasks submitted by your account.
 - **Masked display:** Plaintext keys are never returned to the browser after saving; Settings displays only the final four characters for identification.
-- **Credential deletion:** Remove all saved connections and source keys at any time via **Settings → User → Clear keys** (see [Your account](account.md)).
+- **Credential deletion:** Remove all saved connections and source keys at any time via **Settings → General → Data management → Clear keys** (see [Your account](account.md)).
 
 ## Search without signing in {#search-without-signing-in}
 
@@ -17,14 +17,14 @@ You can run an exploratory one-off search on `paperseek.app` without creating an
 
 - **In-memory credential lifetime:** Keys entered for a signed-out search remain in server memory only for the duration of that run and are never persisted to disk, the database, or browser storage.
 - **Temporary session results:** Results are held in server memory — reloading the current tab works while the session remains active, but closing the tab, session expiration, or a server restart clears the run.
-- **Saving research records:** Sign in **before** submitting a search if you want to retain it — temporary runs are not imported into account history upon signing in afterwards, and **Bibliometrics**, **Reviews**, **Settings**, and saved **History** require an authenticated account.
+- **Saving research records:** Sign in **before** submitting a search if you want to retain it — temporary runs are not imported into account history upon signing in afterwards, and **Reference Verification**, **Bibliometrics**, **Reviews**, **Settings**, and saved **History** require an authenticated account.
 
 ## Account history
 
-Searches, bibliometric analyses, and reviews created while signed in are saved to your account so you can reopen and export them across devices. Vultr hosts the backend and stores this work in Tokyo, Japan.
+Searches, reference verifications, bibliometric analyses, and reviews created while signed in are saved to your account so you can reopen and export them across devices. Reference documents uploaded in the search box are parsed in transient server memory and discarded immediately after extraction; only the condensed reference excerpt (up to 8,000 characters) and filename are saved with a signed-in search run. Vultr hosts the backend and stores this work in Tokyo, Japan.
 
 **Export important work promptly and keep your own copies.** We regularly back up user data to a separate server, but we cannot guarantee against data loss or promise a full recovery. Changes made since the last backup may be lost.
 
-Selecting **Settings → User → Clear history** stops active tasks and removes the history and export files from your workspace. Credit usage logs remain unchanged. Clearing history does not immediately erase copies in existing backups. See the [Privacy Policy](../privacy.md) for details.
+Selecting **Settings → General → Data management → Clear history** stops active tasks and removes the history and export files from your workspace. Credit usage logs remain unchanged. Clearing history does not immediately erase copies in existing backups. See the [Privacy Policy](../privacy.md) for details.
 
 To keep all queries, database records, and credentials exclusively on your own hardware, deploy the self-hosted [Community edition](../self-hosting/index.md).

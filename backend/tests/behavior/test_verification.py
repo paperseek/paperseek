@@ -174,7 +174,7 @@ class VerificationTests(unittest.IsolatedAsyncioTestCase):
             llm.chat_json.return_value = '{"authors":true}'
             result = await verify(parse_line(raw, 1), AsyncMock(return_value=[found]), use_model=True, llm=llm)
             self.assertEqual(result.verdict, expected, names)
-            llm.chat_json.assert_not_awaited()
+            self.assertEqual(llm.chat_json.await_count, int(expected == "metadata_mismatch"))
             self.assertEqual("authors" in result.candidates[0].differences, expected == "metadata_mismatch")
         raw = f"陈晓红、周源. {title}[J]. 科研管理, 2025, 46(6): 136-145. DOI: {doi}"
         self.assertIn("is_authors_truncated", OpenAlexSource.SELECT)
@@ -255,7 +255,7 @@ class VerificationTests(unittest.IsolatedAsyncioTestCase):
             result = await verify(ref, AsyncMock(return_value=[record.model_copy(update={"source": publication})]))
             self.assertEqual(result.verdict, expected, cited)
 
-    async def test_only_spelling_differences_can_reach_the_model(self):
+    async def test_all_author_differences_reach_the_model(self):
         ref = parse_line(APA + " " + DOI, 1)
         llm = AsyncMock()
         llm.chat_json.return_value = '{"authors":true}'
@@ -270,7 +270,25 @@ class VerificationTests(unittest.IsolatedAsyncioTestCase):
             result = await verify(ref.model_copy(update={"authors": authors}), AsyncMock(return_value=[source]),
                                   use_model=True, llm=llm)
             self.assertEqual(result.verdict, "metadata_mismatch", authors)
-            llm.chat_json.assert_not_awaited()
+            llm.chat_json.assert_awaited_once()
+
+    async def test_multiword_names_and_journals_are_reviewed_together(self):
+        ref = parse_line("von Hippel E, von Krogh G. Open source software and the private-collective innovation "
+                         "model: Issues for organization science[J]. Org Sci Review, 2003, 14(2):209-223. "
+                         "DOI:10.1287/orsc.14.2.209.14992.", 1)
+        record = PaperRecord(uid=ref.doi, title=ref.title, identifiers=PaperIdentifiers(doi=ref.doi),
+            names=PaperNames(authors=[PaperAuthor(display_name=n) for n in ("Eric von Hippel", "Georg von Krogh")]),
+            source=PaperSource(source_title="Organization Science", publish_year=2003, volume="14", issue="2", pages="209-223"))
+        llm = AsyncMock()
+        llm.chat_json.return_value = '{"authors":true,"venue":false}'
+        result = await verify(ref, AsyncMock(return_value=[record]), use_model=True, llm=llm)
+        self.assertEqual(result.candidates[0].differences, ["venue"])
+        self.assertEqual(result.candidates[0].assisted, ["authors"])
+        llm.chat_json.return_value = '{"authors":true}'
+        result = await verify(ref.model_copy(update={"venue": "Organization Science"}),
+                              AsyncMock(return_value=[record]), use_model=True, llm=llm)
+        self.assertEqual((result.verdict, result.wording_model), ("verified", "assisted"))
+        self.assertEqual(llm.chat_json.await_count, 2)
 
     async def test_order_takes_precedence_over_matching_initials(self):
         ref = parse_line(APA + " " + DOI, 1).model_copy(update={"authors": "Jane Smith; John Smith"})
@@ -280,16 +298,16 @@ class VerificationTests(unittest.IsolatedAsyncioTestCase):
         result = await verify(ref, AsyncMock(return_value=[paper().model_copy(update={"names": names})]),
                               use_model=True, llm=llm)
         self.assertEqual(result.verdict, "metadata_mismatch")
-        llm.chat_json.assert_not_awaited()
+        llm.chat_json.assert_awaited_once()
 
     async def test_model_cannot_clear_an_author_conflict_alongside_a_venue(self):
         ref = parse_line(APA.replace("Science", "Sci").replace("Smith, J.", "Smith, J., & Wang, W.") + " " + DOI, 1)
         llm = AsyncMock()
-        llm.chat_json.return_value = '{"venue":true}'
+        llm.chat_json.return_value = '{"authors":true,"venue":true}'
         result = await verify(ref, AsyncMock(return_value=[paper()]), use_model=True, llm=llm)
         system, user = (message["content"] for message in llm.chat_json.await_args.args[0])
-        self.assertEqual(list(json.loads(user)), ["venue"])
-        self.assertIn('{"venue": true or false}', system)
+        self.assertEqual(list(json.loads(user)), ["authors", "venue"])
+        self.assertIn('{"authors": true or false, "venue": true or false}', system)
         self.assertEqual((result.verdict, result.candidates[0].differences), ("metadata_mismatch", ["authors"]))
 
     async def test_slow_model_shares_one_budget_and_leaves_time_for_lookups(self):
@@ -370,14 +388,245 @@ class VerificationTests(unittest.IsolatedAsyncioTestCase):
         wrong = await verify(parse_line(APA.replace("2020", "2019") + " " + DOI, 1), lookup)
         self.assertEqual(wrong.verdict, "metadata_mismatch")
         self.assertIn("year", wrong.candidates[0].differences)
-        lookup.return_value = [paper(raw={"published-online": {"date-parts": [[2019]]}})]
-        result = await verify(parse_line(APA.replace("2020", "2019") + " " + DOI, 1), lookup)
-        self.assertEqual(result.verdict, "verified")
+
+    async def test_issue_year_and_advance_online_year_are_distinct(self):
+        record = paper(raw={"published-print": {"date-parts": [[2020]]},
+                            "published-online": {"date-parts": [[2019]]}, "issued": {"date-parts": [[2019]]}})
+        lookup = AsyncMock(return_value=[record])
+        for citation, verdict in [
+            (APA, "verified"),
+            (APA.replace("2020", "2019"), "metadata_mismatch"),
+            (f"Smith, J. (2019). {TITLE}. Science. Advance online publication.", "verified"),
+            (f"Smith, J. (2018). {TITLE}. Science.", "metadata_mismatch"),
+        ]:
+            with self.subTest(citation=citation):
+                result = await verify(parse_line(citation + " " + DOI, 1), lookup)
+                self.assertEqual(result.verdict, verdict, result)
+                item = result.candidates[0]
+                self.assertEqual((item.year, item.online_year), ("2020", "2019"))
+                self.assertEqual("year" in item.differences, verdict == "metadata_mismatch")
+
+    async def test_crossref_issue_dates_reach_doi_and_title_verification(self):
+        entry = {"DOI": DOI, "title": [TITLE], "author": [{"given": "John", "family": "Smith"}],
+                 "volume": "12", "issue": "1", "page": "19-24", "container-title": ["Science"],
+                 "published-online": {"date-parts": [[2019]]}, "issued": {"date-parts": [[2019]]},
+                 "journal-issue": {"published-print": {"date-parts": [[2020]]}}}
+        calls = []
+
+        def respond(request):
+            calls.append(request)
+            if request.url.path == "/works":
+                selected = request.url.params.get("select")
+                item = {k: v for k, v in entry.items() if not selected or k in selected.split(",")}
+                return httpx.Response(200, json={"message": {"items": [item], "total-results": 1}})
+            return httpx.Response(200, json={"message": entry})
+
+        async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as client:
+            source = CrossrefSource(transport=AsyncHttpTransport(client=client))
+            lookup = create_lookup({"crossref": source}.get)
+            for citation in (APA, APA + " " + DOI):
+                result = await verify(parse_line(citation, 1), lookup)
+                self.assertEqual(result.verdict, "verified", result)
+                self.assertEqual((result.candidates[0].year, result.candidates[0].online_year), ("2020", "2019"))
+        self.assertEqual(len(calls), 2)
+
+    async def test_electronic_issue_and_individual_locators(self):
+        record = CrossrefSource._to_record({
+            "DOI": DOI, "title": [TITLE], "published-online": {"date-parts": [[2019]]},
+            "journal-issue": {"published-online": {"date-parts": [[2020]]}},
+        })
+        for field in ("volume", "issue", "pages"):
+            ref = Reference(row=1, raw="x", title=TITLE, doi=DOI, year="2019", **{field: "2"})
+            item = (await verify(ref, AsyncMock(return_value=[record]))).candidates[0]
+            self.assertEqual((item.year, item.online_year), ("2020", "2019"))
+            self.assertIn("year", item.differences)
+
+    async def test_title_search_keeps_issue_evidence_over_a_single_online_year(self):
+        async def lookup(source, field, query):
+            if source == "crossref":
+                return [paper(raw={"published-online": {"date-parts": [[2019]]}})]
+            return [paper(year=2019)]
+
+        result = await verify(parse_line(APA.replace("2020", "2019"), 1), lookup)
+        self.assertEqual(result.verdict, "metadata_mismatch")
+        self.assertEqual(result.candidates[0].year, "2020")
+
+    async def test_online_only_and_unlabelled_dates_do_not_invent_an_issue_year(self):
+        ref = parse_line(APA + " " + DOI, 1)
+        for key in ("published-online", "issued", "published"):
+            record = CrossrefSource._to_record({
+                "DOI": DOI, "title": [TITLE], key: {"date-parts": [[2020]]},
+                "created": {"date-parts": [[2018]]}, "published-print": {"date-parts": [[None]]},
+            })
+            result = await verify(ref, AsyncMock(return_value=[record]))
+            self.assertEqual(result.candidates[0].year, "2020")
+            self.assertIn("year", result.candidates[0].matches)
+        unknown = await verify(ref, AsyncMock(return_value=[paper(year=None, raw={"created": {"date-parts": [[2020]]}})]))
+        self.assertEqual(unknown.verdict, "inconclusive")
+
+    async def test_pubmed_issue_date_precedes_epub_note(self):
+        ref = parse_line(f"Smith J. {TITLE}. Science. 2020 Jan;12(1):19-24. Epub 2019 Dec 18. PMID:42", 1)
+        self.assertEqual((ref.year, ref.volume, ref.issue, ref.pages), ("2020", "12", "1", "19-24"))
+        record = PubMedSource._to_record("42", {
+            "title": TITLE, "authors": [{"name": "Smith J"}], "source": "Science", "volume": "12",
+            "issue": "1", "pages": "19-24", "pubdate": "2020 Jan", "epubdate": "2019 Dec 18",
+        }, "")
+        result = await verify(ref, AsyncMock(return_value=[record]))
+        self.assertEqual(result.verdict, "verified", result)
+        self.assertEqual((result.candidates[0].year, result.candidates[0].online_year), ("2020", "2019"))
+
+    async def test_issue_year_combines_with_complete_title_before_ranking(self):
+        partial = paper("The evolution", doi=DOI.upper(), raw={
+            "published-print": {"date-parts": [[2020]]}, "published-online": {"date-parts": [[2019]]},
+        })
+        early = paper(doi="https://doi.org/" + DOI, year=2019)
+        unrelated = paper("Unrelated work", doi="10.1234/different", year=2018)
+        result = await verify(parse_line(APA, 1), AsyncMock(side_effect=[[partial, unrelated], [early], []]))
+        self.assertEqual(result.verdict, "verified", result)
+        self.assertEqual(len(result.candidates), 1)
+        best = result.candidates[0]
+        self.assertEqual((best.doi, best.title, best.year, best.online_year), (DOI, TITLE, "2020", "2019"))
+        self.assertEqual(set(best.sources), {"openalex", "crossref"})
+        self.assertEqual(best.field_sources["year"], "crossref")
+        self.assertIn("year", best.matches)
+        self.assertNotIn("year", best.differences)
+
+        # Neither an unrelated DOI nor a similar title with no DOI supplies an issue year.
+        for other in ("10.1234/different", ""):
+            foreign = partial.model_copy(update={"identifiers": PaperIdentifiers(doi=other)})
+            result = await verify(parse_line(APA, 1), AsyncMock(side_effect=[[foreign], [early], []]))
+            self.assertEqual(result.verdict, "metadata_mismatch")
+            self.assertEqual(result.candidates[0].year, "2019")
+
+    async def test_doi_resolution_reuses_registry_records_and_does_not_follow_arbitrary_redirects(self):
+        seen = []
+
+        def handler(request):
+            seen.append(str(request.url))
+            return httpx.Response(302, headers={"Location": "https://unrelated.example/landing"})
+
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler), follow_redirects=True) as client:
+            for origin, ref in (("citation", parse_line(APA + " DOI: " + DOI, 1)), ("candidate", parse_line(APA, 1))):
+                lookup = AsyncMock(return_value=[paper()])
+                result = await verify(ref, lookup, doi_client=client)
+                self.assertEqual(result.verdict, "verified")
+                self.assertEqual([(d.origin, d.status) for d in result.doi_checks], [(origin, "resolved")])
+                self.assertIsNone(result.web)
+                self.assertEqual(lookup.await_count, 1)
+        self.assertEqual(seen, ["https://doi.org/" + DOI] * 2)
+
+    async def test_candidate_doi_enriches_a_match_and_ignores_unrelated_hits(self):
+        async with httpx.AsyncClient(transport=httpx.MockTransport(lambda _: httpx.Response(404))) as client:
+            ref = parse_line(APA, 1)
+            sparse = paper().model_copy(update={"source": PaperSource(source_title="Science", publish_year=2020)})
+            lookup = AsyncMock(side_effect=[[], [sparse], [paper()]])
+            result = await verify(ref, lookup, doi_client=client)
+            lookup.assert_awaited_with("crossref", "doi", DOI)
+            self.assertEqual(result.doi_checks[0].status, "not_found")
+            self.assertEqual(result.candidates[0].field_sources["pages"], "crossref")
+            self.assertEqual(result.verdict, "verified")
+            result = await verify(ref, AsyncMock(return_value=[paper("Another unrelated title")]), doi_client=client)
+            self.assertEqual(result.doi_checks, [])
+
+    async def test_doi_redirect_needs_matching_metadata_to_establish_identity(self):
+        ref = parse_line(APA + " DOI: " + DOI, 1)
+        for status, token, verdict in [(403, DOI, "inconclusive"), (200, "10.1234/other", "inconclusive"),
+                                        (200, DOI, "verified")]:
+            def handler(request):
+                if request.url.host == "doi.org":
+                    return httpx.Response(302, headers={"Location": "https://www.nature.com/article"})
+                fields = dict(title=TITLE, author="John Smith", journal_title="Science", publication_date="2020",
+                              volume="12", issue="1", firstpage="19", lastpage="24", doi=token)
+                html = "".join(f'<meta name="citation_{k}" content="{v}">' for k, v in fields.items())
+                return httpx.Response(status, text=html, headers={"Content-Type": "text/html"})
+
+            def resolver(request):
+                self.assertEqual(request.url.host, "doi.org")
+                return handler(request)
+
+            def publisher(request):
+                self.assertEqual(request.url.host, "www.nature.com")
+                return handler(request)
+
+            async with (httpx.AsyncClient(transport=httpx.MockTransport(resolver)) as registry,
+                        httpx.AsyncClient(transport=httpx.MockTransport(publisher)) as public):
+                result = await verify(ref, AsyncMock(return_value=[]), doi_client=registry, publisher_client=public)
+                self.assertEqual(result.verdict, verdict, result)
+                self.assertEqual(result.doi_checks[0].publisher, verdict == "verified")
+                self.assertEqual(result.doi_checks[0].status, "resolved")
+
+    async def test_doi_outage_cannot_overturn_verified_metadata(self):
+        def timeout(request):
+            raise httpx.ReadTimeout("offline")
+        async with httpx.AsyncClient(transport=httpx.MockTransport(timeout)) as client:
+            result = await verify(parse_line(APA, 1), AsyncMock(return_value=[paper()]), doi_client=client)
+            self.assertEqual((result.verdict, result.doi_checks[0].status), ("verified", "unavailable"))
+
+    async def test_discovered_doi_can_recover_an_issue_year_when_crossref_title_misses(self):
+        issue = paper("The evolution", raw={"published-print": {"date-parts": [[2020]]},
+                                           "published-online": {"date-parts": [[2019]]}})
+        lookup = AsyncMock(side_effect=[[], [paper(year=2019)], [issue]])
+        result = await verify(parse_line(APA, 1), lookup)
+        lookup.assert_awaited_with("crossref", "doi", DOI)
+        self.assertEqual(result.verdict, "verified", result)
+        self.assertEqual(result.candidates[0].year, "2020")
+        self.assertEqual(result.candidates[0].via, "title")
+
+    async def test_title_timeout_can_recover_first_page_from_a_discovered_doi(self):
+        sparse = paper().model_copy(update={"source": PaperSource(publish_year=2020)})
+        first = paper().model_copy(update={"source": paper().source.model_copy(update={"pages": "19"})})
+        lookup = AsyncMock(side_effect=[TimeoutError(), [], [sparse], [first]])
+        result = await verify(parse_line(APA, 1), lookup)
+        lookup.assert_awaited_with("crossref", "doi", DOI)
+        self.assertEqual(result.verdict, "verified", result)
+        self.assertIn("last_page_unconfirmed", result.issues)
+        self.assertEqual(result.candidates[0].pages, "19")
+        self.assertEqual(set(result.candidates[0].sources), {"semanticscholar", "crossref"})
+
+    async def test_crossref_subtitle_and_small_caps_are_not_title_conflicts(self):
+        for main, subtitle in [("The evolution", ["of life on earth"]), ("The evolution of <scp>L</scp> ife on earth", [])]:
+            record = paper(main, raw={"subtitle": subtitle})
+            result = await verify(parse_line(APA + " " + DOI, 1), AsyncMock(return_value=[record]))
+            self.assertEqual(result.verdict, "verified", result)
+            self.assertNotIn("<scp>", result.candidates[0].title)
+
+    async def test_missing_last_page_is_not_a_confirmed_range_or_a_difference(self):
+        def pages(value):
+            return paper().model_copy(update={"source": paper().source.model_copy(update={"pages": value})})
+
+        ref = parse_line(APA.replace("19–24", "128-152"), 1)
+        for value in ("128", {"first_page": "128", "last_page": None}):
+            result = await verify(ref, AsyncMock(side_effect=[[pages(value)], [pages("128")], [pages(None)]]))
+            self.assertEqual(result.verdict, "verified", result)
+            self.assertIn("last_page_unconfirmed", result.issues)
+            item = result.candidates[0]
+            self.assertEqual(item.pages, "128")
+            self.assertIn("last_page", item.missing)
+            self.assertNotIn("pages", item.differences + item.matches)
+
+        for value, verdict in [("128-52", "verified"), ("128-151", "metadata_mismatch"), ("129", "metadata_mismatch")]:
+            result = await verify(ref, AsyncMock(side_effect=[[pages("128")], [pages(value)], []]))
+            self.assertEqual(result.verdict, verdict, result)
+            self.assertNotIn("last_page_unconfirmed", result.issues)
+            self.assertEqual("pages" in result.candidates[0].differences, verdict == "metadata_mismatch")
+
+        result = await verify(ref, AsyncMock(side_effect=[[pages("129")], [], []]))
+        self.assertEqual(result.verdict, "metadata_mismatch")
+
+        cited_doi = ref.model_copy(update={"doi": DOI})
+        foreign = pages("128-152").model_copy(update={"identifiers": PaperIdentifiers(doi="10.1234/other")})
+        result = await verify(cited_doi, AsyncMock(side_effect=[[pages("128")], [foreign], []]))
+        self.assertIn("last_page_unconfirmed", result.issues)
+        result = await verify(cited_doi, AsyncMock(side_effect=[[pages("128")], [pages("128-152")]]))
+        self.assertEqual((result.verdict, result.issues), ("verified", []))
+        self.assertEqual(result.candidates[0].field_sources["pages"], "openalex")
 
     async def test_conflicting_doi_preserves_both_papers(self):
         async def lookup(source, field, value):
             return [paper("Some entirely unrelated article", author="Other")] if field == "doi" else [paper(doi="10.1234/correct")]
-        result = await verify(parse_line(APA + " " + DOI, 1), lookup)
+        async with httpx.AsyncClient(transport=httpx.MockTransport(lambda _: httpx.Response(404))) as client:
+            result = await verify(parse_line(APA + " " + DOI, 1), lookup, doi_client=client)
+        self.assertEqual([d.doi for d in result.doi_checks], [DOI, "10.1234/correct"])
         self.assertEqual(result.verdict, "identifier_conflict")
         self.assertEqual([item.doi for item in result.candidates[:2]], [DOI, "10.1234/correct"])
 
@@ -495,6 +744,125 @@ class VerificationTests(unittest.IsolatedAsyncioTestCase):
 
 
 class ApiTests(unittest.TestCase):
+    def test_history_rollback_retains_full_rows_and_refuses_overwrites(self):
+        import sqlite3
+        from paperseek_community.verification_rollback import convert
+        item = asyncio.run(verify(parse_line(APA, 1), AsyncMock(return_value=[paper()])))
+        with sqlite3.connect(":memory:") as db:
+            db.execute("CREATE TABLE verification_rows(batch TEXT, number INTEGER, result TEXT)")
+            db.executemany("INSERT INTO verification_rows VALUES ('a',?,?)",
+                           [(i, item.model_dump_json()) for i in range(101)])
+            self.assertEqual(convert(db, False), 101)
+            projected = json.loads(db.execute("SELECT result FROM verification_rows LIMIT 1").fetchone()[0])
+            self.assertNotIn("web", projected)
+            self.assertNotIn("field_sources", projected["candidates"][0])
+            db.execute("SAVEPOINT trial")
+            db.execute("UPDATE verification_rows SET result='{}' WHERE number=100")
+            with self.assertRaises(ValueError):
+                convert(db, True)
+            db.execute("ROLLBACK TO trial")
+            self.assertEqual(convert(db, True), 101)
+            self.assertEqual(db.execute("SELECT DISTINCT result FROM verification_rows").fetchall(),
+                             [(item.model_dump_json(),)])
+
+    def test_web_retry_pins_connection_and_scope_and_never_searches_without_consent(self):
+        from datetime import UTC, datetime
+        from paperseek_core.verification.web import WebEvidence
+        module = "paperseek_community.api_routes.verification."
+        ref = parse_line(APA, 1)
+        item = asyncio.run(verify(ref, AsyncMock(return_value=[]))).model_copy(update={"verdict": "inconclusive"})
+        defaults = {"search": "original", "web_scope": "academic"}
+        route = dict(provider="tavily", model="search", base_url="https://example.org/v1")
+        evidence = WebEvidence(provider="tavily", model="search", checked_at=datetime.now(UTC), sources=[], calls=1)
+        calls = []
+
+        async def search(before, client, selected, key, lookup, **kwargs):
+            calls.append((before.web_selection.connection, kwargs["restricted"]))
+            return before.model_copy(update={"web": evidence})
+
+        base = "/api/v1/verification/"
+        with (TemporaryDirectory() as temp, TestClient(create_app(Path(temp) / "retry.db"),
+                base_url="http://localhost") as client,
+              patch(module + "WorkspaceSettingsStore.defaults", side_effect=lambda _: defaults.copy()),
+              patch(module + "WorkspaceSettingsStore.connection_secret", return_value=(route, "fake-private-key")),
+              patch(module + "verify", return_value=item), patch(module + "supplement", search)):
+            job = {"references": [ref.model_dump()], "use_web": True}
+
+            def run():
+                response = client.post(base + "jobs", json=job)
+                self.assertEqual(response.status_code, 202, response.text)
+                job["record_id"] = response.json()["id"]
+                for _ in range(100):
+                    batch = client.get(base + "history/" + job["record_id"]).json()
+                    if not batch["progress"] or not batch["progress"]["running"]:
+                        self.assertIsNone(batch["progress"])
+                        self.assertNotIn("fake-private-key", str(batch))
+                        return
+                    time.sleep(.02)
+                self.fail("Job did not finish")
+
+            run()
+            job.update(retry=True, use_web=False)
+            run()
+            run()
+            self.assertEqual(calls, [("original", True)])
+            defaults.update(search="another", web_scope="all")
+            job["use_web"] = True
+            run()
+            self.assertEqual(calls, [("original", True)] * 2)
+            route["base_url"] = "https://different.example.org"
+            self.assertEqual(client.post(base + "jobs", json=job).status_code, 409)
+            self.assertEqual(len(calls), 2)
+            job["confirm_web_change"] = True
+            run()
+            self.assertEqual(calls[-1], ("another", False))
+
+
+    def test_job_finishes_without_polling_and_pause_only_stops_pending_work(self):
+        import asyncio
+        import threading
+        import time
+
+        reached = threading.Event()
+        done = threading.Event()
+        calls = []
+
+        async def checking(ref, *_args, **_kwargs):
+            calls.append(ref.row)
+            if ref.row == 2 and calls.count(2) == 1:
+                reached.set()
+                await asyncio.sleep(30)
+            if ref.row == 3:
+                done.set()
+            return await verify(ref, AsyncMock(return_value=[paper()]))
+
+        path = "/api/v1/verification"
+        references = [parse_line(APA, n).model_copy(update={"raw": f"{n} {APA}"}).model_dump() for n in (1, 2, 3)]
+        references.append(dict(references[0], row=4))
+        with TemporaryDirectory() as temp, TestClient(create_app(Path(temp) / "jobs.db"),
+                base_url="http://localhost") as client, patch("paperseek_community.api_routes.verification.verify", checking):
+            payload = {"references": references}
+            started = client.post(path + "/jobs", json=payload)
+            self.assertEqual(started.status_code, 202, started.text)
+            payload["record_id"] = started.json()["id"]
+            url = path + "/history/" + payload["record_id"]
+            self.assertTrue(reached.wait(5))
+            self.assertEqual(client.get(url).json()["progress"]["active"], 2)
+            self.assertEqual(client.post(path + "/jobs", json=payload).status_code, 202)
+            self.assertEqual(client.post(url + "/pause").status_code, 204)
+            self.assertFalse(client.get(url).json()["progress"]["running"])
+            self.assertEqual(client.post(path + "/jobs", json=payload).status_code, 202)
+            self.assertTrue(done.wait(5))
+            for _ in range(50):
+                record = client.get(url).json()
+                if record["progress"] is None:
+                    break
+                time.sleep(.05)
+            self.assertIsNone(record["progress"])
+            self.assertTrue(all(row["result"] for row in record["rows"][:3]))
+            self.assertEqual(calls, [1, 2, 2, 3])
+
+
     def test_history_survives_restart_and_binds_results_to_the_imported_rows(self):
         history = "/api/v1/verification/history"
         check = "/api/v1/verification/check"
@@ -506,7 +874,8 @@ class ApiTests(unittest.TestCase):
                 record = client.post(history, json={"references": [reference, dict(reference, row=2)]}).json()
                 url = history + "/" + record["id"]
                 payload = {"record_id": record["id"], "reference": reference}
-                with patch("paperseek_community.api_routes.verification.create_lookup", return_value=AsyncMock(return_value=[paper()])) as lookup:
+                with (patch("paperseek_community.api_routes.verification.create_lookup", return_value=AsyncMock(return_value=[paper()])) as lookup,
+                  patch("paperseek_core.verification.engine.resolve_doi", return_value=("resolved", ""))):
                     self.assertEqual(client.post(check, json=dict(payload, use_model=True)).status_code, 404)
                     self.assertEqual(client.post(check, json=dict(payload, reference=dict(reference, raw="other"))).status_code, 404)
                     lookup.assert_not_called()
@@ -554,7 +923,8 @@ class ApiTests(unittest.TestCase):
 
     def test_preview_then_check(self):
         with TemporaryDirectory() as temp, TestClient(create_app(Path(temp) / "test.db"), base_url="http://localhost") as client:
-            with patch("paperseek_community.api_routes.verification.create_lookup", return_value=AsyncMock(return_value=[paper()])) as lookup:
+            with (patch("paperseek_community.api_routes.verification.create_lookup", return_value=AsyncMock(return_value=[paper()])) as lookup,
+                  patch("paperseek_core.verification.engine.resolve_doi", return_value=("resolved", ""))):
                 response = client.post("/api/v1/verification/preview?format=txt", content=APA.encode())
                 self.assertEqual(response.status_code, 200)
                 lookup.assert_not_called()
@@ -562,5 +932,6 @@ class ApiTests(unittest.TestCase):
                 result = client.post("/api/v1/verification/check", json=payload)
                 self.assertEqual(result.json()["verdict"], "verified")
                 self.assertNotIn("raw", result.json()["candidates"][0])
+                self.assertEqual(result.json()["doi_checks"][0]["origin"], "candidate")
             self.assertEqual(client.post("/api/v1/verification/preview?format=xlsx", content=b"broken").status_code, 422)
             self.assertEqual(client.post("/api/v1/verification/preview", content=b"." * (MAX_BYTES + 1)).status_code, 413)

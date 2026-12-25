@@ -9,11 +9,11 @@ PaperSeek Community bundles the search engine, Vue Web UI, local SQLite storage,
 Requires **Python 3.12 or newer**. The published wheel includes the prebuilt Web UI; Node.js is required only when building frontend source code. *(On Intel-based Macs, `cryptography` lacks prebuilt wheels and requires a Rust toolchain during `pip install`; Docker Compose avoids that build dependency.)*
 
 ```sh
-python -m pip install "paperseek==1.1.2"
+python -m pip install "paperseek==1.1.4"
 paperseek serve
 ```
 
-Open [http://127.0.0.1:8765](http://127.0.0.1:8765) and configure a model connection under **Settings → Model APIs**.
+Open [http://127.0.0.1:8765](http://127.0.0.1:8765) and configure a model connection under **Settings → Model service**.
 
 ### Install from a repository checkout
 
@@ -35,13 +35,13 @@ Clone the repository and start the service using `compose.yaml`:
 git clone https://github.com/paperseek/paperseek.git
 cd paperseek
 cp .env.example .env
-PAPERSEEK_VERSION=1.1.2 docker compose up -d
+PAPERSEEK_VERSION=1.1.4 docker compose up -d
 ```
 ```powershell [Windows PowerShell]
 git clone https://github.com/paperseek/paperseek.git
 cd paperseek
 Copy-Item .env.example .env
-$env:PAPERSEEK_VERSION = "1.1.2"
+$env:PAPERSEEK_VERSION = "1.1.4"
 docker compose up -d
 ```
 :::
@@ -109,10 +109,17 @@ For Docker Compose, set `PAPERSEEK_ALLOWED_HOSTS=papers.example.org` in `.env` a
 - Forward the original `Host` header (including any non-default port).
 - When terminating TLS at the proxy, forward `X-Forwarded-Proto: https` and configure Uvicorn's `FORWARDED_ALLOW_IPS` to trust the proxy address.
 
+## Optional tools for search attachment parsing {#attachment-tools}
+
+PaperSeek bundles `LiteParse` (native `PDFium` + `Tesseract` bindings) and pure-Python `.docx` / `.xlsx` readers, so digital PDFs, Word `.docx`, Excel `.xlsx`, and plain-text / bibliographic attachments parse with no extra system packages. Two optional system packages expand local format coverage without adding background processes or idle memory:
+
+- **`LibreOffice` (`soffice`):** Converts `.pptx`, `.ppt`, `.doc`, `.xls`, `.odt`, `.odp`, `.ods`, and `.rtf` attachments to PDF on demand inside an isolated temporary profile (for example, `apt-get install --no-install-recommends libreoffice-writer-nogui libreoffice-impress-nogui libreoffice-calc-nogui` on Debian/Ubuntu, or `brew install --cask libreoffice` on macOS). If `soffice` is installed outside `PATH` and standard system directories, set `PAPERSEEK_LIBREOFFICE_PATH`.
+- **Tesseract language data (`tessdata`):** Enables OCR for scanned image-only PDFs and uploaded screenshots (for example, `apt-get install --no-install-recommends tesseract-ocr-eng tesseract-ocr-chi-sim`). If `tessdata` lives in a custom directory, set `PAPERSEEK_TESSDATA_PATH`.
+
 ## Backups and restoration
 
 1. Stop `paperseek serve` (and any separate `paperseek worker` or Docker container) before copying files so pending SQLite writes complete cleanly.
 2. Copy the complete data directory (`~/.paperseek/` or the `paperseek-data` volume), keeping `paperseek.db`, `artifacts/`, and `credentials.master.key` together.
 3. Verify a restored backup in a separate path first by checking saved history, exports, and configured connections before replacing a production directory.
 
-Continue with the [Configuration reference](../reference/configuration.md) or [Upgrade to 1.1.2](upgrade.md).
+Continue with the [Configuration reference](../reference/configuration.md) or [Upgrade to 1.1.4](upgrade.md).

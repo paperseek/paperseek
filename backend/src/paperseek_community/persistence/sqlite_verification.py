@@ -38,6 +38,17 @@ class SQLiteVerificationStore(SQLiteRepositoryBase):
                 for citation, result in rows
             ])
 
+    def enable_assistance(self, identity):
+        with self._transaction() as db:
+            return db.execute(text("UPDATE verifications SET use_model=1 WHERE id=:id"), dict(id=identity)).rowcount
+
+    def result(self, identity, number):
+        from paperseek_core.verification.engine import VerificationResult
+        with self._transaction() as db:
+            value = db.scalar(text("SELECT result FROM verification_rows WHERE batch=:id AND number=:number"),
+                              dict(id=identity, number=number))
+            return VerificationResult.model_validate_json(value) if value else None
+
     def matches(self, identity, ref, use_model):
         with self._transaction() as db:
             citation = db.scalar(text("""SELECT citation FROM verification_rows JOIN verifications ON id=batch

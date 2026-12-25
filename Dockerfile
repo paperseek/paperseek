@@ -24,6 +24,7 @@ ENV PAPERSEEK_BUILD_COMMIT=${PAPERSEEK_BUILD_COMMIT} \
 WORKDIR /build/backend
 
 COPY backend/pyproject.toml backend/uv.lock backend/README.md backend/LICENSE backend/THIRD_PARTY_NOTICES.md ./
+COPY backend/THIRD_PARTY_LICENSES ./THIRD_PARTY_LICENSES
 RUN uv export --locked --no-dev --no-emit-project --format requirements.txt --output-file /requirements.txt
 
 COPY backend/setup.py ./
@@ -40,9 +41,9 @@ RUN uv build --wheel --out-dir /wheels
 FROM python:3.12.13-slim AS runtime
 
 LABEL org.opencontainers.image.title="PaperSeek Community" \
-      org.opencontainers.image.version="1.1.2" \
+      org.opencontainers.image.version="1.1.4" \
       org.opencontainers.image.source="https://github.com/paperseek/paperseek" \
-      org.opencontainers.image.ref.name="ghcr.io/paperseek/paperseek:1.1.2"
+      org.opencontainers.image.ref.name="ghcr.io/paperseek/paperseek:1.1.4"
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \

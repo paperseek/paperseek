@@ -4,12 +4,12 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "paperseek-mcp"
-version = "1.1.2"
+version = "1.1.4"
 description = "Model Context Protocol integration for PaperSeek"
 readme = "README.md"
 requires-python = ">=3.12"
 license = "Apache-2.0"
-license-files = ["LICENSE", "THIRD_PARTY_NOTICES.md"]
+license-files = ["LICENSE", "THIRD_PARTY_NOTICES.md", "THIRD_PARTY_LICENSES/*"]
 authors = [
     { name = "PaperSeek Development Team", email = "support@paperseek.app" },
 ]
@@ -28,7 +28,7 @@ classifiers = [
 ]
 dependencies = [
     "mcp==2.2.0",
-    "paperseek==1.1.2",
+    "paperseek==1.1.4",
 ]
 
 [project.urls]

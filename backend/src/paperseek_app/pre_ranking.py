@@ -7,8 +7,9 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from paperseek_app.configuration import (
-    DECISION_ROUTE_DEFAULTS, EMBEDDING_ROUTE_DEFAULTS, RERANKER_ROUTE_DEFAULTS,
-    PreRankingMode,
+    DECISION_ROUTE_DEFAULTS, EMBEDDING_ROUTE_DEFAULTS,
+    LEGACY_EMBEDDING_ROUTE_DEFAULTS, LEGACY_RERANKER_ROUTE_DEFAULTS,
+    RERANKER_ROUTE_DEFAULTS, PreRankingMode,
 )
 
 
@@ -28,7 +29,7 @@ class RerankerRouteInput(BaseModel):
 
 class DecisionRouteInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    provider: Literal["typesafe", "siliconflow"] = "typesafe"
+    provider: Literal["openrouter", "typesafe", "siliconflow", "dashscope", "openai", "google", "nvidia", "ollama", "custom"] = "openrouter"
     model: str = Field(default="", max_length=256)
     base_url: str = Field(default="", max_length=2048)
 
@@ -65,11 +66,12 @@ def resolve_retrieval_route(retrieval: Mapping) -> dict:
     if mode == "local_fusion":
         return resolved
     kinds = ("decision",) if mode == "decision" else ("embedding", "reranker")
-    tables = {"embedding": EMBEDDING_ROUTE_DEFAULTS, "reranker": RERANKER_ROUTE_DEFAULTS,
+    tables = {"embedding": LEGACY_EMBEDDING_ROUTE_DEFAULTS | EMBEDDING_ROUTE_DEFAULTS,
+              "reranker": LEGACY_RERANKER_ROUTE_DEFAULTS | RERANKER_ROUTE_DEFAULTS,
               "decision": DECISION_ROUTE_DEFAULTS}
     for kind in kinds:
         requested = dict(retrieval.get(kind) or {})
-        default_provider = {"decision": "typesafe", "embedding": "local", "reranker": ""}[kind]
+        default_provider = {"decision": "openrouter", "embedding": "local", "reranker": ""}[kind]
         provider = str(requested.get("provider") or default_provider).strip().lower()
         if provider not in tables[kind]:
             raise ValueError(f"The {kind} provider is not supported.")
