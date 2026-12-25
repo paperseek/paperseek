@@ -99,6 +99,31 @@ test("verification displays and exports the issue and online years separately", 
   expect(csv.trim()).toMatch(/"2024","2023"$/);
 });
 
+test("a merged record with only the first page never marks the cited range as different", async ({ page }) => {
+  await open(page, "/verification");
+  const reference = { row: 1, raw: "Cohen (1990) 128-152", year: "1990", pages: "128-152" };
+  await page.route("**/verification/preview?*", route => route.fulfill({
+    json: { references: [reference], columns: [], sheets: [] },
+  }));
+  await page.route("**/verification/check", route => route.fulfill({ json: {
+    reference, verdict: "verified", model: "off", issues: ["last_page_unconfirmed"], checks: [],
+    candidates: [{ source: "openalex", sources: ["openalex", "crossref"], via: "title", year: "1990",
+      pages: "128", missing: ["last_page"], differences: [], field_sources: { year: "crossref", pages: "openalex" } }],
+  } }));
+  await page.getByRole("textbox", { name: /每行一条/ }).fill(reference.raw);
+  await page.getByRole("button", { name: "预览引文" }).click();
+  await page.getByRole("button", { name: "开始核验" }).click();
+  await expect(page.locator("summary")).toContainText("已核实 · 尾页未确认");
+  await page.locator("summary").click();
+  await expect(page.locator(".candidate strong")).toContainText("OpenAlex + Crossref");
+  await expect(page.locator(".comparison")).toContainText("1990 · Crossref");
+  await expect(page.locator(".comparison")).toContainText("128 · 起始页一致，尾页未确认 · OpenAlex");
+  await expect(page.locator(".comparison .failure")).toHaveCount(0);
+  const exported = page.waitForEvent("download");
+  await page.getByRole("button", { name: "导出 CSV" }).click();
+  expect(await readFile(await (await exported).path(), "utf8")).toContain("last_page_unconfirmed");
+});
+
 test("sheet and column selection re-preview the original file in English", async ({ page }) => {
   await open(page, "/verification", undefined, "en");
   await expect(page.locator(".hdr h1")).toHaveText("Reference Verification");

@@ -216,6 +216,10 @@ export interface components {
         "authors" : string;
         "differences" : Array<string>;
         "doi" : string;
+        "field_sources"?: {
+        [key: string]: string;
+      };
+        "has_issue_year"?: boolean;
         "issue" : string;
         "link" : string;
         "matches" : Array<string>;
@@ -225,6 +229,7 @@ export interface components {
         "pmid" : string;
         "similarity" : number;
         "source" : string;
+        "sources"?: Array<string>;
         "title" : string;
         "venue" : string;
         "via" : "doi" | "arxiv" | "pmid" | "title";

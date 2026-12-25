@@ -9,7 +9,7 @@ from typing import Literal
 from paperseek_core.models import CoreModel
 from paperseek_core.ports import LLMPort
 from .lookup import FieldName, Lookup, MissingKey
-from .match import CJK, Evidence, ambiguous, compare, distinctive, normalized, same_wording, strong_match
+from .match import CJK, Evidence, ambiguous, combine_doi, compare, distinctive, normalized, same_wording, strong_match
 from .parse import ARXIV, DOI, Reference, assist, doi_value
 
 VERIFICATION_BUDGET = 35.0
@@ -105,18 +105,33 @@ async def verify(ref: Reference, lookup: Lookup, *, use_model: bool = False, llm
     def rank(item: Evidence) -> tuple[bool, int, float, int]:
         return strong_match(item), len(pending.intersection(item.matches)), item.similarity, len(item.matches)
 
+    def by_doi(records: list[Evidence]) -> list[Evidence]:
+        groups: dict[str, list[Evidence]] = {}
+        separate = []
+        for item in sorted(records, key=rank, reverse=True):
+            if DOI.fullmatch(item.doi):
+                groups.setdefault(item.doi, []).append(item)
+            else:
+                separate.append(item)
+        return separate + [combine_doi(group) for group in groups.values()]
+
     def finish(verdict: Verdict, *reasons: str) -> VerificationResult:
         ranked = sorted(candidates, key=rank, reverse=True)
+        shown = identifiers + ranked[:3]
+        if verdict in {"verified", "metadata_mismatch"}:
+            shown = identifiers + ranked[:1]
+            if any("last_page" in item.missing for item in shown):
+                issues.append("last_page_unconfirmed")
         model: ModelStatus = judgment if judgment != "off" else parsing
         if parsing == "assisted" or judgment == "assisted":
             model = "assisted"
         if verdict == "inconclusive" and any("authors" in item.missing for item in identifiers + ranked[:1]):
             issues.append("authors_unconfirmed")
-        if any(item.assisted for item in identifiers + ranked[:3]):
+        if any(item.assisted for item in shown):
             issues.append("model_matched")
         return VerificationResult(reference=ref, verdict=verdict, checks=checks, model=model,
                                   parsing_model=parsing, wording_model=judgment,
-                                  issues=list(dict.fromkeys([*issues, *reasons])), candidates=identifiers + ranked[:3])
+                                  issues=list(dict.fromkeys([*issues, *reasons])), candidates=shown)
 
     wording: dict[tuple[str, str], bool] = {}
 
@@ -210,6 +225,18 @@ async def verify(ref: Reference, lookup: Lookup, *, use_model: bool = False, llm
     if conflict:
         issues.append("different_records")
     elif identifiers and all(strong_match(item) for item in identifiers) and not unresolved:
+        for index, item in enumerate(identifiers):
+            if "last_page" not in item.missing or not DOI.fullmatch(item.doi):
+                continue
+            group = [item]
+            for source in title_sources(ref):
+                if source == item.source:
+                    continue
+                found = await search(source, "title", ref.title)
+                group.extend(hit for hit in found if hit.doi == item.doi)
+                identifiers[index] = combine_doi(group)
+                if "last_page" not in identifiers[index].missing:
+                    break
         confirmed_ids = {item.via for item in identifiers}
         if any(set(item.differences) - confirmed_ids for item in identifiers):
             return finish("metadata_mismatch", "fields_differ")
@@ -218,16 +245,34 @@ async def verify(ref: Reference, lookup: Lookup, *, use_model: bool = False, llm
         return finish("verified")
 
     if has_title:
+        hits: list[Evidence] = []
+        tried_doi = False
         for source in title_sources(ref):
-            found = await search(source, "title", ref.title)
-            candidates.extend(found)
+            hits.extend(await search(source, "title", ref.title))
+            candidates = by_doi(hits)
             strong = [item for item in candidates if strong_match(item)]
             if strong and not ambiguous(strong):
                 best = max(strong, key=rank)
+                # A title search can miss a split subtitle. Resolve the discovered DOI once
+                # if an index reports a different year for a citation with issue details.
+                if (not tried_doi and not ref.doi and not conflict and "year" in best.differences
+                        and (ref.volume or ref.issue or ref.pages) and not best.has_issue_year
+                        and DOI.fullmatch(best.doi) and not {".", ".."}.intersection(best.doi.split("/"))
+                        and any(check.source == "crossref" for check in checks)
+                        and not any(hit.source == "crossref" and hit.doi == best.doi for hit in hits)):
+                    tried_doi = True
+                    extra = await search("crossref", "doi", best.doi)
+                    if extra and extra[0].doi == best.doi:
+                        # The user supplied a title. Keep the stricter title matching threshold.
+                        hits.append(extra[0].model_copy(update={"via": "title"}))
+                        candidates = by_doi(hits)
+                        best = next(item for item in candidates if item.doi == best.doi)
+                        if not strong_match(best):
+                            continue
                 # A later index listing only the online year must not erase a known issue date.
                 online_only_difference = best.differences == ["year"] and ref.year == best.online_year
                 if (pending.issubset(best.matches) and (not best.differences or online_only_difference)
-                        and not {"authors", "year"}.intersection(best.missing)):
+                        and not {"authors", "year", "last_page"}.intersection(best.missing)):
                     break
     if conflict:
         return finish("identifier_conflict")

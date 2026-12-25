@@ -152,7 +152,9 @@ function edit(row: Row) {
           <summary>
             <span class="muted">#{{ row.citation.row }}</span>
             <span class="headline">{{ row.result?.reference.title || row.citation.title || row.citation.raw }}</span>
-            <span class="status" :class="state(row)">{{ message(state(row)) }}</span>
+            <span class="status" :class="state(row)">
+              {{ message(state(row)) }}<template v-if="row.result?.issues.includes('last_page_unconfirmed')"> · {{ message('last_page_unconfirmed') }}</template>
+            </span>
           </summary>
           <div class="body stack">
             <p class="raw">{{ row.citation.raw }}</p>
@@ -168,7 +170,7 @@ function edit(row: Row) {
               </div>
               <article v-for="(item, index) in row.result.candidates" :key="index" class="candidate">
                 <div class="row spread">
-                  <strong>{{ sources[item.source] }} · {{ message(item.via) }}</strong>
+                  <strong>{{ item.sources?.length ? item.sources.map(key => sources[key]).join(" + ") : sources[item.source] }} · {{ message(item.via) }}</strong>
                   <a v-if="item.link" :href="item.link" target="_blank" rel="noopener noreferrer">{{ message('sourceLink') }} ↗</a>
                 </div>
                 <div class="comparison">
@@ -177,11 +179,17 @@ function edit(row: Row) {
                     <template v-if="row.result.reference[field] || item[field]">
                       <span :class="item.differences.includes(field) ? 'failure' : 'muted'">{{ message(field) }}{{ item.differences.includes(field) ? ' ≠' : '' }}</span>
                       <span>{{ row.result.reference[field] || '—' }}</span>
-                      <span v-if="field === 'year' && item.online_year && item.online_year !== item.year">
-                        {{ message("issueYear") }} {{ item.year }}
-                        <br /><small class="muted">{{ message("onlineYear") }} {{ item.online_year }}</small>
+                      <span>
+                        <template v-if="field === 'year' && item.online_year && item.online_year !== item.year">
+                          {{ message("issueYear") }} {{ item.year }}
+                          <br /><small class="muted">{{ message("onlineYear") }} {{ item.online_year }}</small>
+                        </template>
+                        <template v-else>{{ item[field] || '—' }}</template>
+                        <small v-if="item.missing?.includes(field)" class="muted"> · {{ message('unconfirmed') }}</small>
+                        <small v-if="field === 'pages' && item.missing?.includes('last_page')" class="muted"> · {{ message('firstPageOnly') }}</small>
+                        <small v-if="item.assisted?.includes(field)" class="muted"> · {{ message('assisted') }}</small>
+                        <small v-if="item.field_sources?.[field] && (field === 'year' || field === 'pages')" class="muted"> · {{ sources[item.field_sources[field]] }}</small>
                       </span>
-                      <span v-else>{{ item[field] || '—' }}<small v-if="item.missing?.includes(field)" class="muted"> · {{ message('unconfirmed') }}</small><small v-if="item.assisted?.includes(field)" class="muted"> · {{ message('assisted') }}</small></span>
                     </template>
                   </template>
                 </div>

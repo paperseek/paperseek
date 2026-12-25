@@ -29,6 +29,10 @@ Choose **Start verification**. PaperSeek checks identifiers with Crossref, DataC
 | Inconclusive | Review incomplete author lists, ambiguous records and unavailable sources before retrying. |
 | Could not parse | Check the format or enter the title and identifiers manually. |
 
+Records with the same DOI are combined. Expand a result to see the sources and which one supplied the year and pages. A similar title alone cannot link two records.
+
+If you cite 128–152 and only page 128 is available, the result says “First page matches, last page unconfirmed”. A complete range for the same DOI can confirm the end page. A different first page or an explicitly different last page still counts as a discrepancy.
+
 For journal articles, check the year of the assigned issue first. If an article appeared online in 2023 and in an issue in 2024, a citation with a volume, issue or page range should use 2024. Without those details, a documented online year can also match. Expand the record to see both years when they differ. If only the online year is available, it is used. CSV keeps the cited year and adds separate candidate and online years.
 
 Use “et al.” or “等” to indicate an abbreviated author list. A source that flags its own list as truncated leaves authors unconfirmed. With optional model assistance enabled, the default search model receives difficult citations for field extraction. When a record's title agrees but its authors or venue are written differently, the model also judges whether both wordings name the same people or venue. Fields settled this way are marked **Matched by AI**. Records always come from the sources, never from the model.

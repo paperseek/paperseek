@@ -457,6 +457,77 @@ class VerificationTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result.verdict, "verified", result)
         self.assertEqual((result.candidates[0].year, result.candidates[0].online_year), ("2020", "2019"))
 
+    async def test_issue_year_combines_with_complete_title_before_ranking(self):
+        partial = paper("The evolution", doi=DOI.upper(), raw={
+            "published-print": {"date-parts": [[2020]]}, "published-online": {"date-parts": [[2019]]},
+        })
+        early = paper(doi="https://doi.org/" + DOI, year=2019)
+        unrelated = paper("Unrelated work", doi="10.1234/different", year=2018)
+        result = await verify(parse_line(APA, 1), AsyncMock(side_effect=[[partial, unrelated], [early], []]))
+        self.assertEqual(result.verdict, "verified", result)
+        self.assertEqual(len(result.candidates), 1)
+        best = result.candidates[0]
+        self.assertEqual((best.doi, best.title, best.year, best.online_year), (DOI, TITLE, "2020", "2019"))
+        self.assertEqual(set(best.sources), {"openalex", "crossref"})
+        self.assertEqual(best.field_sources["year"], "crossref")
+        self.assertIn("year", best.matches)
+        self.assertNotIn("year", best.differences)
+
+        # Neither an unrelated DOI nor a similar title with no DOI supplies an issue year.
+        for other in ("10.1234/different", ""):
+            foreign = partial.model_copy(update={"identifiers": PaperIdentifiers(doi=other)})
+            result = await verify(parse_line(APA, 1), AsyncMock(side_effect=[[foreign], [early], []]))
+            self.assertEqual(result.verdict, "metadata_mismatch")
+            self.assertEqual(result.candidates[0].year, "2019")
+
+    async def test_discovered_doi_can_recover_an_issue_year_when_crossref_title_misses(self):
+        issue = paper("The evolution", raw={"published-print": {"date-parts": [[2020]]},
+                                           "published-online": {"date-parts": [[2019]]}})
+        lookup = AsyncMock(side_effect=[[], [paper(year=2019)], [issue]])
+        result = await verify(parse_line(APA, 1), lookup)
+        lookup.assert_awaited_with("crossref", "doi", DOI)
+        self.assertEqual(result.verdict, "verified", result)
+        self.assertEqual(result.candidates[0].year, "2020")
+        self.assertEqual(result.candidates[0].via, "title")
+
+    async def test_crossref_subtitle_and_small_caps_are_not_title_conflicts(self):
+        for main, subtitle in [("The evolution", ["of life on earth"]), ("The evolution of <scp>L</scp> ife on earth", [])]:
+            record = paper(main, raw={"subtitle": subtitle})
+            result = await verify(parse_line(APA + " " + DOI, 1), AsyncMock(return_value=[record]))
+            self.assertEqual(result.verdict, "verified", result)
+            self.assertNotIn("<scp>", result.candidates[0].title)
+
+    async def test_missing_last_page_is_not_a_confirmed_range_or_a_difference(self):
+        def pages(value):
+            return paper().model_copy(update={"source": paper().source.model_copy(update={"pages": value})})
+
+        ref = parse_line(APA.replace("19–24", "128-152"), 1)
+        for value in ("128", {"first_page": "128", "last_page": None}):
+            result = await verify(ref, AsyncMock(side_effect=[[pages(value)], [pages("128")], [pages(None)]]))
+            self.assertEqual(result.verdict, "verified", result)
+            self.assertIn("last_page_unconfirmed", result.issues)
+            item = result.candidates[0]
+            self.assertEqual(item.pages, "128")
+            self.assertIn("last_page", item.missing)
+            self.assertNotIn("pages", item.differences + item.matches)
+
+        for value, verdict in [("128-52", "verified"), ("128-151", "metadata_mismatch"), ("129", "metadata_mismatch")]:
+            result = await verify(ref, AsyncMock(side_effect=[[pages("128")], [pages(value)], []]))
+            self.assertEqual(result.verdict, verdict, result)
+            self.assertNotIn("last_page_unconfirmed", result.issues)
+            self.assertEqual("pages" in result.candidates[0].differences, verdict == "metadata_mismatch")
+
+        result = await verify(ref, AsyncMock(side_effect=[[pages("129")], [], []]))
+        self.assertEqual(result.verdict, "metadata_mismatch")
+
+        cited_doi = ref.model_copy(update={"doi": DOI})
+        foreign = pages("128-152").model_copy(update={"identifiers": PaperIdentifiers(doi="10.1234/other")})
+        result = await verify(cited_doi, AsyncMock(side_effect=[[pages("128")], [foreign], []]))
+        self.assertIn("last_page_unconfirmed", result.issues)
+        result = await verify(cited_doi, AsyncMock(side_effect=[[pages("128")], [pages("128-152")]]))
+        self.assertEqual((result.verdict, result.issues), ("verified", []))
+        self.assertEqual(result.candidates[0].field_sources["pages"], "openalex")
+
     async def test_conflicting_doi_preserves_both_papers(self):
         async def lookup(source, field, value):
             return [paper("Some entirely unrelated article", author="Other")] if field == "doi" else [paper(doi="10.1234/correct")]

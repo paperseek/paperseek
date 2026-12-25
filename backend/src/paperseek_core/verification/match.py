@@ -25,6 +25,9 @@ class Evidence(CoreModel):
     authors: str
     year: str
     online_year: str = ""
+    has_issue_year: bool = False
+    sources: list[str] = []
+    field_sources: dict[str, str] = {}
     venue: str
     doi: str
     arxiv: str
@@ -178,6 +181,8 @@ def _venue_agrees(cited: str, venue: str) -> bool:
 
 def _pages(value: object) -> str:
     if isinstance(value, dict):
+        if not value.get("first_page"):
+            return ""
         return "-".join(str(value[key]) for key in ("first_page", "last_page") if value.get(key))
     return str(value) if isinstance(value, (int, str)) else ""
 
@@ -217,20 +222,34 @@ def compare(ref: Reference, record: PaperRecord, source: str, via: FieldName) ->
     publication = record.source or PaperSource()
     authors = [author.display_name.strip() for author in record.names.authors if author.display_name.strip()] if record.names else []
     title = clean(unescape(re.sub(r"</?(?:[a-z]+:)?(?:i|b|sub|sup|italic|bold)>", "", record.title, flags=re.I)))
+    if source == "crossref":
+        # Crossref may deposit a subtitle separately or wrap a single initial in small caps.
+        title = re.sub(r"<scp>([A-Z])</scp>\s*(?=[a-z])", r"\1", title)
+        title = re.sub(r"</?scp>", "", title, flags=re.I)
+        subtitles = record.raw.get("subtitle")
+        if subtitles and isinstance(subtitles, list) and normalized(title) != normalized(ref.title):
+            subtitle = clean(unescape(str(subtitles[0] or "")))
+            if subtitle and not normalized(title).endswith(normalized(subtitle)):
+                title = f"{title.rstrip(':')}: {subtitle}"
     if title in {identifiers.doi, identifiers.pmid}:
         title = ""
     year = str(publication.publish_year or "")
     online_year = ""
+    has_issue_year = False
     if source == "crossref":
         issue = record.raw.get("journal-issue")
         issue = issue if isinstance(issue, dict) else {}
         # Crossref's issued date can be the online-first date, even for a later issue.
-        year = str(crossref_year(issue.get("published-print")) or crossref_year(record.raw.get("published-print"))
-                   or crossref_year(issue.get("published-online")) or year)
+        assigned = (crossref_year(issue.get("published-print")) or crossref_year(record.raw.get("published-print"))
+                    or crossref_year(issue.get("published-online")))
+        year = str(assigned or year)
         online_year = str(crossref_year(record.raw.get("published-online")) or "")
+        has_issue_year = bool(assigned or (year and online_year and year != online_year))
     elif source == "pubmed":
         online_year = year_of(str(record.raw.get("epubdate") or ""))
-        year = year_of(str(record.raw.get("pubdate") or "")) or year
+        pubdate = year_of(str(record.raw.get("pubdate") or ""))
+        year = pubdate or year
+        has_issue_year = bool(pubdate and (publication.volume or publication.issue))
     year = year or online_year
     cited_title, found_title = normalized(ref.title), normalized(title)
     similarity = SequenceMatcher(None, cited_title[:512], found_title[:512]).ratio() if cited_title and found_title else 0
@@ -267,11 +286,48 @@ def compare(ref: Reference, record: PaperRecord, source: str, via: FieldName) ->
             same = cited.lower() in (observed.lower(), re.sub(r"v\d+$", "", observed.lower()))
         elif name == "pages":
             found = _page_range(observed)
-            same = _page_range(cited) in (found, found.split("-")[0])  # Some styles cite only the first page.
+            requested = _page_range(cited)
+            if "-" not in found and requested.startswith(found + "-"):
+                missing.append("last_page")
+                continue
+            same = requested in (found, found.split("-")[0])  # Some styles cite only the first page.
         (matches if same else differences).append(name)
-    item = Evidence(source=source, via=via, online_year=online_year, similarity=round(similarity, 4), matches=matches, differences=differences,
+    item = Evidence(source=source, via=via, online_year=online_year, has_issue_year=has_issue_year,
+                    similarity=round(similarity, 4), matches=matches, differences=differences,
                     missing=missing, link=_link(record, identifiers, via), **fields)
     return Comparison(item, author_wording)
+
+
+def combine_doi(group: list[Evidence]) -> Evidence:
+    """Keep the strongest identification, but prefer explicit publication and pagination evidence."""
+    base = group[0]
+    if len(group) == 1:
+        return base
+    donors: dict[str, Evidence] = {}
+    for field in ("title", "authors", "venue", "volume", "issue"):
+        donors[field] = next((item for item in group if getattr(item, field) and field not in item.missing), base)
+    dated = next((item for item in group if item.has_issue_year), None)
+    donors["year"] = dated or next((item for item in group if item.year), base)
+
+    # A complete range can confirm or contradict the cited end. Never infer it from the citation.
+    pages = [item for item in group if item.pages]
+    full = [item for item in pages if "-" in _page_range(item.pages)]
+    conflict = next((item for item in pages if "pages" in item.differences), None)
+    donors["pages"] = conflict or (full or pages or [base])[0]
+
+    # Carry each field's comparison with its value, including the partial-page marker.
+    updates: dict[str, object] = {field: getattr(item, field) for field, item in donors.items()}
+    updates["has_issue_year"] = donors["year"].has_issue_year
+    updates["online_year"] = donors["year"].online_year or next((item.online_year for item in group if item.online_year), "")
+    updates["sources"] = list(dict.fromkeys(item.source for item in group))
+    updates["field_sources"] = {field: item.source for field, item in donors.items() if getattr(item, field)}
+    for attr in ("matches", "differences", "missing", "assisted"):
+        values = [field for field in getattr(base, attr) if field not in donors and field != "last_page"]
+        values.extend(field for field, item in donors.items() if field in getattr(item, attr))
+        if attr == "missing" and "last_page" in donors["pages"].missing:
+            values.append("last_page")
+        updates[attr] = values
+    return base.model_copy(update=updates)
 
 
 async def same_wording(pairs: dict[str, tuple[str, str]], llm: LLMPort) -> set[str] | None:

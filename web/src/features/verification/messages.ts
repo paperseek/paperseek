@@ -41,6 +41,8 @@ const labels: Record<string, [string, string]> = {
   filter: ["筛选结果", "Filter results"],
   invalidCheck: ["引文信息格式有误，请修改后重试。", "Check the citation fields and retry."],
   authors_unconfirmed: ["作者名单未确认", "Author list unconfirmed"],
+  last_page_unconfirmed: ["尾页未确认", "Last page unconfirmed"],
+  firstPageOnly: ["起始页一致，尾页未确认", "First page matches, last page unconfirmed"],
   issueYear: ["卷期年", "Issue year"],
   onlineYear: ["在线发表", "Published online"],
   unconfirmed: ["未确认", "Unconfirmed"],
