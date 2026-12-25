@@ -332,3 +332,48 @@ test("dual-site providers isolate China and International endpoints, draft keys,
   await expect(enSheet.getByRole("radio", { name: "International" })).toBeChecked();
   await expect(enSheet).toContainText("api.moonshot.ai");
 });
+
+test("dialogs ignore inner-padding or drag-selection releases, dirty sheets block backdrop close, base URLs auto-trim, and onboarding returns to search", async ({ page }) => {
+  const state = createState();
+  state.connections = [];
+  state.defaults.search_llm = "";
+  await open(page, "/search", state);
+  await page.getByLabel("研究问题").fill("Agentic citation verification");
+  await page.getByRole("link", { name: "添加连接" }).click();
+
+  const sheet = page.getByRole("dialog", { name: "添加连接" });
+  await expect(sheet).toBeVisible();
+  await sheet.locator("summary").click();
+  const urlInput = sheet.locator("#connection-url");
+  await urlInput.fill("https://api.openai.com/v1/chat/completions");
+  await urlInput.blur();
+  await expect(urlInput).toHaveValue("https://api.openai.com/v1");
+
+  // Once dirty, clicking the backdrop outside does not dismiss the sheet.
+  await sheet.locator("#connection-key").fill("sk-first-onboarding-key");
+  await page.mouse.click(24, 24);
+  await expect(sheet).toBeVisible();
+
+  // Dragging from inside an input out onto the backdrop also never closes the sheet.
+  const inputBox = (await sheet.locator("#connection-model").boundingBox())!;
+  await page.mouse.move(inputBox.x + 20, inputBox.y + 10);
+  await page.mouse.down();
+  await page.mouse.move(24, 24);
+  await page.mouse.up();
+  await expect(sheet).toBeVisible();
+
+  // Saving the very first LLM from onboarding returns smoothly to /search with the draft intact.
+  await sheet.getByRole("button", { name: "保存" }).click();
+  await expect(page).toHaveURL(/\/search$/);
+  await expect(page.getByLabel("研究问题")).toHaveValue("Agentic citation verification");
+  await expect(page.getByRole("button", { name: "开始检索" })).toBeEnabled();
+
+  // Clicking inside a modal dialog's 24px inner padding margin does not dismiss it.
+  await page.goto("/settings/general");
+  await page.getByRole("button", { name: "清空密钥" }).click();
+  const dialog = page.getByRole("dialog", { name: "清空全部已保存的密钥？" });
+  await expect(dialog).toBeVisible();
+  const dlgBox = (await dialog.boundingBox())!;
+  await page.mouse.click(dlgBox.x + 8, dlgBox.y + 8);
+  await expect(dialog).toBeVisible();
+});

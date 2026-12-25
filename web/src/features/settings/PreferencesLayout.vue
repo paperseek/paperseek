@@ -4,6 +4,7 @@ import { useRoute } from "vue-router";
 import Icon from "../../components/Icon.vue";
 import UiSelect from "../../components/UiSelect.vue";
 import { useLocale } from "../../locales";
+import { useTheme, type ThemeMode } from "../../locales/theme";
 import { useUi } from "../../locales/ui";
 import { setHeader } from "../workspace/state";
 import { sections, rememberSection } from "./navigation";
@@ -14,9 +15,12 @@ defineProps<{ connectionCount?: number }>();
 const route = useRoute();
 const u = useUi();
 const { language, setLanguage } = useLocale();
+const { theme, setTheme } = useTheme();
 const section = computed(() => sections.find(item => item === route.params.section) || "general");
 const usable = computed(() => workspaceSettings.sources.filter(item => item.usable).length);
 const languageValue = computed({ get: () => language.value, set: (value: "zh" | "en") => setLanguage(value) });
+const themeValue = computed({ get: () => theme.value, set: (value: ThemeMode) => setTheme(value) });
+const themeOptions = computed(() => (["system", "light", "dark"] as const).map((value) => ({ value, label: u(`theme_${value}`) })));
 watch(section, rememberSection, { immediate: true });
 watchEffect(() => setHeader(u("settings")));
 onMounted(() => void loadSettings(true));
@@ -45,6 +49,10 @@ onMounted(() => void loadSettings(true));
           <div class="setrow">
             <div class="stack"><h2 class="sm medium">{{ u("language") }}</h2><p class="help">{{ u("generalDesc") }}</p></div>
             <UiSelect v-model="languageValue" :options="[{ value: 'zh', label: '简体中文' }, { value: 'en', label: 'English' }]" :label="u('language')" size="sm" />
+          </div>
+          <div class="setrow">
+            <div class="stack"><div class="sm medium">{{ u("appearance") }}</div><p class="help">{{ u("appearanceDesc") }}</p></div>
+            <UiSelect v-model="themeValue" :options="themeOptions" :label="u('appearance')" size="sm" />
           </div>
         </div>
       </section>

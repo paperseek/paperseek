@@ -80,7 +80,8 @@ test("preview keeps duplicates, verifies each unique citation once, and exports 
   await expect(page.getByText("与第 1 行重复")).toBeVisible();
   await expect(page.getByRole("link", { name: "查看来源" })).toHaveAttribute("href", "https://doi.org/" + raw);
   const exported = page.waitForEvent("download");
-  await page.getByRole("button", { name: "导出 CSV" }).click();
+  await page.getByRole("button", { name: "导出" }).click();
+  await page.getByRole("menuitem", { name: "导出 CSV" }).click();
   expect((await exported).suggestedFilename()).toMatch(/verification\.csv$/);
   await page.setViewportSize({ width: 375, height: 780 });
   expect(await noHorizontalOverflow(page)).toBe(true);
@@ -110,7 +111,8 @@ test("verification displays and exports the issue and online years separately", 
   await expect(comparison).toContainText("在线发表 2023");
   await expect(comparison.locator(".failure")).toContainText("年份");
   const exported = page.waitForEvent("download");
-  await page.getByRole("button", { name: "导出 CSV" }).click();
+  await page.getByRole("button", { name: "导出" }).click();
+  await page.getByRole("menuitem", { name: "导出 CSV" }).click();
   const csv = await readFile(await (await exported).path(), "utf8");
   expect(csv).toContain('"candidate_year","online_year"');
   expect(csv.trim()).toContain('"2024","2023","candidate:10.1234/example:resolved:false"');
@@ -137,7 +139,8 @@ test("a merged record with only the first page never marks the cited range as di
   await expect(page.locator(".comparison")).toContainText("128 · 起始页一致，尾页未确认 · OpenAlex");
   await expect(page.locator(".comparison .failure")).toHaveCount(0);
   const exported = page.waitForEvent("download");
-  await page.getByRole("button", { name: "导出 CSV" }).click();
+  await page.getByRole("button", { name: "导出" }).click();
+  await page.getByRole("menuitem", { name: "导出 CSV" }).click();
   expect(await readFile(await (await exported).path(), "utf8")).toContain("last_page_unconfirmed");
 });
 
@@ -153,8 +156,10 @@ test("sheet and column selection re-preview the original file in English", async
   await page.locator('input[type="file"]').setInputFiles({ name: "input.xlsx", mimeType: "application/octet-stream", buffer: Buffer.from("fixture") });
   await expect(page.locator('input[type="file"]')).toHaveValue("");  // The same file can be chosen again after Remove.
   await page.getByRole("button", { name: "Preview references" }).click();
-  await page.getByRole("combobox", { name: /Sheet/ }).selectOption("1");
-  await page.getByRole("combobox", { name: /Citation column/ }).selectOption("1");
+  await page.getByRole("combobox", { name: "Sheet" }).click();
+  await page.getByRole("option", { name: "B", exact: true }).click();
+  await page.getByRole("combobox", { name: "Citation column" }).click();
+  await page.getByRole("option", { name: "2 · Ref" }).click();
   await expect.poll(() => seen).toEqual(["xlsx/0/-1", "xlsx/1/-1", "xlsx/1/1"]);
   await page.locator("summary").click();
   await page.getByLabel("Title", { exact: true }).fill("A corrected title");
@@ -372,4 +377,84 @@ test("reopening a finished batch requires web consent and confirms a changed ser
   await page.getByText("确认使用当前服务").click();
   await expect(page.getByText("重试未完成项")).toBeEnabled();
   expect(requests).toEqual([[false, false], [true, false], [true, true]]);
+});
+
+test("legend pills filter rows, expand review items, and export verified-only vs all BibTeX cleanly", async ({ page }) => {
+  await open(page, "/verification");
+  const ref1 = { row: 1, raw: "10.1038/nature14539", doi: "10.1038/nature14539" };
+  const ref2 = { row: 2, raw: "Smith (2022). Sample study. J. Test.", title: "Sample study", authors: "John Smith", year: "2022", venue: "J. Test." };
+  const ref3 = { row: 3, raw: "Ghost paper (2099)", title: "Ghost paper", year: "2099" };
+  await page.route("**/verification/preview?*", route => route.fulfill({
+    json: { references: [ref1, ref2, ref3], columns: [], sheets: [] },
+  }));
+  await mockJob(page, () => ({
+    rows: [
+      {
+        citation: ref1,
+        result: {
+          reference: ref1, verdict: "identifier_only", model: "off", issues: ["identifier_only"], checks: [],
+          candidates: [{
+            title: "Deep learning", authors: "Yann LeCun, Yoshua Bengio, Geoffrey Hinton", year: "2015",
+            venue: "Nature", volume: "521", pages: "436-444", doi: "10.1038/nature14539",
+            source: "crossref", via: "doi", differences: [],
+          }],
+        },
+      },
+      {
+        citation: ref2,
+        result: {
+          reference: ref2, verdict: "metadata_mismatch", model: "off", issues: ["fields_differ"], checks: [],
+          candidates: [{ title: "Sample study", year: "2023", source: "crossref", via: "title", differences: ["year"] }],
+        },
+      },
+      {
+        citation: ref3,
+        result: {
+          reference: ref3, verdict: "suspected_not_found", model: "off", issues: [], checks: [], candidates: [],
+        },
+      },
+    ],
+  }));
+  await page.locator("textarea").fill([ref1.raw, ref2.raw, ref3.raw].join("\n"));
+  await page.getByRole("button", { name: "预览引文" }).click();
+  await page.getByRole("button", { name: "开始核验" }).click();
+  await expect(page.locator(".entry")).toHaveCount(3);
+  await expect(page.locator(".diff-hint")).toHaveText(["差异：年份"]);
+
+  await page.getByRole("button", { name: "展开需核对项" }).click();
+  await expect(page.locator("details.entry[open]")).toHaveCount(2);
+  await page.getByRole("button", { name: "全部收起" }).click();
+  await expect(page.locator("details.entry[open]")).toHaveCount(0);
+
+  const reviewPill = page.locator(".legend-pill", { hasText: "需人工核对 1" });
+  await reviewPill.click();
+  await expect(reviewPill).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".entry")).toHaveCount(1);
+  await expect(page.locator("summary .status")).toHaveText(["需人工核对"]);
+  await reviewPill.click();
+  await expect(page.locator(".entry")).toHaveCount(3);
+
+  const verifiedDownload = page.waitForEvent("download");
+  await page.getByRole("button", { name: "导出" }).click();
+  await page.getByRole("menuitem", { name: /BibTeX（仅已核实）/ }).click();
+  const verifiedFile = await verifiedDownload;
+  expect(verifiedFile.suggestedFilename()).toBe("paperseek-verified.bib");
+  const verifiedBib = await readFile(await verifiedFile.path(), "utf8");
+  expect(verifiedBib).toContain("@article{lecun2015deep,");
+  expect(verifiedBib).toContain("title = {Deep learning}");
+  expect(verifiedBib).toContain("pages = {436--444}");
+  expect(verifiedBib).not.toContain("Sample study");
+  expect(verifiedBib).not.toContain("Ghost paper");
+
+  const allDownload = page.waitForEvent("download");
+  await page.getByRole("button", { name: "导出" }).click();
+  await page.getByRole("menuitem", { name: /BibTeX（全部条目）/ }).click();
+  const allFile = await allDownload;
+  expect(allFile.suggestedFilename()).toBe("paperseek-verification.bib");
+  const allBib = await readFile(await allFile.path(), "utf8");
+  expect(allBib).toContain("title = {Deep learning}");
+  expect(allBib).toContain("year = {2022}");
+  expect(allBib).not.toContain("year = {2023}");
+  expect(allBib).toContain("note = {PaperSeek: Needs review (differs: year)}");
+  expect(allBib).toContain("note = {PaperSeek: No match}");
 });

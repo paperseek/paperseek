@@ -125,7 +125,7 @@ watchEffect(() => {
       <summary
         class="stage"
         :data-testid="`stage-${key}-toggle`"
-        :style="runState.stages[key] === 'active' && !terminal ? 'background: rgb(245 245 245 / .6)' : undefined"
+        :style="runState.stages[key] === 'active' && !terminal ? 'background: var(--hover-subtle)' : undefined"
         :aria-expanded="isOpen(key)"
         @click.prevent="toggle(key)"
       >

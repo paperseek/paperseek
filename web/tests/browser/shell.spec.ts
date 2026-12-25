@@ -100,3 +100,24 @@ test("a long sidebar history scrolls instead of squeezing its rows", async ({ pa
   expect(Math.min(...heights)).toBeGreaterThanOrEqual(28);
   expect(await page.locator(".sb-scroll").evaluate((list) => list.scrollHeight > list.clientHeight)).toBe(true);
 });
+
+test("appearance menu toggles dark mode and sidebar docs link opens get-started in the active language", async ({ page }) => {
+  await open(page, "/search");
+  const nav = page.getByRole("navigation", { name: "模块" });
+  await expect(nav.getByRole("link")).toHaveText(["文献检索", "文献计量", "文献核验", /文献综述/]);
+  const docs = page.getByRole("link", { name: "文档与帮助" });
+  await expect(docs).toHaveAttribute("href", "https://docs.paperseek.app/zh/get-started/");
+  await nav.getByRole("link", { name: "文献核验" }).click();
+  await expect(docs).toHaveAttribute("href", "https://docs.paperseek.app/zh/get-started/");
+
+  await page.getByRole("button", { name: "外观" }).click();
+  await page.getByRole("menuitemradio", { name: "深色" }).click();
+  await expect(page.locator("html")).toHaveClass(/dark/);
+  await expect(page.locator(".sb-brand img")).toHaveAttribute("src", "/paperseek-lockup-dark.svg");
+
+  await page.reload();
+  await expect(page.locator("html")).toHaveClass(/dark/);
+  await page.getByRole("button", { name: "界面语言" }).click();
+  await page.getByRole("menuitemradio", { name: "English" }).click();
+  await expect(page.getByRole("link", { name: "Docs & help" })).toHaveAttribute("href", "https://docs.paperseek.app/get-started/");
+});

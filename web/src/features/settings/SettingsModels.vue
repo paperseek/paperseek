@@ -4,6 +4,7 @@ import { useRoute, useRouter } from "vue-router";
 import { ApiError } from "../../api/client";
 import AppDialog from "../../components/AppDialog.vue";
 import Icon from "../../components/Icon.vue";
+import ProviderIcon from "../../components/ProviderIcon.vue";
 import UiMenu from "../../components/UiMenu.vue";
 import UiSelect from "../../components/UiSelect.vue";
 import { toast } from "../../components/toast";
@@ -29,6 +30,7 @@ const kinds: Array<{ value: ConnectionKind; label: string }> = (
 ).map((value) => ({ value, label: KIND_LABELS[value] }));
 const kind = ref<ConnectionKind>((kinds.some((item) => item.value === route.query.kind) ? route.query.kind : "llm") as ConnectionKind);
 const sheet = ref<{ kind: ConnectionKind; connection?: Connection } | null>(null);
+const onboardingReturn = ref(false);
 const testing = reactive(new Set<string>());
 const removing = ref<Connection | null>(null);
 const replacement = ref("");
@@ -45,6 +47,8 @@ async function refresh() {
 watch(kind, (value) => void router.replace({ query: { ...route.query, kind: value === "llm" ? undefined : value } }));
 watch(() => route.query.add, (value) => {
   if (kinds.some((item) => item.value === value)) {
+    const cameFromSearch = typeof window !== "undefined" && window.history.state?.back === "/search";
+    onboardingReturn.value = value === "llm" && cameFromSearch && connectionsOf("llm").length === 0;
     kind.value = value as ConnectionKind;
     sheet.value = { kind: value as ConnectionKind };
     void router.replace({ query: { ...route.query, add: undefined } });
@@ -75,9 +79,6 @@ function roles(item: Connection): string[] {
     value.search === item.id ? u("useWebVerification") : "",
   ].filter(Boolean);
   return value[item.kind] === item.id ? [u("useDefault")] : [];
-}
-function initial(item: Connection) {
-  return (item.model.replace(/^.*\//, "").match(/[a-z0-9]/i)?.[0] || "?").toUpperCase();
 }
 function apiLabel(item: Connection) {
   if (item.kind === "search") return providerName(item.provider) + " · Search";
@@ -138,10 +139,13 @@ async function remove() {
     removeBusy.value = false;
   }
 }
-async function saved() {
+async function saved(created: Connection) {
+  const shouldReturn = onboardingReturn.value && created.kind === "llm";
+  onboardingReturn.value = false;
   sheet.value = null;
   toast(u("savedToast"), { tone: "ok" });
   await refresh();
+  if (shouldReturn) await router.push("/search");
 }
 </script>
 
@@ -181,7 +185,7 @@ async function saved() {
         </tbody>
         <tbody v-else>
           <tr v-for="item in rows" :key="item.id">
-            <td style="min-width: 200px"><div class="row" style="gap: 10px; flex-wrap: nowrap"><span class="prov" style="font-size: 12px">{{ initial(item) }}</span><span class="stack" style="min-width: 0"><span class="medium truncate">{{ item.kind === "search" && item.model === "search" ? providerWithSite(item) : item.model }}</span><span class="xs muted">{{ providerWithSite(item) }} · {{ item.kind === "search" ? u("webConnections") : KIND_LABELS[item.kind] }}<span v-if="item.key_hint" class="mono"> · ••••{{ item.key_hint }}</span></span></span></div></td>
+            <td style="min-width: 200px"><div class="row" style="gap: 10px; flex-wrap: nowrap"><span class="prov" style="font-size: 12px"><ProviderIcon :provider="item.provider" :site="detectProviderSite(item.provider, item.kind, item.base_url)" :fallback-text="item.model" /></span><span class="stack" style="min-width: 0"><span class="medium truncate">{{ item.kind === "search" && item.model === "search" ? providerWithSite(item) : item.model }}</span><span class="xs muted">{{ providerWithSite(item) }} · {{ item.kind === "search" ? u("webConnections") : KIND_LABELS[item.kind] }}<span v-if="item.key_hint" class="mono"> · ••••{{ item.key_hint }}</span></span></span></div></td>
             <td class="wrap endpoint" style="min-width: 180px"><span class="sm mono muted">{{ item.base_url.replace(/^https?:\/\//, "").split("/")[0] }}</span><p class="xs muted">{{ apiLabel(item) }}</p></td>
             <td v-if="!personal" class="connection-roles"><div v-if="roles(item).length" class="row" style="gap: 4px; flex-wrap: wrap"><span v-for="role in roles(item)" :key="role" class="badge badge-secondary">{{ role }}</span></div><span v-else class="xs muted">—</span></td>
             <td>
@@ -216,7 +220,7 @@ async function saved() {
   </section>
   <p class="xs muted row" style="gap: 6px; flex-wrap: nowrap; align-items: baseline"><Icon name="lock" size="xs" />{{ u("keyNote") }}</p>
 
-  <ConnectionSheet v-if="sheet" :connections="personal" :kind="sheet.kind" :connection="sheet.connection" @close="sheet = null" @saved="saved" />
+  <ConnectionSheet v-if="sheet" :connections="personal" :kind="sheet.kind" :connection="sheet.connection" @close="sheet = null; onboardingReturn = false" @saved="saved" />
   <AppDialog v-if="removing" :title="u('deleteConnTitle')" :description="inUse && replacements.length ? u('deleteConnInUse') : u('deleteConnDesc')" :busy="removeBusy" @close="removing = null">
     <p class="sm medium">{{ removing.model }} <span class="muted" style="font-weight: 400">· {{ providerWithSite(removing) }}</span></p>
     <div v-if="inUse && replacements.length" class="field"><span class="label">{{ u("replacement") }}</span><UiSelect v-model="replacement" :options="replacements" :label="u('replacement')" :placeholder="u('replacement')" /></div>

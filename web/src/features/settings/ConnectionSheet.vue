@@ -172,7 +172,48 @@ const apiTypes = [
 ];
 const apiTypeLabel = computed(() => apiTypes.find((item) => item.value === form.api_type)?.label.replace(" Completions", "") || "");
 
+const activePreset = computed(() => {
+  const base = preset(form.provider, form.kind);
+  if (hasDualSites(form.provider, form.kind)) {
+    const site = activeSite.value || defaultSiteForLanguage(language.value);
+    const regional = sitePreset(form.provider, form.kind, site);
+    return {
+      model: regional.model || base.model,
+      base_url: regional.base_url || base.base_url,
+      api_type: base.api_type,
+    };
+  }
+  return base;
+});
+const dirty = computed(() => {
+  if (form.api_key.trim()) return true;
+  if (props.connection) {
+    return (
+      form.provider !== props.connection.provider ||
+      form.model.trim() !== props.connection.model ||
+      form.base_url.trim() !== props.connection.base_url ||
+      (form.kind === "llm" && form.api_type !== props.connection.api_type) ||
+      form.key_source !== (props.connection.key_source || "")
+    );
+  }
+  return (
+    Boolean(form.key_source) ||
+    form.model.trim() !== activePreset.value.model ||
+    form.base_url.trim() !== activePreset.value.base_url
+  );
+});
+
+function normalizeBaseUrlInput() {
+  const trimmed = form.base_url.trim();
+  if (!/^https?:\/\//i.test(trimmed)) return;
+  const cleaned = form.kind === "llm" && form.api_type === "anthropic_messages"
+    ? trimmed.replace(/\/v1\/messages\/?$/i, "").replace(/\/messages\/?$/i, "")
+    : trimmed.replace(/\/(?:chat\/completions|responses|embeddings|reranks?)\/?$/i, "");
+  if (cleaned !== form.base_url) form.base_url = cleaned;
+}
+
 function body() {
+  normalizeBaseUrlInput();
   return {
     kind: form.kind, provider: form.provider, model: form.model.trim(), base_url: form.base_url.trim(),
     api_type: form.kind === "llm" ? form.api_type : "",
@@ -224,7 +265,7 @@ async function save() {
 </script>
 
 <template>
-  <UiSheet :title="u(editing ? 'editConnection' : 'addConnection')" :description="u('addConnectionDesc')" :busy="busy" @close="emit('close')">
+  <UiSheet :title="u(editing ? 'editConnection' : 'addConnection')" :description="u('addConnectionDesc')" :busy="busy" :close-on-backdrop="!dirty" @close="emit('close')">
     <form id="connection-form" class="stack" style="gap: 16px" autocomplete="off" @submit.prevent="save">
       <div class="field">
         <span class="label">{{ u("kind") }}</span>
@@ -282,7 +323,7 @@ async function save() {
       <details style="border: 1px solid var(--border); border-radius: 10px" :open="form.provider === 'custom' || !form.base_url">
         <summary class="row" style="cursor: pointer; padding: 8px 12px; justify-content: space-between; flex-wrap: nowrap"><span class="sm medium">{{ u("advanced") }}</span><span class="xs muted row" style="gap: 4px; flex-wrap: nowrap; min-width: 0"><span class="truncate">{{ [host, form.kind === "llm" ? apiTypeLabel : ""].filter(Boolean).join(" · ") }}</span><Icon name="chevron-down" /></span></summary>
         <div class="stack" style="gap: 12px; padding: 4px 12px 12px">
-          <div class="field"><label class="label" for="connection-url">{{ u("baseUrl") }}</label><input id="connection-url" v-model="form.base_url" class="input" type="url" required maxlength="2048" placeholder="https://" /></div>
+          <div class="field"><label class="label" for="connection-url">{{ u("baseUrl") }}</label><input id="connection-url" v-model="form.base_url" class="input" type="url" required maxlength="2048" placeholder="https://" @blur="normalizeBaseUrlInput" /></div>
           <div v-if="form.kind === 'llm'" class="field"><span class="label">{{ u("apiType") }}</span><UiSelect v-model="form.api_type" :options="apiTypes" :label="u('apiType')" /></div>
         </div>
       </details>

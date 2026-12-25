@@ -23,6 +23,12 @@ const { ago } = useDates();
 const testing = reactive(new Set<string>());
 const editing = ref<SourceDescriptor | null>(null);
 const form = reactive({ api_key: "", clear: false, options: {} as Record<string, string> });
+const initialOptions = ref<Record<string, string>>({});
+const dirty = computed(() => Boolean(
+  form.api_key.trim() ||
+  form.clear ||
+  Object.keys(form.options).some((key) => (form.options[key] || "") !== (initialOptions.value[key] || "")),
+));
 const showKey = ref(false);
 const busy = ref(false);
 const sheetProbe = ref<Probe | null>(null);
@@ -117,6 +123,7 @@ function configure(item: SourceDescriptor) {
   form.clear = false;
   form.options = { ...(sourceSetting(item.id)?.options || {}) };
   if (item.id === "pubmed" && !form.options.pubmed_tool) form.options.pubmed_tool = "paperseek";
+  initialOptions.value = { ...form.options };
   sheetProbe.value = null;
   sheetError.value = "";
   showKey.value = false;
@@ -199,7 +206,7 @@ async function testSheet() {
   <JournalTables />
   <OpenAccessLinks />
 
-  <UiSheet v-if="editing" :title="u('configureSource', { name: sourceName(editing.id, editing.label) })" :description="u('configureSourceDesc')" :busy="busy" @close="editing = null">
+  <UiSheet v-if="editing" :title="u('configureSource', { name: sourceName(editing.id, editing.label) })" :description="u('configureSourceDesc')" :busy="busy" :close-on-backdrop="!dirty" @close="editing = null">
     <form id="source-form" class="stack" style="gap: 16px" autocomplete="off" @submit.prevent="saveSource()">
       <div v-if="editing.credential" class="field">
         <label class="label" for="source-key">{{ editing.credential.input_label || u("apiKey") }} <span class="muted" style="font-weight: 400">· {{ sourceSetting(editing.id)?.access === "personal" ? u("personalKey") : u(`req_${editing.api_key}` as "req_optional") }}</span></label>

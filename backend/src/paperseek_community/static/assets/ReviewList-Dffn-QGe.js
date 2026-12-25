@@ -1,1 +1,0 @@
-import{B as e,J as t,it as n}from"./state-CXFvcWCi.js";import{t as r}from"./SavedRecordList-Cruklxle.js";var i=t({__name:`ReviewList`,setup(t){return(t,i)=>(n(),e(r,{module:`reviews`}))}});export{i as default};

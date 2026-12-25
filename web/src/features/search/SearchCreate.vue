@@ -33,7 +33,7 @@ watchEffect(() => setHeader(u("newSearch"), { label: u("search"), to: listPaths.
 onMounted(async () => {
   await loadSettings(true);
   if (workspaceSettings.defaults) applyDefaults(workspaceSettings.defaults);
-  if (!connectionById(form.llmConnection)) form.llmConnection = workspaceSettings.defaults?.search_llm || "";
+  if (!connectionById(form.llmConnection)) form.llmConnection = workspaceSettings.defaults?.search_llm || llms.value[0]?.id || "";
   if (props.singleRun) void findActiveRun();
 });
 async function findActiveRun() {
@@ -80,7 +80,7 @@ watch(() => form.source, (value, previous) => {
 });
 // Saved connections can change elsewhere (another tab, a deployment's service switch); keep a valid choice.
 watch(() => workspaceSettings.connections, () => {
-  if (workspaceSettings.loaded && !connectionById(form.llmConnection)) form.llmConnection = workspaceSettings.defaults?.search_llm || "";
+  if (workspaceSettings.loaded && !connectionById(form.llmConnection)) form.llmConnection = workspaceSettings.defaults?.search_llm || llms.value[0]?.id || "";
 });
 watch(selectableSources, (value) => {
   if (value.length && !value.some((source) => source.id === form.source))

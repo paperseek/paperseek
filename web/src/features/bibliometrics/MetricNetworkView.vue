@@ -105,10 +105,10 @@ onBeforeUnmount(() => worker?.terminate());
             v-for="edge in network.edges"
             :key="`${edge.source}:${edge.target}`"
             :x1="point(edge.source).x" :y1="point(edge.source).y" :x2="point(edge.target).x" :y2="point(edge.target).y"
-            :stroke="selected === edge.source || selected === edge.target ? '#a3a3a3' : '#e5e5e5'"
+            :stroke="selected === edge.source || selected === edge.target ? 'var(--muted-foreground)' : 'var(--border)'"
             :stroke-width="selected === edge.source || selected === edge.target ? 2.5 : 1.5"
           />
-          <circle v-if="selectedNode" :cx="point(selectedNode.id).x" :cy="point(selectedNode.id).y" :r="radius(selectedNode.count) + 6" fill="none" stroke="#000" stroke-opacity=".25" stroke-width="2" />
+          <circle v-if="selectedNode" :cx="point(selectedNode.id).x" :cy="point(selectedNode.id).y" :r="radius(selectedNode.count) + 6" fill="none" stroke="var(--foreground)" stroke-opacity=".25" stroke-width="2" />
           <g
             v-for="node in network.nodes"
             :key="node.id"
@@ -120,11 +120,11 @@ onBeforeUnmount(() => worker?.terminate());
             @keydown.enter="selected = node.id"
             @keydown.space.prevent="selected = node.id"
           >
-            <circle :cx="point(node.id).x" :cy="point(node.id).y" :r="radius(node.count)" :fill="colors[((node.group || 1) - 1) % colors.length]" stroke="#fff" stroke-width="2" />
+            <circle :cx="point(node.id).x" :cy="point(node.id).y" :r="radius(node.count)" :fill="colors[((node.group || 1) - 1) % colors.length]" stroke="var(--background)" stroke-width="2" />
             <text
               v-if="network.nodes.length <= 35 || selected === node.id || radius(node.count) >= 12"
               :x="point(node.id).x" :y="point(node.id).y + radius(node.count) + 14"
-              font-family="Geist Variable, sans-serif" font-size="12" fill="#262626" text-anchor="middle"
+              font-family="Geist Variable, sans-serif" font-size="12" fill="var(--prose-foreground)" text-anchor="middle"
             >{{ node.label.length > 28 ? `${node.label.slice(0, 28)}…` : node.label }}</text>
             <title>{{ node.label }}</title>
           </g>

@@ -40,6 +40,7 @@ const labels: Record<string, [string, string]> = {
   autoDetect: ["自动识别 · 可混合格式", "Auto-detect mixed styles"],
   paste: ["每行一条引文，或直接粘贴 BibTeX", "One reference per line, or paste BibTeX"],
   file: ["选择文件", "Choose file"],
+  dropHint: ["或将文件拖放到此处", "or drop a file here"],
   remove: ["移除", "Remove"],
   limit: ["每批最多 500 条，文件不超过 5 MiB。表格每行一条，可用“引文”列或题名、作者、年份、DOI 等分列。", "Up to 500 entries and 5 MiB. Use one row per reference with a citation column or separate title, authors, year and DOI columns."],
   identifiers: ["也可直接输入 DOI、arXiv 编号或 PMID", "You can also enter a DOI, arXiv ID or PMID"],
@@ -51,6 +52,13 @@ const labels: Record<string, [string, string]> = {
   preview: ["引文预览", "Preview"],
   back: ["返回导入", "Back to import"],
   exportCsv: ["导出 CSV", "Export CSV"],
+  exportJson: ["导出 JSON", "Export JSON"],
+  exportBibVerified: ["BibTeX（仅已核实）", "BibTeX (verified only)"],
+  exportBibAll: ["BibTeX（全部条目）", "BibTeX (all entries)"],
+  expandReview: ["展开需核对项", "Expand items needing review"],
+  collapseAll: ["全部收起", "Collapse all"],
+  diffSummary: ["差异：{row}", "Differs: {row}"],
+  secondaryShort: ["二次引证", "Secondary citation"],
   sheet: ["工作表", "Sheet"],
   column: ["引文列", "Citation column"],
   autoColumn: ["自动识别", "Auto-detect"],
@@ -128,7 +136,7 @@ const labels: Record<string, [string, string]> = {
 };
 export function useVerificationMessages() {
   const { language } = useLocale();
-  return (key: string, row?: number) => (labels[key] || labels.invalid_references)[language.value === "zh" ? 0 : 1]
+  return (key: string, row?: number | string) => (labels[key] || labels.invalid_references)[language.value === "zh" ? 0 : 1]
     .replace("{row}", String(row ?? ""));
 }
 export const sources: Record<string, string> = {

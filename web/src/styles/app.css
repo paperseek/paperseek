@@ -49,7 +49,7 @@ a.paper-title:hover{text-decoration:underline;text-underline-offset:4px}
 .abstract{font-size:14px;line-height:22px;color:var(--muted-foreground)}
 .prov{width:28px;height:28px;border-radius:8px;background:var(--muted);display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;flex-shrink:0;text-transform:none}
 .off td{color:var(--muted-foreground)}
-.prose{font-size:15px;line-height:28px;color:#262626}
+.prose{font-size:15px;line-height:28px;color:var(--prose-foreground)}
 .cite{display:inline-flex;align-items:center;height:18px;padding:0 5px;margin:0 1px;border-radius:999px;background:var(--muted);font-size:11px;font-weight:500;color:var(--foreground);vertical-align:2px;font-variant-numeric:tabular-nums}
 .cite:hover,.cite.on{background:var(--primary);color:var(--primary-foreground)}
 .toc a{display:block;padding:5px 10px;border-left:2px solid var(--border);font-size:13px;line-height:20px;color:var(--muted-foreground)}
@@ -61,20 +61,20 @@ a.paper-title:hover{text-decoration:underline;text-underline-offset:4px}
 .para{display:flex;flex-direction:column;gap:8px;padding:12px;border:1px solid var(--border);border-radius:10px}
 .paper-pick{display:grid;grid-template-columns:16px minmax(0,1fr) auto;column-gap:12px;align-items:start;padding:10px 12px}
 .paper-pick + .paper-pick{border-top:1px solid var(--border)}
-.paper-pick:hover{background:rgb(245 245 245 / .5)}
+.paper-pick:hover{background:var(--hover-subtle)}
 .paper-pick.off .t{color:var(--muted-foreground)}
 .paper-pick .abs{grid-column:2 / span 2;margin-top:6px;font-size:13px;line-height:20px;color:var(--muted-foreground)}
-.quote{padding-left:10px;border-left:2px solid var(--border);font-size:13px;line-height:20px;color:#404040}
+.quote{padding-left:10px;border-left:2px solid var(--border);font-size:13px;line-height:20px;color:var(--quote-foreground)}
 .graph{display:block;width:100%;height:auto;touch-action:none;user-select:none;cursor:grab}
 .graph:active{cursor:grabbing}
 .graph [role="button"]{cursor:pointer;outline:none}
-.graph [role="button"]:focus-visible circle,.graph [role="button"]:focus-visible rect,.graph [role="button"]:focus-visible path{stroke:#000;stroke-width:2.5}
+.graph [role="button"]:focus-visible circle,.graph [role="button"]:focus-visible rect,.graph [role="button"]:focus-visible path{stroke:var(--foreground);stroke-width:2.5}
 
 /* ---------- dialog (shadcn Dialog) ---------- */
-.dlg{position:fixed;inset:0;margin:auto;width:calc(100% - 32px);max-width:512px;max-height:calc(100dvh - 32px);padding:24px;border:1px solid var(--border);border-radius:10px;background:var(--background);color:var(--foreground);box-shadow:var(--shadow-lg);overflow:auto;scrollbar-gutter:stable}
+.dlg{position:fixed;inset:0;margin:auto;width:calc(100% - 32px);max-width:512px;max-height:calc(100dvh - 32px);padding:0;border:1px solid var(--border);border-radius:10px;background:var(--background);color:var(--foreground);box-shadow:var(--shadow-lg);overflow:auto;scrollbar-gutter:stable}
 .dlg.lg{max-width:720px}
 .dlg::backdrop{background:rgb(0 0 0 / .5)}
-.dlg-body{display:flex;flex-direction:column;gap:16px}
+.dlg-body{display:flex;flex-direction:column;gap:16px;padding:24px}
 .dlg-head{display:flex;flex-direction:column;gap:6px;padding-right:24px}
 .dlg-title{font-size:18px;line-height:24px;font-weight:600}
 .dlg-desc{font-size:14px;line-height:20px;color:var(--muted-foreground)}

@@ -16,6 +16,187 @@ export interface Row {
   duplicate?: number;
 }
 
+export type VerificationOutcome = "verified" | "inconclusive" | "suspected_not_found";
+export type ExportFormat = "csv" | "json" | "bibtex_verified" | "bibtex_all";
+
+export function visibleCandidates(result: NonNullable<Row["result"]>) {
+  if (result.verdict !== "inconclusive" && result.verdict !== "suspected_not_found") return result.candidates;
+  return result.candidates.filter(item => item.via !== "title" || (item.similarity ?? 0) >= 0.65 || item.matches?.includes("title"));
+}
+
+export function rowOutcome({ result }: Row): VerificationOutcome | "" {
+  if (!result) return "";
+  if (result.verdict === "verified" || result.verdict === "identifier_only") return "verified";
+  if (result.verdict === "suspected_not_found") return "suspected_not_found";
+  // Saved inconclusive results can include unrelated title hits alongside a failed provider.
+  if (
+    result.verdict === "inconclusive" &&
+    !result.reference.uncertain &&
+    result.checks.some(check => check.status === "no_match" && (!result.reference.title || check.via === "title")) &&
+    !result.checks.some(check => ["found", "partial", "invalid"].includes(check.status)) &&
+    !visibleCandidates(result).length &&
+    !result.web?.sources.some(source => source.fields?.length)
+  ) {
+    return "suspected_not_found";
+  }
+  return "inconclusive";
+}
+
+const BIBTEX_ESCAPES: Record<string, string> = {
+  "\\": "\\textbackslash{}",
+  "{": "\\{",
+  "}": "\\}",
+  "%": "\\%",
+  "&": "\\&",
+  "_": "\\_",
+  "#": "\\#",
+  "$": "\\$",
+  "~": "\\~{}",
+  "^": "\\^{}",
+};
+const BIBTEX_VERBATIM = new Set(["doi", "url", "eprint"]);
+const STOP_WORDS = new Set(["a", "an", "the", "on", "of", "for", "and", "in", "to", "with", "from", "by"]);
+const CONF_PATTERN = /\b(?:conference|proceedings|symposium|workshop|neurips|nips|icml|iclr|cvpr|iccv|eccv|aaai|ijcai|acl|emnlp|naacl|kdd|sigir|chi|www)\b|会议|研讨会|论文集/i;
+
+function asciiFold(value: string): string {
+  return value.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^\x20-\x7e]/g, "");
+}
+
+function bibEscape(value: string): string {
+  return value
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/[\\{}%&_#$~^]/g, (char) => BIBTEX_ESCAPES[char] || char);
+}
+
+function bibVerbatim(value: string): string {
+  return value.replace(/[{}\s]/g, "");
+}
+
+function formatBibAuthors(raw: string): string {
+  const cleaned = raw.replace(/\s+/g, " ").trim();
+  if (!cleaned) return "";
+  if (/\s+and\s+/i.test(cleaned)) {
+    return cleaned.split(/\s+and\s+/i).map(part => part.trim()).filter(Boolean).join(" and ");
+  }
+  if (/[;；、]|\s+&\s+/.test(cleaned)) {
+    return cleaned.split(/\s*(?:[;；、]|&)\s*/).map(part => part.trim()).filter(Boolean).join(" and ");
+  }
+  const parts = cleaned.split(/\s*[,，]\s*/).filter(Boolean);
+  if (
+    parts.length > 1 &&
+    parts.every(part => /^[\u4e00-\u9fff·]{2,}$/.test(part) || (/\s/.test(part) && /[A-Za-z\u00C0-\u024F]{2,}['’-]?[A-Za-z\u00C0-\u024F]*$/.test(part)))
+  ) {
+    return parts.join(" and ");
+  }
+  return cleaned;
+}
+
+function formatBibPages(raw: string): string {
+  const cleaned = raw.replace(/\s+/g, " ").trim();
+  if (!cleaned || cleaned.includes("--")) return cleaned;
+  return cleaned.replace(/([A-Za-z0-9])\s*[-–—]+\s*([A-Za-z0-9])/g, "$1--$2");
+}
+
+function makeBibKey(authors: string, year: string, title: string, rowNumber: number, used: Set<string>): string {
+  const firstAuthor = formatBibAuthors(authors).split(" and ")[0] || "";
+  const family = firstAuthor.includes(",")
+    ? firstAuthor.split(",")[0]
+    : (firstAuthor.trim().split(/\s+/).pop() || "");
+  const yearDigits = year.match(/\b(1[89]\d{2}|20\d{2})\b/)?.[1] || "";
+  const titleWord = (asciiFold(title).match(/[A-Za-z0-9]+/g) || [])
+    .find(word => !STOP_WORDS.has(word.toLowerCase())) || "";
+  let base = asciiFold(family).replace(/[^A-Za-z0-9]/g, "").toLowerCase() + yearDigits + titleWord.toLowerCase();
+  if (!base || /^\d+$/.test(base)) {
+    base = `paperseek${rowNumber}${yearDigits}`;
+  }
+  let key = base;
+  let suffix = 0;
+  while (used.has(key)) {
+    suffix++;
+    const letter = "abcdefghijklmnopqrstuvwxyz"[(suffix - 1) % 26];
+    key = base + letter.repeat(1 + Math.floor((suffix - 1) / 26));
+  }
+  used.add(key);
+  return key;
+}
+
+export function toBibtex(rows: Row[], verifiedOnly: boolean): string {
+  const target = verifiedOnly ? rows.filter(row => rowOutcome(row) === "verified") : rows;
+  const used = new Set<string>();
+  const entries: string[] = [];
+
+  for (const row of target) {
+    const outcome = rowOutcome(row);
+    const verified = outcome === "verified" && Boolean(row.result);
+    const ref = row.result?.reference || row.citation;
+    const top = verified ? row.result?.candidates[0] : undefined;
+
+    const pick = (field: typeof fields[number]): string => {
+      if (verified && top) {
+        if (field === "pages") {
+          if (top.pages && !(top.missing?.includes("last_page") && ref.pages)) return String(top.pages);
+          return String(ref.pages || top.pages || "");
+        }
+        if (!top.missing?.includes(field) && top[field]) return String(top[field]);
+      }
+      return String(ref[field] || (verified ? top?.[field] : "") || "");
+    };
+
+    const title = pick("title") || (!verified ? ref.raw : "");
+    const authors = pick("authors");
+    const year = pick("year");
+    const venue = pick("venue");
+    const volume = pick("volume");
+    const issue = pick("issue");
+    const pages = formatBibPages(pick("pages"));
+    const doi = pick("doi");
+    const arxiv = pick("arxiv");
+    const pmid = pick("pmid");
+    const link = verified && top?.link && (!doi || !top.link.includes("doi.org/")) ? top.link : "";
+
+    const isPreprint = Boolean(arxiv) && (!venue || /^arxiv\b/i.test(venue.trim()));
+    const entryType = isPreprint ? "misc" : venue ? (CONF_PATTERN.test(venue) ? "inproceedings" : "article") : "misc";
+    const venueField = entryType === "inproceedings" ? "booktitle" : entryType === "article" ? "journal" : "howpublished";
+
+    let note = "";
+    if (!verified) {
+      if (row.error) note = "PaperSeek: Check failed";
+      else if (!row.result) note = "PaperSeek: Pending verification";
+      else if (outcome === "suspected_not_found") note = "PaperSeek: No match";
+      else {
+        const diffs = visibleCandidates(row.result)[0]?.differences?.filter(Boolean) || [];
+        note = diffs.length ? `PaperSeek: Needs review (differs: ${diffs.join(", ")})` : "PaperSeek: Needs review";
+      }
+    }
+
+    const recordFields: Array<[string, string]> = [
+      ["title", title],
+      ["author", formatBibAuthors(authors)],
+      ["year", year],
+      [venueField, isPreprint ? "" : venue],
+      ["volume", volume],
+      ["number", issue],
+      ["pages", pages],
+      ["doi", doi],
+      ["eprint", arxiv],
+      ["archiveprefix", arxiv ? "arXiv" : ""],
+      ["pmid", pmid],
+      ["url", link],
+      ["note", note],
+    ];
+
+    const body = recordFields
+      .filter(([, value]) => value && value.trim())
+      .map(([key, value]) => `  ${key} = {${BIBTEX_VERBATIM.has(key) ? bibVerbatim(value) : bibEscape(value)}}`)
+      .join(",\n");
+    const citeKey = makeBibKey(authors, year, title, ref.row, used);
+    entries.push(body ? `@${entryType}{${citeKey},\n${body}\n}` : `@${entryType}{${citeKey}\n}`);
+  }
+
+  return entries.length ? entries.join("\n\n") + "\n" : "";
+}
+
 function csvCell(value: unknown) {
   const text = String(value ?? "");
   const safe = /^[\s\u0000-\u001f]*[=+\-@＝＋－＠]/.test(text) ? "'" + text : text;
@@ -41,7 +222,13 @@ function csv(rows: Row[]) {
   return "\uFEFF" + lines.map(line => line.map(csvCell).join(",")).join("\r\n");
 }
 
-export function download(rows: Row[], format: "csv" | "json") {
+export function download(rows: Row[], format: ExportFormat) {
+  if (format === "bibtex_verified" || format === "bibtex_all") {
+    const verifiedOnly = format === "bibtex_verified";
+    const blob = new Blob([toBibtex(rows, verifiedOnly)], { type: "application/x-bibtex;charset=utf-8" });
+    saveDownload({ blob, filename: verifiedOnly ? "paperseek-verified.bib" : "paperseek-verification.bib" });
+    return;
+  }
   const blob = format === "csv" ? new Blob([csv(rows)], { type: "text/csv;charset=utf-8" })
     : new Blob([JSON.stringify(rows, null, 2)], { type: "application/json" });
   saveDownload({ blob, filename: "paperseek-verification." + format });
