@@ -24,13 +24,13 @@ During the public beta, every signed-in account receives **20 free credits per d
 
 *(Tasks that finish with partial warnings still return usable results and are not refunded.)*
 
-Remaining credits and the daily refill timestamp appear in the sidebar footer and under **Settings → Account**.
+Remaining credits and the daily refill timestamp appear in the sidebar footer and under **Settings → General → Today’s credits**.
 
 ## Requesting a higher credit allowance
 
 Researchers, instructors, or teams needing a higher daily allowance during the public beta can email **[support@paperseek.app](mailto:support@paperseek.app)** with:
 
-- Your **Account ID** (copied from **Settings → Account**),
+- Your **Account ID** (copied from **Settings → General → Account**),
 - Your institution or research group, and
 - A brief summary of your intended research usage.
 

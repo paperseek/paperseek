@@ -1,5 +1,5 @@
 const preference = "paperseek.settings.section";
-export const sections = ["general", "models", "sources", "user"] as const;
+export const sections = ["general", "models", "sources"] as const;
 
 export function settingsHome() {
   try {

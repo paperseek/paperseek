@@ -44,7 +44,7 @@ This reference maps workspace feature responsibilities across `backend/src/` and
 ## Workspace UI components
 
 - **Shell & navigation:** `WorkspaceShell.vue` manages the header, collapsible 288px sidebar, mobile drawer, and main scroll container; `Sidebar.vue` renders active module navigation and history; `WorkspaceSettingsMenu.vue` renders the footer settings/account menu.
-- **Settings:** `WorkspacePreferences.vue` routes `/settings/models`, `/settings/sources`, `/settings/general`, and `/settings/user` across `SettingsModels.vue`, `ConnectionSheet.vue`, `SettingsSources.vue`, `NetworkProxy.vue`, `JournalTables.vue`, `OpenAccessLinks.vue`, and `SettingsUser.vue`.
+- **Settings:** `WorkspacePreferences.vue` routes `/settings/general`, `/settings/models` and `/settings/sources` (legacy `/settings/user` redirects to General) across `SettingsModels.vue`, `ConnectionSheet.vue`, `SettingsSources.vue`, `NetworkProxy.vue`, `JournalTables.vue`, `OpenAccessLinks.vue`, and `SettingsUser.vue`.
   - Model connection drafts are probed in memory without saving; data-source dialog probes invoke `saveSource(false)` first so the configured source adapter is tested against saved options.
 
 ## Verification after workspace changes

@@ -17,7 +17,7 @@ arXiv:1706.03762
 
 ## 查看结果
 
-点击**开始核验**。系统优先用 DOI、arXiv 编号或 PMID 查询 Crossref、DataCite、arXiv 或 PubMed，再根据文献类型和语种选择题名检索渠道，包括 OpenAlex、国家哲学社会科学文献中心、万方和 Semantic Scholar。核验时，后两者需要在**设置 → 数据源**中配置密钥。
+点击**开始核验**。系统优先用 DOI、arXiv 编号或 PMID 查询 Crossref、DataCite、arXiv 或 PubMed，再根据文献类型和语种选择题名检索渠道，包括 OpenAlex、国家哲学社会科学文献中心、万方和 Semantic Scholar。核验时，后两者需要在**设置 → 数据源设置**中配置密钥。
 
 | 结果 | 建议操作 |
 | --- | --- |

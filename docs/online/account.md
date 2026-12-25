@@ -17,12 +17,12 @@ Supported sign-in methods:
 - **GitHub, Hugging Face, or ModelScope** OAuth when enabled in the sign-in dialog
 
 ::: info Multiple sign-in methods
-Accounts are identified by email address; two distinct email addresses maintain separate workspaces and histories. After signing in, you can link or unlink GitHub, Hugging Face, and ModelScope under **Settings → Account → Sign-in methods** so all methods resolve to the same account.
+Accounts are identified by email address; two distinct email addresses maintain separate workspaces and histories. After signing in, you can link or unlink GitHub, Hugging Face, and ModelScope under **Settings → General → Sign-in methods** so all methods resolve to the same account.
 :::
 
-## Account settings (`Settings → Account`)
+## Account settings (`Settings → General`)
 
-Open **Account & credits** from the bottom-left account menu (or navigate to **Settings → Account**):
+Open **Account & credits** from the bottom-left account menu (or navigate to **Settings → General**):
 
 - **Account:** Displays your registered email address and masked account ID (use **Show** or **Copy** when providing your account ID to support).
 - **Credits:** Displays remaining daily credits, the scheduled refill time, and per-task credit rates — see [Service & credits](credits.md).
@@ -36,5 +36,5 @@ Signing out of the browser leaves any already-running background tasks executing
 ## Email or password problems {#email-or-password-problems}
 
 - **Verification email delayed or missing:** Check your spam/junk folder and confirm the spelling of your email address. If multiple codes were requested, enter the **most recent** eight-digit code (subsequent requests invalidate earlier codes).
-- **Password recovery:** Select **Email code** in the sign-in dialog to authenticate with a one-time verification code, then set or update your password under **Settings → Account** if needed.
+- **Password recovery:** Select **Email code** in the sign-in dialog to authenticate with a one-time verification code, then set or update your password under **Settings → General** if needed.
 - **Credential security:** Never send your password, email verification code, or API keys to anyone, including support; support requests require only your account ID and task ID. For additional diagnostics, see [Troubleshooting](../reference/troubleshooting.md).

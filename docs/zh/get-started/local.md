@@ -55,7 +55,7 @@ paperseek serve
 4. 点击 **开始检索**（或按 **Ctrl+Enter / ⌘+Enter**）。可在 **运行过程** 标签页实时查看意图解析、多轮检索式迭代、候选召回与模型评分进度。
 
 ::: tip 提示
-跨学科检索推荐优先使用 **OpenAlex**（同时支持引用扩展）。如需高频检索，可免费申请 [OpenAlex API Key](https://openalex.org/settings/api)，并在 **设置 → 数据源 → OpenAlex → 配置** 中保存，以避免公共匿名限流。
+跨学科检索推荐优先使用 **OpenAlex**（同时支持引用扩展）。如需高频检索，可免费申请 [OpenAlex API Key](https://openalex.org/settings/api)，并在 **设置 → 数据源设置 → OpenAlex → 配置** 中保存，以避免公共匿名限流。
 :::
 
 ## 5. 查看与导出结果

@@ -10,7 +10,7 @@ import { sections, rememberSection } from "./navigation";
 import { loadSettings, workspaceSettings } from "./store";
 import SettingsSources from "./SettingsSources.vue";
 
-defineProps<{ userLabel: string; connectionCount?: number }>();
+defineProps<{ connectionCount?: number }>();
 const route = useRoute();
 const u = useUi();
 const { language, setLanguage } = useLocale();
@@ -27,7 +27,7 @@ onMounted(() => void loadSettings(true));
     <nav class="tabs" role="tablist" :aria-label="u('settings')">
       <RouterLink v-for="id in sections" :key="id" class="tab" :class="{ active: section === id }"
         role="tab" :aria-selected="section === id" :to="'/settings/' + id">
-        {{ id === "user" ? userLabel : u(`tab_${id}`) }}
+        {{ u(`tab_${id}`) }}
         <span v-if="id === 'models' && workspaceSettings.loaded && connectionCount != null" class="badge badge-secondary">{{ connectionCount }}</span>
         <span v-if="id === 'sources' && workspaceSettings.loaded" class="badge badge-secondary">{{ usable }} / {{ workspaceSettings.sources.length }}</span>
       </RouterLink>
@@ -38,8 +38,7 @@ onMounted(() => void loadSettings(true));
     </div>
     <slot v-else-if="section === 'models'" name="models" />
     <SettingsSources v-else-if="section === 'sources'" />
-    <slot v-else-if="section === 'user'" name="user" />
-    <template v-else>
+    <div v-else class="stack general-settings">
       <section class="card c preferences" :aria-label="u('tab_general')">
         <div class="card-content">
           <slot name="service" />
@@ -49,14 +48,15 @@ onMounted(() => void loadSettings(true));
           </div>
         </div>
       </section>
-      <slot name="network" />
-    </template>
+      <slot name="general" />
+    </div>
   </main>
 </template>
 
 <style scoped>
 .tabs { align-self: flex-start; }
-.preferences { max-width: 880px; padding-block: 6px; }
+.general-settings { max-width: 880px; gap: 16px; }
+.preferences { padding-block: 6px; }
 .preferences :deep(.setrow .menu-root) { max-width: 216px; flex-shrink: 0; }
 @media (max-width: 640px) {
   .preferences :deep(.setrow) { align-items: stretch; flex-direction: column; gap: 8px; }

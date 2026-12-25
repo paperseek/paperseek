@@ -105,9 +105,17 @@ test("general tab changes the interface language", async ({ page }) => {
   await expect(page.getByRole("tab", { name: "General" })).toBeVisible();
 });
 
+test("saved user tab opens General after the settings sections are combined", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("paperseek.settings.section", "user"));
+  await open(page, "/settings");
+  await expect(page).toHaveURL(/\/settings\/general$/);
+  await expect(page.getByRole("heading", { name: "数据管理" })).toBeVisible();
+});
+
 test("data management shows local data and clears saved keys only after the exact phrase", async ({ page }) => {
   const state = await open(page, "/settings/user");
-  await expect(page.getByRole("tab", { name: "数据管理" })).toHaveAttribute("aria-selected", "true");
+  await expect(page).toHaveURL(/\/settings\/general$/);
+  await expect(page.getByRole("tab", { name: "通用设置" })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByText("~/.paperseek")).toBeVisible();
   await expect(page.getByText("2 个模型连接、0 个数据源密钥")).toBeVisible();
   await page.getByRole("button", { name: "清空密钥" }).click();
@@ -128,7 +136,7 @@ test("data management shows local data and clears saved keys only after the exac
 test("clearing history stops running tasks first and then deletes every record", async ({ page }) => {
   const state = createState();
   state.runs[ids.small].status = "running";
-  await open(page, "/settings/user", state);
+  await open(page, "/settings/general", state);
   await page.getByRole("button", { name: "清空历史" }).click();
   const dialog = page.getByRole("dialog", { name: "清空全部历史记录？" });
   await expect(dialog).toContainText("将永久删除 2 条检索、0 个计量分析、0 篇综述和 0 批核验");
@@ -212,7 +220,8 @@ test("settings opens General, remembers the last tab, and respects direct action
   await open(page, "/settings");
   await expect(page).toHaveURL(/\/settings\/general$/);
   const nav = page.getByRole("tablist", { name: "设置" });
-  await expect(nav.getByRole("tab")).toHaveText(["通用", /模型服务/, /数据源/, "数据管理"]);
+  await expect(nav.getByRole("tab")).toHaveText(["通用设置", /模型服务/, /数据源设置/]);
+  await expect(page.getByRole("heading", { level: 2 })).toHaveText(["界面语言", "网络代理", "本机数据", "数据管理"]);
   await nav.getByRole("tab", { name: /模型服务/ }).click();
   await expect(page.getByRole("heading", { name: "联网搜索" })).toBeVisible();
   await expect(page.getByRole("region", { name: "模型连接" }).getByRole("radio", { name: /Search/ })).toHaveCount(0);

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Settings › Data management (Community): where local data lives, saved keys, and data management.
+// Settings › General (Community): where local data lives, saved keys, and data management.
 import { computed, onMounted, ref } from "vue";
 import { json } from "../../api/client";
 import type { components } from "../../api/generated";
@@ -32,8 +32,8 @@ async function copyPath() {
 </script>
 
 <template>
-  <div class="stack" style="gap: 24px">
-    <section class="card c" aria-labelledby="local-title">
+  <div class="stack" style="gap: 16px">
+    <section class="card c local-data" aria-labelledby="local-title">
       <div class="card-header"><div><h2 id="local-title" class="card-title">{{ u("localData") }}</h2><p class="help" style="margin-top: 4px">{{ u("localDataDesc") }}</p></div></div>
       <div class="card-content stack" style="gap: 0">
         <div class="setrow">
@@ -52,3 +52,9 @@ async function copyPath() {
     <DataManagement />
   </div>
 </template>
+
+<style scoped>
+@media (max-width: 640px) {
+  .local-data .setrow { flex-direction: column; align-items: stretch; gap: 8px; }
+}
+</style>

@@ -44,7 +44,7 @@
 ## 前端工作区组件分工
 
 - **外壳与导航**：`WorkspaceShell.vue` 负责顶部栏、288px 可折叠侧栏、窄屏抽屉与主滚动容器；`Sidebar.vue` 负责三大模块导航与当前模块历史；`WorkspaceSettingsMenu.vue` 负责左下角设置与账户菜单。
-- **设置页面**：`WorkspacePreferences.vue` 负责路由 `/settings/models`、`/settings/sources`、`/settings/general` 与 `/settings/user`，分别由 `SettingsModels.vue`、`ConnectionSheet.vue`、`SettingsSources.vue`、`NetworkProxy.vue`、`JournalTables.vue`、`OpenAccessLinks.vue` 和 `SettingsUser.vue` 实现。
+- **设置页面**：`WorkspacePreferences.vue` 负责路由 `/settings/general`、`/settings/models` 与 `/settings/sources`（旧地址 `/settings/user` 跳转至通用设置），分别由 `SettingsModels.vue`、`ConnectionSheet.vue`、`SettingsSources.vue`、`NetworkProxy.vue`、`JournalTables.vue`、`OpenAccessLinks.vue` 和 `SettingsUser.vue` 实现。
   - 模型连接弹窗中的“测试连接”在内存中直接测试草稿而不写入存储；数据源配置弹窗中的“测试连接”先调用 `saveSource(false)` 保存密钥与选项后再执行测试。
 
 ## 回归验证命令

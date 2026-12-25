@@ -6,7 +6,7 @@ This page describes how [paperseek.app](https://paperseek.app/) handles saved AP
 
 - **Encryption at rest:** Model connections and data-source keys saved in **Settings** are encrypted on the PaperSeek server and decrypted solely when executing tasks submitted by your account.
 - **Masked display:** Plaintext keys are never returned to the browser after saving; Settings displays only the final four characters for identification.
-- **Credential deletion:** Remove all saved connections and source keys at any time via **Settings → Account → Clear keys** (see [Your account](account.md)).
+- **Credential deletion:** Remove all saved connections and source keys at any time via **Settings → General → Data management → Clear keys** (see [Your account](account.md)).
 
 ## Search without signing in {#search-without-signing-in}
 
@@ -25,6 +25,6 @@ Searches, bibliometric analyses, and reviews created while signed in are saved t
 
 **Export important work promptly and keep your own copies.** We regularly back up user data to a separate server, but we cannot guarantee against data loss or promise a full recovery. Changes made since the last backup may be lost.
 
-Selecting **Settings → Account → Clear history** stops active tasks and removes the history and export files from your workspace. Credit usage logs remain unchanged. Clearing history does not immediately erase copies in existing backups. See the [Privacy Policy](../privacy.md) for details.
+Selecting **Settings → General → Data management → Clear history** stops active tasks and removes the history and export files from your workspace. Credit usage logs remain unchanged. Clearing history does not immediately erase copies in existing backups. See the [Privacy Policy](../privacy.md) for details.
 
 To keep all queries, database records, and credentials exclusively on your own hardware, deploy the self-hosted [Community edition](../self-hosting/index.md).
