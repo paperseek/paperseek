@@ -253,10 +253,11 @@ async def verify(ref: Reference, lookup: Lookup, *, use_model: bool = False, llm
             strong = [item for item in candidates if strong_match(item)]
             if strong and not ambiguous(strong):
                 best = max(strong, key=rank)
-                # A title search can miss a split subtitle. Resolve the discovered DOI once
-                # if an index reports a different year for a citation with issue details.
-                if (not tried_doi and not ref.doi and not conflict and "year" in best.differences
-                        and (ref.volume or ref.issue or ref.pages) and not best.has_issue_year
+                # A failed title lookup may leave only an index year or incomplete pages.
+                needs_year = ("year" in best.differences and not best.has_issue_year
+                              and (ref.volume or ref.issue or ref.pages))
+                needs_pages = {"pages", "last_page"}.intersection(best.missing)
+                if ((needs_year or needs_pages) and not tried_doi and not ref.doi and not conflict
                         and DOI.fullmatch(best.doi) and not {".", ".."}.intersection(best.doi.split("/"))
                         and any(check.source == "crossref" for check in checks)
                         and not any(hit.source == "crossref" and hit.doi == best.doi for hit in hits)):

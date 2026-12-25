@@ -490,6 +490,17 @@ class VerificationTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result.candidates[0].year, "2020")
         self.assertEqual(result.candidates[0].via, "title")
 
+    async def test_title_timeout_can_recover_first_page_from_a_discovered_doi(self):
+        sparse = paper().model_copy(update={"source": PaperSource(publish_year=2020)})
+        first = paper().model_copy(update={"source": paper().source.model_copy(update={"pages": "19"})})
+        lookup = AsyncMock(side_effect=[TimeoutError(), [], [sparse], [first]])
+        result = await verify(parse_line(APA, 1), lookup)
+        lookup.assert_awaited_with("crossref", "doi", DOI)
+        self.assertEqual(result.verdict, "verified", result)
+        self.assertIn("last_page_unconfirmed", result.issues)
+        self.assertEqual(result.candidates[0].pages, "19")
+        self.assertEqual(set(result.candidates[0].sources), {"semanticscholar", "crossref"})
+
     async def test_crossref_subtitle_and_small_caps_are_not_title_conflicts(self):
         for main, subtitle in [("The evolution", ["of life on earth"]), ("The evolution of <scp>L</scp> ife on earth", [])]:
             record = paper(main, raw={"subtitle": subtitle})
