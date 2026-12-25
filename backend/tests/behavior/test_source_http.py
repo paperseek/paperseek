@@ -444,6 +444,7 @@ class M2ProviderHttpContractTest(unittest.IsolatedAsyncioTestCase):
             "PublishYear": 2017, "Page": "1229-1251", "DOI": "10.11897/SP.J.1016.2017.01229", "CitedCount": 12}}]}
         nssd_body = {"code": 200, "data": {"total": 1, "rows": [{
             "id": "NYJJ2026002031", "title": "乡村数字治理的难点与对策", "creator": "周格林[1];刘博[2]", "cbw_name": "农业经济",
+            "vol": "037", "num": "06", "beginpage": "1", "endpage": "7",
             "years": "2026", "issn": "1001-6139", "subject": "乡村振兴;数字治理", "remark": "摘要"}]}}
         yiigle_body = {"code": 200, "data": {"result": {"searchTotal": 1, "infos": [{
             "artId": "1073309", "artTitle": "SGLT2抑制剂在糖尿病肾病中的作用", "artAbstract": "<p>随着糖尿病患病率上升</p>",
@@ -473,6 +474,9 @@ class M2ProviderHttpContractTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual([author.display_name for author in paper.names.authors], ["周飞燕"])
         self.assertEqual(paper.links.record, "https://d.wanfangdata.com.cn/periodical/jsjxb201706001")
         paper = nssd.hits[0]
+        self.assertEqual((paper.source.volume, paper.source.issue, paper.source.pages), ("37", "6", "1-7"))
+        first = NssdSource._to_record({"id": "id", "title": "test", "vol": "000", "beginpage": "1", "endpage": "0"})
+        self.assertEqual((first.source.volume, first.source.pages), ("", "1"))
         self.assertEqual(([author.display_name for author in paper.names.authors], paper.identifiers.issn, paper.keywords.author_keywords),
                          (["周格林", "刘博"], "1001-6139", ["乡村振兴", "数字治理"]))
         paper = yiigle.hits[0]

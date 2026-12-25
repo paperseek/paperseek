@@ -40,8 +40,9 @@ from paperseek_core.sources.http import AsyncHttpTransport
 
 
 class DecisionProtocolTest(unittest.IsolatedAsyncioTestCase):
-    async def test_gpt_56_luna_uses_supported_reasoning_parameters_on_both_apis(self):
-        for api_type, model in (("openai_responses", "gpt-5.6-luna"), ("openai_chat", "openai/gpt-5.6-luna")):
+    async def test_gpt_luna_uses_supported_reasoning_parameters_on_both_apis(self):
+        for api_type, model in (("openai_responses", "gpt-5.6-luna"), ("openai_chat", "openai/gpt-5.6-luna"),
+                                ("openai_responses", "gpt-6-luna"), ("openai_chat", "openai/gpt-6-luna")):
             requests = []
             def handle(request):
                 requests.append(json.loads(request.content))

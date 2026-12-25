@@ -22,10 +22,10 @@ Choose **Start verification**. PaperSeek checks identifiers with Crossref, DataC
 | Result | Next step |
 | --- | --- |
 | Verified | The supplied information matches. For an identifier alone, only that identifier is verified. Expand the row to see any unconfirmed fields. |
-| Differences | Check author order, date, volume, issue and pages, or compare the identifier record with title candidates. |
-| No match | Multiple sources returned no match. Review the original publication, title and DOI. |
+| Inconclusive | Yellow. Expand the result to check incomplete evidence or parsing errors. |
+| Differences | Red. Review conflicting fields or a missing match manually. |
 
-Parsing errors, incomplete lookups and insufficient evidence appear as separate notes. Check the citation and available sources before retrying.
+The green, yellow and red segments show proportions across the whole batch, including when the list is filtered.
 
 Records with the same DOI are combined. Expand a result to see the sources and which one supplied the year and pages. A similar title alone cannot link two records.
 
@@ -44,3 +44,5 @@ Under **Settings → Model API → Verification**, select **Add configuration** 
 Select **AI assistance** and **Web verification** independently in the preview before starting a batch. Both default to off. Web verification checks only incomplete matches after database verification. The provider receives bibliographic fields, including the DOI, title, authors, journal and year. The provider may charge for calls, including connection tests.
 
 Academic mode keeps results from the supported academic domains. Other links are leads only. PaperSeek examines citation metadata on up to four academic pages and can check discovered DOIs in Crossref. When a DOI remains unresolved, it also checks the publisher on supported academic domains. Search snippets and generated text do not confirm a field. A missing paywalled page or an unavailable service can leave the original verdict unchanged. CSV and JSON exports retain web links and timestamps.
+
+Tavily can supply the journal’s citation block or the publication’s first page. A citation in another article’s bibliography can corroborate fields but leaves the result inconclusive. Retrying inconclusive web checks may incur another search provider charge.

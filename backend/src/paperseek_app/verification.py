@@ -129,7 +129,7 @@ def register_verification_routes(
         except SearchUnavailable as exc:
             return JSONResponse({"error": {"code": exc.code}}, status_code=503)
 
-    async def checked(payload, account, store):
+    async def checked(payload, account, store, *, retry=False):
         async with lookups:
             if payload.record_id is None:
                 if payload.supplement:
@@ -142,7 +142,7 @@ def register_verification_routes(
                 saved = await run_in_threadpool(store.result, identity, payload.reference.row)
                 if not saved:
                     raise HTTPException(409, "saved_result_required")
-                if saved.web:
+                if saved.web and not (retry and saved.verdict == "inconclusive"):
                     return saved
                 result = await check(account, payload, saved)
             else:
@@ -192,14 +192,15 @@ def register_verification_routes(
                                 return
                             state.failed.append(ref.row)
                             continue
-                    if payload.use_web and needs_web(result):
+                    if (payload.use_web and needs_web(result)) or (
+                            payload.retry and result.verdict == "inconclusive" and result.web):
                         targets.append(ref)
                 state.web_total = len(targets)
                 for i, ref in enumerate(targets, 1):
                     state.active, state.web_current = ref.row, i
                     item = VerificationRequest(record_id=record.id, reference=ref, use_model=payload.use_model, supplement=True)
                     try:
-                        await checked(item, account, worker)
+                        await checked(item, account, worker, retry=payload.retry)
                     except SearchUnavailable as exc:
                         state.error = exc.code
                         if exc.code not in {"web_no_call", "web_timeout", "web_response"}:

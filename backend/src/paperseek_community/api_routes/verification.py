@@ -53,7 +53,13 @@ def register_community_verification(app: FastAPI, settings: CommunityDeploymentS
 
     async def check(_: WorkspaceSettingsStore, payload: VerificationRequest, previous=None) -> VerificationResult:
         proxy, sources, route, model_key, scope = await run_in_threadpool(configuration, payload)
-        async with create_http_client([route], proxy) as client:
+        model_route, key = route, model_key
+        if previous:
+            model_route, key = {}, ""
+            if payload.use_model:
+                _, _, model_route, key, _ = await run_in_threadpool(
+                    configuration, payload.model_copy(update={"supplement": False}))
+        async with create_http_client([route, model_route], proxy) as client:
             transport = AsyncHttpTransport(client=client)
 
             def source(name: str):
@@ -62,13 +68,14 @@ def register_community_verification(app: FastAPI, settings: CommunityDeploymentS
                     return None
                 return build_source(name, transport, key, wos_db="", contacts=contacts, settings=settings)
 
-            if previous:
-                return await supplement(previous, client, route, model_key, create_lookup(source), restricted=scope == "academic")
             llm = HttpLLMAdapter(
-                client=client, cancellation=NEVER_CANCELLED, api_type=route["api_type"],
-                base_url=route["base_url"], model=route["model"], api_key=model_key,
-                require_api_key=requires_key("llm", route["provider"]),
-            ) if route else None
+                client=client, cancellation=NEVER_CANCELLED, api_type=model_route["api_type"],
+                base_url=model_route["base_url"], model=model_route["model"], api_key=key,
+                require_api_key=requires_key("llm", model_route["provider"]),
+            ) if model_route else None
+            if previous:
+                return await supplement(previous, client, route, model_key, create_lookup(source),
+                                        restricted=scope == "academic", use_model=payload.use_model, llm=llm)
             return await verify(payload.reference, create_lookup(source), use_model=payload.use_model, llm=llm)
 
     register_verification_routes(app, lambda: workspace, check, history,

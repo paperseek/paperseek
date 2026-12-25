@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+import asyncio
 import json
 import re
 import unicodedata
+from collections.abc import Awaitable, Callable
 from difflib import SequenceMatcher
 from html import unescape
 from typing import Literal, NamedTuple
@@ -46,6 +48,7 @@ class Evidence(CoreModel):
 class Comparison(NamedTuple):
     evidence: Evidence
     author_wording: bool
+    author_list: str
 
 
 def normalized(value: str) -> str:
@@ -135,11 +138,11 @@ def _author_match(cited: str, authors: list[str], style: str) -> Literal["same",
             return "conflict"
         if _name_agrees(supplied, actual):
             continue
-        # Only transliterations or reordered parts of one name can need interpretation.
-        # A different author position, or a list too long to show in full, is never delegated.
-        if len(authors) > 15 or any(_name_agrees(supplied, other) for other in authors):
+        # AI reviews the discrepancy, but cannot waive a displaced author or replace a
+        # complete, different Chinese name with another name in the same script.
+        if any(_name_agrees(supplied, other) for other in authors):
             return "conflict"
-        if bool(CJK.search(supplied)) == bool(CJK.search(actual)) and _name_parts(supplied) != _name_parts(actual):
+        if CJK.fullmatch(supplied[:1]) and CJK.fullmatch(actual[:1]) and _name_parts(supplied) != _name_parts(actual):
             return "conflict"
         wording = True
     return "wording" if wording else "same"
@@ -275,7 +278,7 @@ def compare(ref: Reference, record: PaperRecord, source: str, via: FieldName) ->
             listed = [re.sub(r"\s+([A-Z]{1,3})$", r", \1", author) for author in authors] if source == "pubmed" else authors
             result = _author_match(cited, listed, ref.style)
             same = result == "same"
-            author_wording = result == "wording" and observed == "; ".join(authors)
+            author_wording = result == "wording"
         elif name == "year":
             same = cited == year or (cited == online_year and not (ref.volume or ref.issue or ref.pages))
         elif name == "venue":
@@ -295,7 +298,7 @@ def compare(ref: Reference, record: PaperRecord, source: str, via: FieldName) ->
     item = Evidence(source=source, via=via, online_year=online_year, has_issue_year=has_issue_year,
                     similarity=round(similarity, 4), matches=matches, differences=differences,
                     missing=missing, link=_link(record, identifiers, via), **fields)
-    return Comparison(item, author_wording)
+    return Comparison(item, author_wording, "; ".join(authors))
 
 
 def combine_doi(group: list[Evidence]) -> Evidence:
@@ -330,6 +333,62 @@ def combine_doi(group: list[Evidence]) -> Evidence:
     return base.model_copy(update=updates)
 
 
+ModelStatus = Literal["off", "unavailable", "assisted", "fallback"]
+
+
+class ModelReview:
+    """One reference shares its model time across parsing and distinct field comparisons."""
+
+    def __init__(self, enabled, llm, budget=15.0, deadline=float("inf")):
+        self.enabled = enabled
+        self.llm = llm
+        self.remaining = budget
+        self.deadline = deadline
+        self.status: ModelStatus = "off"
+        self.wording: dict[tuple[str, str], bool] = {}
+
+    async def ask[T](self, call: Callable[[LLMPort], Awaitable[T]]) -> T | None:
+        loop = asyncio.get_running_loop()
+        start = loop.time()
+        stop = min(start + self.remaining, self.deadline)
+        if not self.llm or stop <= start:
+            return None
+        try:
+            async with asyncio.timeout_at(stop):
+                return await call(self.llm)
+        except TimeoutError:
+            self.remaining = 0
+            return None
+        finally:
+            self.remaining -= loop.time() - start
+
+    async def reconcile(self, ref: Reference, comparison: Comparison) -> Evidence:
+        item = comparison.evidence
+        if not self.enabled or ("title" not in item.matches and item.similarity < 0.9):
+            return item
+        asked = {name: (getattr(ref, name), comparison.author_list if name == "authors" else item.venue)
+                 for name in ("authors", "venue") if name in item.differences}
+        if not asked:
+            return item
+        if not self.llm:
+            self.status = "unavailable"
+            return item
+        new = {name: pair for name, pair in asked.items() if (name, pair[1]) not in self.wording}
+        if new:
+            same = await self.ask(lambda model: same_wording(new, model))
+            if same is None:
+                self.status = "fallback"
+            elif self.status == "off":
+                self.status = "assisted"
+            self.wording.update({(name, pair[1]): same is not None and name in same for name, pair in new.items()})
+        agreed = [name for name, pair in asked.items() if self.wording.get((name, pair[1]))
+                  and (name != "authors" or comparison.author_wording)]
+        return item.model_copy(update={
+            "matches": [*item.matches, *agreed], "assisted": agreed,
+            "differences": [name for name in item.differences if name not in agreed],
+        })
+
+
 async def same_wording(pairs: dict[str, tuple[str, str]], llm: LLMPort) -> set[str] | None:
     """The fields the model reads as one thing written two ways. It sees wording only and supplies no record."""
     # Naming a field that was not asked makes models answer it too, and that answer is rejected.
@@ -340,7 +399,8 @@ async def same_wording(pairs: dict[str, tuple[str, str]], llm: LLMPort) -> set[s
              "a citation's wording and a database record's wording. Decide whether both name the same thing: the "
              "same journal or conference for venue; the same people in the same order for authors, where only a "
              "list that ends with et al. or 等 may stop early. Abbreviations, acronyms, initials, name order, "
-             "transliteration and diacritics do not make them different. A missing, added or different person, or "
+             "transliteration, multi-word surnames, name particles and diacritics do not make them different. "
+             "Check all supplied initials against the given names. A missing, added or different person, or "
              "a different venue, does. Return JSON only, with one boolean per given field: {" + shape + "}."},
             {"role": "user", "content": json.dumps(
                 {name: {"citation": cited, "record": found} for name, (cited, found) in pairs.items()},

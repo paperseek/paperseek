@@ -174,7 +174,7 @@ class VerificationTests(unittest.IsolatedAsyncioTestCase):
             llm.chat_json.return_value = '{"authors":true}'
             result = await verify(parse_line(raw, 1), AsyncMock(return_value=[found]), use_model=True, llm=llm)
             self.assertEqual(result.verdict, expected, names)
-            llm.chat_json.assert_not_awaited()
+            self.assertEqual(llm.chat_json.await_count, int(expected == "metadata_mismatch"))
             self.assertEqual("authors" in result.candidates[0].differences, expected == "metadata_mismatch")
         raw = f"陈晓红、周源. {title}[J]. 科研管理, 2025, 46(6): 136-145. DOI: {doi}"
         self.assertIn("is_authors_truncated", OpenAlexSource.SELECT)
@@ -255,7 +255,7 @@ class VerificationTests(unittest.IsolatedAsyncioTestCase):
             result = await verify(ref, AsyncMock(return_value=[record.model_copy(update={"source": publication})]))
             self.assertEqual(result.verdict, expected, cited)
 
-    async def test_only_spelling_differences_can_reach_the_model(self):
+    async def test_all_author_differences_reach_the_model(self):
         ref = parse_line(APA + " " + DOI, 1)
         llm = AsyncMock()
         llm.chat_json.return_value = '{"authors":true}'
@@ -270,7 +270,25 @@ class VerificationTests(unittest.IsolatedAsyncioTestCase):
             result = await verify(ref.model_copy(update={"authors": authors}), AsyncMock(return_value=[source]),
                                   use_model=True, llm=llm)
             self.assertEqual(result.verdict, "metadata_mismatch", authors)
-            llm.chat_json.assert_not_awaited()
+            llm.chat_json.assert_awaited_once()
+
+    async def test_multiword_names_and_journals_are_reviewed_together(self):
+        ref = parse_line("von Hippel E, von Krogh G. Open source software and the private-collective innovation "
+                         "model: Issues for organization science[J]. Org Sci Review, 2003, 14(2):209-223. "
+                         "DOI:10.1287/orsc.14.2.209.14992.", 1)
+        record = PaperRecord(uid=ref.doi, title=ref.title, identifiers=PaperIdentifiers(doi=ref.doi),
+            names=PaperNames(authors=[PaperAuthor(display_name=n) for n in ("Eric von Hippel", "Georg von Krogh")]),
+            source=PaperSource(source_title="Organization Science", publish_year=2003, volume="14", issue="2", pages="209-223"))
+        llm = AsyncMock()
+        llm.chat_json.return_value = '{"authors":true,"venue":false}'
+        result = await verify(ref, AsyncMock(return_value=[record]), use_model=True, llm=llm)
+        self.assertEqual(result.candidates[0].differences, ["venue"])
+        self.assertEqual(result.candidates[0].assisted, ["authors"])
+        llm.chat_json.return_value = '{"authors":true}'
+        result = await verify(ref.model_copy(update={"venue": "Organization Science"}),
+                              AsyncMock(return_value=[record]), use_model=True, llm=llm)
+        self.assertEqual((result.verdict, result.wording_model), ("verified", "assisted"))
+        self.assertEqual(llm.chat_json.await_count, 2)
 
     async def test_order_takes_precedence_over_matching_initials(self):
         ref = parse_line(APA + " " + DOI, 1).model_copy(update={"authors": "Jane Smith; John Smith"})
@@ -280,16 +298,16 @@ class VerificationTests(unittest.IsolatedAsyncioTestCase):
         result = await verify(ref, AsyncMock(return_value=[paper().model_copy(update={"names": names})]),
                               use_model=True, llm=llm)
         self.assertEqual(result.verdict, "metadata_mismatch")
-        llm.chat_json.assert_not_awaited()
+        llm.chat_json.assert_awaited_once()
 
     async def test_model_cannot_clear_an_author_conflict_alongside_a_venue(self):
         ref = parse_line(APA.replace("Science", "Sci").replace("Smith, J.", "Smith, J., & Wang, W.") + " " + DOI, 1)
         llm = AsyncMock()
-        llm.chat_json.return_value = '{"venue":true}'
+        llm.chat_json.return_value = '{"authors":true,"venue":true}'
         result = await verify(ref, AsyncMock(return_value=[paper()]), use_model=True, llm=llm)
         system, user = (message["content"] for message in llm.chat_json.await_args.args[0])
-        self.assertEqual(list(json.loads(user)), ["venue"])
-        self.assertIn('{"venue": true or false}', system)
+        self.assertEqual(list(json.loads(user)), ["authors", "venue"])
+        self.assertIn('{"authors": true or false, "venue": true or false}', system)
         self.assertEqual((result.verdict, result.candidates[0].differences), ("metadata_mismatch", ["authors"]))
 
     async def test_slow_model_shares_one_budget_and_leaves_time_for_lookups(self):

@@ -22,7 +22,7 @@ const searchReady = computed(() => Boolean(workspaceSettings.defaults?.search));
 const estimate = computed(() => useWeb.value ? 3 : useModel.value ? 2 : 1);
 const page = ref(1);
 const pageSize = 25;
-const retryable = computed(() => rows.value.some(row => row.error || (row.result?.verdict === "inconclusive" && !row.result.web)));
+const retryable = computed(() => rows.value.some(row => row.error || row.result?.verdict === "inconclusive"));
 const started = computed(() => Boolean(recordId.value));
 function modelNotes(result: NonNullable<Row["result"]>) {
   const notes = [];
@@ -38,8 +38,10 @@ function outcome(row: Row) {
     case "verified":
     case "identifier_only": return "verified";
     case "metadata_mismatch":
-    case "identifier_conflict": return "metadata_mismatch";
-    case "suspected_not_found": return "suspected_not_found";
+    case "identifier_conflict":
+    case "suspected_not_found": return "metadata_mismatch";
+    case "inconclusive":
+    case "parse_failed": return "inconclusive";
     default: return "";
   }
 }
@@ -53,7 +55,7 @@ function note(row: Row) {
   return row === rows.value[active.value] ? "checking" : "pending";
 }
 const counts = computed(() => {
-  const totals = { verified: 0, metadata_mismatch: 0, suspected_not_found: 0 };
+  const totals = { verified: 0, inconclusive: 0, metadata_mismatch: 0 };
   for (const row of rows.value) {
     const key = outcome(row);
     if (key) totals[key]++;
@@ -149,10 +151,17 @@ function edit(row: Row) {
             </template>
           </div>
         </div>
-        <div v-if="running" class="card-content">
+        <div v-if="started" class="card-content stack">
+          <div class="segments" role="progressbar" :aria-label="message('checked')" :aria-valuenow="completed"
+               :aria-valuemax="rows.length" :aria-valuetext="filters.slice(1).map(item => item.label).join(' · ')">
+            <span v-for="(count, key) in counts" :key="key" :class="key"
+                  :style="{ width: (count / rows.length * 100) + '%' }"></span>
+          </div>
+          <div class="legend">
+            <span v-for="(count, key) in counts" :key="key"><i :class="key"></i>{{ message(key) }} {{ count }}</span>
+          </div>
           <p v-if="webProgress" role="status">{{ message("webProgress") }} {{ webProgress }}</p>
-          <progress v-else :value="completed" :max="rows.length"></progress>
-          <p class="help">{{ message("background") }}</p>
+          <p v-if="running" class="help">{{ message("background") }}</p>
         </div>
         <div v-if="!started && columns.length" class="card-content row">
           <label v-if="sheets.length" class="field">{{ message('sheet') }}
@@ -210,6 +219,8 @@ function edit(row: Row) {
             <p v-if="row.duplicate" class="muted">{{ message('duplicate', row.duplicate) }}</p>
             <p v-if="row.error" role="alert">{{ message(row.error) }}</p>
             <template v-if="row.result">
+              <p v-if="row.result.verdict === 'suspected_not_found'">{{ message("reviewMissing") }}</p>
+              <p v-else-if="row.result.verdict === 'parse_failed'">{{ message("parse_failed") }}</p>
               <article v-if="row.result.web" class="candidate stack">
                 <strong>{{ message("webChecked") }} · {{ row.result.web.provider }} · {{ row.result.web.model }}</strong>
                 <small class="muted">{{ new Date(row.result.web.checked_at).toLocaleString() }}</small>
@@ -285,7 +296,11 @@ function edit(row: Row) {
 .card-footer p { flex-basis: 100%; }
 .spread { justify-content: space-between; }
 .field, .select { min-width: 0; max-width: 100%; }
-progress { width: 100%; height: 6px; accent-color: var(--primary); }
+.segments { display: flex; width: 100%; height: 7px; background: var(--muted); border-radius: 999px; overflow: hidden; }
+.legend { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 16px; color: var(--muted-foreground); font-size: 12px; font-variant-numeric: tabular-nums; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { width: 8px; height: 8px; border-radius: 50%; }
+.segments span, .legend i { background: var(--tone); }
 .entries { border: 1px solid var(--border); border-radius: var(--radius-lg); }
 .entry + .entry, .candidate { border-top: 1px solid var(--border); }
 summary { cursor: pointer; display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 12px; padding: 16px; }
@@ -298,9 +313,9 @@ details[open] .disclosure { transform: rotate(180deg); }
 .fields .field:first-child { grid-column: 1 / -1; }
 .status { font-size: 12px; font-weight: 500; border-radius: var(--radius-sm); padding: 3px 8px; }
 .attempt { font-size: 12px; color: var(--muted-foreground); }
-.verified { color: #166534; background: #dcfce7; }
-.metadata_mismatch { color: #854d0e; background: #fef3c7; }
-.suspected_not_found { color: #991b1b; background: #fee2e2; }
+.verified { --tone: #16a34a; color: #166534; background: #dcfce7; }
+.inconclusive { --tone: #eab308; color: #854d0e; background: #fef3c7; }
+.metadata_mismatch { --tone: #dc2626; color: #991b1b; background: #fee2e2; }
 .failure { color: var(--destructive); }
 .candidate { padding-top: 12px; }
 .candidate a { text-decoration: underline; }

@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Awaitable, Callable
 from datetime import date
 import re
 from typing import Literal
@@ -9,14 +8,13 @@ from typing import Literal
 from paperseek_core.models import CoreModel
 from paperseek_core.ports import LLMPort
 from .lookup import FieldName, Lookup, MissingKey
-from .match import CJK, Evidence, ambiguous, combine_doi, compare, distinctive, normalized, same_wording, strong_match
+from .match import CJK, Evidence, ambiguous, combine_doi, compare, distinctive, normalized, ModelReview, ModelStatus, strong_match
 from .web import WebEvidence
 from .parse import ARXIV, DOI, Reference, assist, doi_value
 
 VERIFICATION_BUDGET = 35.0
 MODEL_BUDGET = 15.0
 LOOKUP_TIMEOUT = 10.0
-ModelStatus = Literal["off", "unavailable", "assisted", "fallback"]
 Verdict = Literal["verified", "identifier_only", "metadata_mismatch", "identifier_conflict",
                   "suspected_not_found", "inconclusive", "parse_failed"]
 
@@ -71,29 +69,11 @@ def _can_report_miss(ref: Reference, checks: list[Check], candidates: list[Evide
 async def verify(ref: Reference, lookup: Lookup, *, use_model: bool = False, llm: LLMPort | None = None) -> VerificationResult:
     loop = asyncio.get_running_loop()
     deadline = loop.time() + VERIFICATION_BUDGET
-    model_remaining = MODEL_BUDGET
-
-    async def ask[T](call: Callable[[LLMPort], Awaitable[T]]) -> T | None:
-        nonlocal model_remaining
-        start = loop.time()
-        # All candidates and parsing share the allowance. Reserve a full lookup for later sources.
-        stop = min(start + model_remaining, deadline - LOOKUP_TIMEOUT)
-        if not llm or stop <= start:
-            return None
-        try:
-            async with asyncio.timeout_at(stop):
-                return await call(llm)
-        except TimeoutError:
-            model_remaining = 0
-            return None
-        finally:
-            model_remaining -= loop.time() - start
-
+    review = ModelReview(use_model, llm, MODEL_BUDGET, deadline - LOOKUP_TIMEOUT)
     parsing: ModelStatus = "off"
-    judgment: ModelStatus = "off"
     if use_model and ref.uncertain and ref.style not in {"identifier", "structured"}:
         if llm:
-            ref = await ask(lambda model: assist(ref, model)) or ref
+            ref = await review.ask(lambda model: assist(ref, model)) or ref
             parsing = "fallback" if ref.uncertain else "assisted"
         else:
             parsing = "unavailable"
@@ -125,42 +105,16 @@ async def verify(ref: Reference, lookup: Lookup, *, use_model: bool = False, llm
             shown = identifiers + ranked[:1]
             if any("last_page" in item.missing for item in shown):
                 issues.append("last_page_unconfirmed")
-        model: ModelStatus = judgment if judgment != "off" else parsing
-        if parsing == "assisted" or judgment == "assisted":
+        model: ModelStatus = review.status if review.status != "off" else parsing
+        if parsing == "assisted" or review.status == "assisted":
             model = "assisted"
         if verdict == "inconclusive" and any("authors" in item.missing for item in identifiers + ranked[:1]):
             issues.append("authors_unconfirmed")
         if any(item.assisted for item in shown):
             issues.append("model_matched")
         return VerificationResult(reference=ref, verdict=verdict, checks=checks, model=model,
-                                  parsing_model=parsing, wording_model=judgment,
+                                  parsing_model=parsing, wording_model=review.status,
                                   issues=list(dict.fromkeys([*issues, *reasons])), candidates=shown)
-
-    wording: dict[tuple[str, str], bool] = {}
-
-    async def reconcile(item: Evidence, author_wording: bool) -> Evidence:
-        nonlocal judgment
-        # The model only settles how authors or a venue are written, and only for a record whose title already agrees.
-        asked = {name: (getattr(ref, name), getattr(item, name)) for name in ("authors", "venue")
-                 if name in item.differences and (name == "venue" or author_wording)}
-        if not (use_model and asked) or "title" not in item.matches and item.similarity < 0.9:
-            return item
-        if not llm:
-            judgment = "unavailable"
-            return item
-        new = {name: pair for name, pair in asked.items() if (name, pair[1]) not in wording}
-        if new and len(wording) < 4:
-            same = await ask(lambda model: same_wording(new, model))
-            if same is None:
-                judgment = "fallback"
-            elif judgment == "off":
-                judgment = "assisted"
-            wording.update({(name, pair[1]): same is not None and name in same for name, pair in new.items()})
-        agreed = [name for name, pair in asked.items() if wording.get((name, pair[1]))]
-        return item.model_copy(update={
-            "matches": [*item.matches, *agreed], "assisted": agreed,
-            "differences": [name for name in item.differences if name not in agreed],
-        })
 
     async def search(source: str, via: FieldName, query: str) -> list[Evidence]:
         if loop.time() >= deadline:
@@ -177,7 +131,7 @@ async def verify(ref: Reference, lookup: Lookup, *, use_model: bool = False, llm
             checks.append(Check(source=source, via=via, count=0,
                                 status="budget_exhausted" if loop.time() >= deadline else "unavailable"))
             return []
-        evidence = [await reconcile(item, author_wording) for item, author_wording in comparisons]
+        evidence = [await review.reconcile(ref, item) for item in comparisons]
         if via == "title":
             status = "found" if any(strong_match(item) for item in evidence) else "no_match"
             if any(not item.title or item.similarity >= 0.65 for item in evidence) and status != "found":

@@ -231,7 +231,7 @@ for (const enabled of [false, true]) {
   });
 }
 
-test("only conclusive results have badges and filter options", async ({ page }) => {
+test("badges, counts and proportional segments cover all results independently of the filter", async ({ page }) => {
   await open(page, "/verification");
   const verdicts = ["verified", "identifier_only", "metadata_mismatch", "identifier_conflict", "suspected_not_found", "inconclusive", "parse_failed"];
   const references = verdicts.map((raw, i) => ({ row: i + 1, raw }));
@@ -242,12 +242,19 @@ test("only conclusive results have badges and filter options", async ({ page }) 
   await page.getByRole("button", { name: "预览引文" }).click();
   await page.getByRole("button", { name: "开始核验" }).click();
   await expect(page.locator(".overview h2")).toContainText("7 / 7");
-  await expect(page.locator("summary .status")).toHaveText(["已核实", "已核实", "有出入", "有出入", "未匹配"]);
+  await expect(page.locator("summary .status")).toHaveText(["已核实", "已核实", "有出入", "有出入", "有出入", "证据不足", "证据不足"]);
+  const bar = page.getByRole("progressbar");
+  await expect(bar).toHaveAttribute("aria-valuenow", "7");
+  await expect(bar.locator("span")).toHaveCount(3);
+  const widths = () => bar.locator("span").evaluateAll(segments => segments.map(el =>
+    Math.round(el.getBoundingClientRect().width * 7 / el.parentElement!.getBoundingClientRect().width)));
+  expect(await widths()).toEqual([2, 2, 3]);
   const filter = page.getByRole("combobox", { name: "筛选结果" });
   await filter.click();
-  await expect(page.getByRole("option")).toHaveText(["全部 (7)", "已核实 (2)", "有出入 (2)", "未匹配 (1)"]);
-  await page.getByRole("option", { name: "有出入 (2)" }).click();
-  await expect(page.locator("summary")).toHaveCount(2);
+  await expect(page.getByRole("option")).toHaveText(["全部 (7)", "已核实 (2)", "证据不足 (2)", "有出入 (3)"]);
+  await page.getByRole("option", { name: "有出入 (3)" }).click();
+  await expect(page.locator("summary")).toHaveCount(3);
+  expect(await widths()).toEqual([2, 2, 3]);
 });
 
 test("retrying interrupted web verification preserves completed checks", async ({ page }) => {

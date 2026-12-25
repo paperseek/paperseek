@@ -4,7 +4,7 @@ import httpx
 
 from paperseek_core.verification.engine import verify
 from paperseek_core.verification.parse import parse_line
-from paperseek_core.verification.web import search, supplement, SEARCH_ROUTES, SearchUnavailable
+from paperseek_core.verification.web import published_citation, search, supplement, SEARCH_ROUTES, SearchUnavailable
 from paperseek_core.sources.crossref import CrossrefSource
 from paperseek_core.sources.pubmed import PubMedSource
 
@@ -210,6 +210,85 @@ class SearchTests(unittest.IsolatedAsyncioTestCase):
                 if doi == ref.doi:
                     self.assertEqual(result.web.sources[0].url, "https://pubmed.ncbi.nlm.nih.gov/26978244/")
                     self.assertIn("pages", result.web.sources[0].fields)
+
+    async def test_tavily_publisher_text_survives_website_outage_without_trusting_snippets(self):
+        ref = parse_line("牛华,葛昀,宋香凝.全球芯片供应链韧性与中断风险研究[J].地理研究,2025,44(9):2470-2489. DOI:10.11821/dlyj020240981.", 1)
+        url = "https://www.dlyj.ac.cn/CN/abstract/article/1000-0585/73633"
+        raw = ref.title + "\n牛华 , 葛昀 , 宋香凝 . " + ref.title + r"\[J]. 地理研究, 2025 , 44(9) : 2470 -2489 . DOI: " + ref.doi
+        route = dict(provider="tavily", model="search", base_url="https://api.tavily.com")
+
+        async def missing(*args):
+            return []
+
+        def handler(request):
+            if request.method == "POST":
+                self.assertIn(b"include_raw_content", request.content)
+                return httpx.Response(200, json={"results": [{"url": url, "content": raw, "raw_content": body}]})
+            return httpx.Response(503)
+
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            for body, verdict in [(raw, "verified"), ("", "inconclusive"), (raw.replace("2489", "2488"), "metadata_mismatch")]:
+                result = await supplement(await verify(ref, missing), client, route, "test", missing)
+                self.assertEqual(result.verdict, verdict)
+                self.assertNotIn("raw_content", result.model_dump_json())
+
+    async def test_pdf_issue_and_article_number_require_a_matching_doi(self):
+        ref = parse_line("戎珂,柳卸林,魏江,等.数字经济时代创新生态系统研究[J].管理工程学报,2023,37(6):1-7.DOI:10.13587/j.cnki.jieem.2023.06.001.", 1)
+        raw = ("管 理 工 程 学 报\nVol. 37 ,No. 6 Journal of Industrial Engineering 2023 年 第 6 期\n"
+               "数字经济时代创新生态系统研究\n戎 珂1 , 柳卸林 2 , 魏 江3 , 郝 飞1∗\n"
+               "文章编号 : 1004 -6062 (2023 )06 -0001 -007\nDOI : 10. 13587 / j. cnki. jieem. 2023. 06. 001")
+        record = published_citation("https://www.academax.com/doi/pdf/test", raw, ref.title)
+        self.assertEqual((record.identifiers.doi, record.source.publish_year, record.source.pages), (ref.doi, 2023, "1-7"))
+        self.assertIsNone(published_citation("https://www.academax.com/doi/pdf/test", raw.replace("06 -", "05 -"), ref.title))
+        self.assertIsNone(published_citation("https://example.org/doi/pdf/test", raw, ref.title))
+
+    async def test_secondary_citation_never_proves_the_doi(self):
+        raw = "柳卸林, 王倩. 创新管理研究的新范式:创新生态系统管理[J].科学学与科学技术管理, 2021, 42(10):20-33."
+        ref = parse_line(raw + " DOI:10.20201/j.cnki.ssstm.2021.10.002.", 1)
+
+        async def missing(*args):
+            return []
+
+        def handler(request):
+            if request.method == "POST":
+                return httpx.Response(200, json={"results": [{"url": "https://www.kjjb.org/CN/abstract/article/sample",
+                    "raw_content": "Other work\n" + raw}]})
+            return httpx.Response(503)
+
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            result = await supplement(await verify(ref, missing), client,
+                                      dict(provider="tavily", model="search", base_url="https://api.tavily.com"), "test", missing)
+            self.assertEqual(result.verdict, "inconclusive")
+            self.assertIn("secondary_citation", result.issues)
+            self.assertEqual(result.candidates[0].missing, ["doi"])
+            self.assertEqual(len(result.web.sources[0].fields), 7)
+
+    async def test_title_footnote_requires_independent_matching_issue_and_authors(self):
+        ref = parse_line("Mindel V, Mathiassen L, Rai A. The sustainability of polycentric information commons[J]. "
+                         "MIS Quarterly, 2018, 42(2): 607-631.", 1)
+        async def index(*args):
+            return [CrossrefSource._to_record({
+                "title": [ref.title + "1"], "DOI": "10.25300/misq/2018/14015", "published-print": {"date-parts": [[2018]]},
+                "author": [{"family": name, "given": initial} for name, initial in
+                           [("Mindel", "Vitali"), ("Mathiassen", "Lars"), ("Rai", "Arun")]],
+                "volume": "42", "issue": "2", "page": "607-631", "container-title": ["MIS Quarterly"]})]
+
+        def handler(request):
+            if request.method == "POST":
+                return httpx.Response(200, json={"results": [{"url": "https://aisel.aisnet.org/misq/vol42/iss2/13"}]})
+            self.assertTrue(request.url.path.endswith("/"))
+            tags = [("title", ref.title), ("date", "2018"), ("volume", "42"), ("issue", "2"), ("firstpage", "607"),
+                    ("lastpage", end), ("author", "Vitali Mindel"), ("author", "Lars Mathiassen"), ("author", "Arun Rai")]
+            html = "".join(f'<meta name="bepress_citation_{k}" content="{v}">' for k, v in tags)
+            return httpx.Response(200, text=html, headers={"content-type": "text/html"})
+
+        original = await verify(ref, index)
+        self.assertEqual(original.verdict, "metadata_mismatch")
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            for end, verdict in [("631", "verified"), ("628", "metadata_mismatch")]:
+                result = await supplement(original, client, dict(provider="tavily", model="search",
+                                          base_url="https://api.tavily.com"), "test", index)
+                self.assertEqual(result.verdict, verdict)
 
     async def test_web_failures_do_not_all_blame_configuration(self):
         for status, expected in [(401, "web_auth"), (429, "web_rate"), (504, "web_timeout"), (200, "web_no_call")]:

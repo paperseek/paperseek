@@ -126,13 +126,21 @@ class NssdSource:
         issn = str(row.get("issn") or "").strip()
         keywords = [term.strip() for term in re.split(r"[;；]|\s+", str(row.get("subject") or "")) if term.strip()]
         kind = str(row.get("type") or "").strip()
+        # "volumn" contains the year. "vol" is the actual volume, with 000 for missing values.
+        def number(field: str) -> str:
+            value = str(row.get(field) or "").strip()
+            return value.lstrip("0") if value.isdecimal() else value
+
+        first, last = number("beginpage"), number("endpage")
+        pages = f"{first}-{last}" if first and last and first != last else first
         url = f"https://www.ncpssd.cn/Literature/articleinfo?id={identity}&type=journalArticle"
         return PaperRecord(
             uid=f"nssd:{identity}",
             title=title,
             types=["journal-article"],
             source_types=[kind] if kind else [],
-            source=PaperSource(source_title=str(row.get("cbw_name") or "").strip(), publish_year=year),
+            source=PaperSource(source_title=str(row.get("cbw_name") or "").strip(), publish_year=year,
+                               volume=number("vol"), issue=number("num"), pages=pages or None),
             names=PaperNames(authors=[PaperAuthor(display_name=name) for name in _authors(row.get("creator"))]),
             links=PaperLinks(record=url, landing_page=url),
             # 集刊 rows carry an ISBN in the ISSN slot; only a real ISSN is kept.
