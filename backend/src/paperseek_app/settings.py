@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from typing import Literal
 from urllib.parse import SplitResult, urlsplit
 
@@ -266,7 +266,8 @@ def connection_value(request: ConnectionInput, retained: str = "") -> str:
     return request.api_key.strip()
 
 
-def resolve_connection_key(kind: str, route: Mapping, value: str, lookup) -> str:
+def resolve_connection_key(kind: str, route: Mapping, value: str,
+                           lookup: Callable[[str], tuple[Mapping, str]]) -> str:
     """Resolve one hop in the same workspace. Validate both endpoints again on every use."""
     source = key_source(value)
     if not source:
@@ -274,12 +275,12 @@ def resolve_connection_key(kind: str, route: Mapping, value: str, lookup) -> str
     saved, secret = lookup(source)
     provider = route["provider"]
 
-    def official(item, role):
+    def official(item: Mapping, role: str) -> bool:
         defaults = _provider_table(role).get(provider)
         if not defaults or provider in {"custom", "ollama", "searxng"} or item["provider"] != provider:
             return False
         base = defaults[1]
-        return item["base_url"] == base or (provider == "deepseek" and item["base_url"] == base + "/v1")
+        return bool(item["base_url"] == base or (provider == "deepseek" and item["base_url"] == base + "/v1"))
 
     if (not secret or key_source(secret) or not official(route, kind)
             or not official(saved, saved["kind"])):
