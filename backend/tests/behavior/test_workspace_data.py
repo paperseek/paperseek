@@ -45,6 +45,27 @@ class WorkspaceDataTest(unittest.TestCase):
             "language": "en", "length": "short", "section_count": 1})
         self.assertEqual(response.status_code, 201, response.text)
 
+    def test_key_links_are_live_one_hop_and_limited_to_official_routes(self):
+        store = WorkspaceSettingsStore(self.database, EncryptedRunCredentialStore(self.database))
+        root = store.create_connection(ConnectionInput(kind="llm", provider="openrouter", api_key="original"))
+        link = ConnectionInput(kind="embedding", provider="openrouter", key_source=root["id"])
+        child = store.create_connection(link)
+        self.assertEqual(child["key_source"], root["id"])
+        self.assertNotIn("original", str(child))
+        store.update_connection(root["id"], ConnectionInput(kind="llm", provider="openrouter", api_key="rotated"))
+        self.assertEqual(store.connection_secret(child["id"])[1], "rotated")
+        for patch in ({"provider": "openai"}, {"base_url": "https://other.example/v1"},
+                      {"key_source": child["id"]}, {"api_key": "other"}):
+            with self.assertRaises(SettingsError):
+                store.create_connection(link.model_copy(update=patch))
+        with self.assertRaises(SettingsError):
+            store.delete_connection(root["id"])
+        response = self.client.post("/api/v1/settings/connections/test", json={
+            **link.model_dump(), "base_url": "https://other.example/v1"})
+        self.assertEqual(response.status_code, 422)
+        store.delete_connection(child["id"])
+        store.delete_connection(root["id"])
+
     def test_search_reuses_a_native_llm_without_copying_its_key(self):
         store = WorkspaceSettingsStore(self.database, EncryptedRunCredentialStore(self.database))
         deep = store.create_connection(ConnectionInput(kind="llm", provider="deepseek", api_key="original"))

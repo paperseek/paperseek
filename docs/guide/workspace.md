@@ -22,7 +22,7 @@ The sidebar displays history entries for the active module:
 
 Select **Settings** in the sidebar footer to manage workspace configuration across four sections:
 
-- **Model APIs** (`/settings/models`; **Model service** online) — configure and test LLM, Embedding, Reranker, and System One connections, and assign default models for search and review writing.
+- **Model APIs** (`/settings/models`; **Model service** online) — configure and test LLM, Embedding, Reranker, and Decision connections, and assign default models for search and review writing.
 - **Data sources** (`/settings/sources`) — configure data-source API keys, update or import local ShowJCR / PKU Core / CSSCI journal-ranking tables, and set an Unpaywall contact email for open-access PDF lookups.
 - **General** (`/settings/general`) — change the interface language (English / 简体中文) and configure an optional HTTP(S) **Network proxy**.
 - **User** (`/settings/user`) — view and copy the local data directory path (or view account details and daily credits online), **Clear saved keys**, or **Clear history** (both require typing a confirmation phrase; clearing history stops running tasks first).

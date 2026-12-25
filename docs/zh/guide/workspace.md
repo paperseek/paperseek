@@ -22,7 +22,7 @@
 
 点击左侧栏底部的 **设置**，可在四个子页面管理全局配置：
 
-- **模型 API**（`/settings/models`，在线版为 **模型服务**）— 添加与测试 LLM、Embedding、Reranker 及 System One 连接，指定检索评分与综述写作的默认模型。
+- **模型 API**（`/settings/models`，在线版为 **模型服务**）— 添加与测试 LLM、Embedding、Reranker 及 Decision 连接，指定检索评分与综述写作的默认模型。
 - **数据源**（`/settings/sources`）— 配置数据源 API Key、更新或导入本地 ShowJCR / 北大核心 / CSSCI 期刊分区表、配置用于开放获取 PDF 查询的 Unpaywall 联系邮箱。
 - **通用**（`/settings/general`）— 切换界面显示语言（不影响检索与综述输出语种），配置可选的 HTTP(S) **网络代理**。
 - **用户**（`/settings/user`）— 查看并复制本机数据目录路径（在线版显示账户信息、登录方式与每日积分），执行 **清空已保存的密钥** 或 **清空历史记录**（均需输入确认短语；清空历史前会自动停止运行中的任务）。

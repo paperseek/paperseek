@@ -8,7 +8,7 @@ from urllib.parse import SplitResult, urlsplit
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from paperseek_core.verification.web import SEARCH_ROUTES
+from paperseek_core.verification.web import SEARCH_PROTOCOLS, SEARCH_ROUTES
 from paperseek_app.configuration import (
     DECISION_ROUTE_DEFAULTS,
     EMBEDDING_ROUTE_DEFAULTS,
@@ -44,6 +44,7 @@ class ConnectionInput(BaseModel):
     api_type: str = Field(default="", max_length=64)
     base_url: str = Field(default="", max_length=2048)
     model: str = Field(default="", max_length=256)
+    key_source: str = Field(default="", max_length=64)
     # None keeps the stored key only for the same provider and base URL. An empty string clears it.
     api_key: str | None = Field(default=None, max_length=4096, repr=False)
 
@@ -106,6 +107,7 @@ class ConnectionOutput(BaseModel):
     base_url: str
     model: str
     has_key: bool
+    key_source: str = ""
     # The key's last four characters, so a saved key can be recognised without revealing it.
     key_hint: str = ""
     requires_key: bool
@@ -225,7 +227,9 @@ def normalize_route(kind: str, provider: str, api_type: str, base_url: str, mode
     }
     if parse_model_base_url(route["base_url"]) is None:
         raise SettingsError("connection_base_url_invalid")
-    if kind == "search" and provider in {"brave", "tavily"}:
+    if kind == "search" and provider == "custom" and route["model"] not in SEARCH_PROTOCOLS:
+        raise SettingsError("connection_api_type_unsupported")
+    if kind == "search" and provider not in {"openai", "zhipu", "custom"}:
         route["model"] = "search"
     if not route["model"]:
         raise SettingsError("connection_model_required")
@@ -237,5 +241,47 @@ def key_hint(key: str) -> str:
     return key[-4:] if len(key) >= 8 else ""
 
 
-def requires_key(kind: str, provider: str) -> bool:
-    return not (kind == "llm" and provider == "ollama")
+def requires_key(kind: str, provider: str, model: str = "") -> bool:
+    return provider != "ollama" and not (
+        kind == "search" and (provider == "searxng" or (provider == "custom" and model == "searxng"))
+    )
+
+# An encrypted link takes the place of an API key. NUL cannot occur in an HTTP credential.
+KEY_LINK = "\x00connection:"
+
+
+def key_source(value: str) -> str:
+    return value[len(KEY_LINK):] if value.startswith(KEY_LINK) else ""
+
+
+def connection_value(request: ConnectionInput, retained: str = "") -> str:
+    if request.key_source:
+        if request.api_key or "\x00" in request.key_source:
+            raise SettingsError("connection_key_required")
+        return KEY_LINK + request.key_source
+    if request.api_key is None:
+        return retained
+    if "\x00" in request.api_key:
+        raise SettingsError("connection_key_required")
+    return request.api_key.strip()
+
+
+def resolve_connection_key(kind: str, route: Mapping, value: str, lookup) -> str:
+    """Resolve one hop in the same workspace. Validate both endpoints again on every use."""
+    source = key_source(value)
+    if not source:
+        return value
+    saved, secret = lookup(source)
+    provider = route["provider"]
+
+    def official(item, role):
+        defaults = _provider_table(role).get(provider)
+        if not defaults or provider in {"custom", "ollama", "searxng"} or item["provider"] != provider:
+            return False
+        base = defaults[1]
+        return item["base_url"] == base or (provider == "deepseek" and item["base_url"] == base + "/v1")
+
+    if (not secret or key_source(secret) or not official(route, kind)
+            or not official(saved, saved["kind"])):
+        raise SettingsError("connection_key_required")
+    return secret

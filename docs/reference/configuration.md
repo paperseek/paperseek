@@ -82,7 +82,7 @@ $env:PAPERSEEK_PROXY_SCOPE = "models,ip_limited_sources"
 
 | Scope value | Traffic routed through the proxy | Applicable scenario |
 | --- | --- | --- |
-| `models` | LLM, Embedding, Reranker, and System One requests *(localhost and private LAN addresses always connect directly)* | Cloud model provider cannot be reached directly from the host network |
+| `models` | LLM, Embedding, Reranker, and Decision requests *(localhost and private LAN addresses always connect directly)* | Cloud model provider cannot be reached directly from the host network |
 | `ip_limited_sources` | arXiv, Crossref, DataCite, PaperHub, OpenReview, NSSD, Chinese Medical Journals, ShowJCR / PKU Core / CSSCI table downloads from GitHub, plus anonymous OpenAlex and PubMed | GitHub or external databases are blocked, or a shared campus/office IP has been throttled |
 | `other_sources` | Semantic Scholar, Web of Science, Google Scholar (Serper), Wanfang Data, and OpenAlex / PubMed when a key is configured | Required only when direct network connectivity to those APIs is unavailable (quotas are tracked per API key) |
 
@@ -95,5 +95,5 @@ $env:PAPERSEEK_PROXY_SCOPE = "models,ip_limited_sources"
 ## Protocol, Base URL, and optional ranking notes
 
 - **Protocol & Base URL matching:** OpenAI-compatible endpoints typically use `PAPERSEEK_LLM_API_TYPE=openai_chat` with a Base URL ending in `/v1` (without appending `/chat/completions`). Use `openai_responses` for OpenAI `/v1/responses` and `anthropic_messages` for Anthropic `/v1/messages`. See [Models & ranking](../guide/models.md).
-- **Pre-ranking connections:** **Local fusion** requires no external ranking endpoint. **Embedding + Rerank** and **System One** (such as TypeSafe Jev) use dedicated connections configured under **Settings → Model APIs**.
+- **Pre-ranking connections:** **Local fusion** requires no external ranking endpoint. **Embedding + Rerank** and **Decision** (such as TypeSafe Jev) use dedicated connections configured under **Settings → Model APIs**.
 - **PaperSeek online:** On `paperseek.app`, **PaperSeek Service** uses platform-managed model endpoints, while **Your own key** validates and stores public provider endpoints under your account — see [PaperSeek online](../online/index.md).

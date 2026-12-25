@@ -165,7 +165,7 @@ Before main LLM scoring, **candidate pre-ranking** filters large retrieved pools
 
 - **Local fusion (default):** Combines lexical matching, local semantic hashing, and multi-lane retrieval ranks without requiring external services.
 - **Embedding + Rerank:** Calls an external Embedding API (and optional Reranker API) for dense vector similarity ranking.
-- **System One decision (e.g., Jev):** Uses a decision model such as TypeSafe Jev (`jev-latest`) or SiliconFlow `SemIf` to evaluate up to twice the final candidate budget prior to LLM scoring.
+- **Decision (e.g., Jev):** Uses a decision model such as TypeSafe Jev (`jev-1.16.0`) or SiliconFlow `SemIf` to evaluate up to twice the final candidate budget prior to LLM scoring.
 
 Full setup instructions: [Models & ranking guide](https://docs.paperseek.app/guide/models).
 

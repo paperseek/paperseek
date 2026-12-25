@@ -153,7 +153,7 @@ test("verification preferences and search connections are independent", async ({
   await page.getByRole("button", { name: "新增配置" }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByRole("radio", { name: "Search" })).toBeChecked();
-  const system = dialog.getByText("System One", { exact: true });
+  const system = dialog.getByText("Decision", { exact: true });
   expect(await system.evaluate(el => el.scrollHeight <= el.clientHeight)).toBe(true);
   await dialog.getByRole("combobox", { name: "服务商" }).click();
   await page.getByRole("option", { name: "Tavily" }).click();
@@ -174,6 +174,36 @@ test("empty web service opens the Search form directly and excludes custom LLM e
   await expect(dialog.getByRole("radio", { name: "Search" })).toBeChecked();
   await dialog.locator("#connection-key").fill("test-value");
   await dialog.getByRole("button", { name: "保存" }).click();
-  await expect(page.getByRole("combobox", { name: "搜索服务" })).toContainText("OpenAI Web Search");
+  await expect(page.getByRole("combobox", { name: "搜索服务" })).toContainText("Tavily");
   await expect(page.getByRole("combobox", { name: "搜索范围" })).toBeVisible();
+});
+
+test("new presets and key reuse are scoped to the native provider", async ({ page }) => {
+  const state = await open(page, "/settings/models?task=verify");
+  await page.getByRole("button", { name: "新增配置" }).click();
+  const sheet = page.getByRole("dialog");
+  const provider = sheet.getByRole("combobox", { name: "服务商" });
+  for (const [kind, name, id] of [
+    ["LLM", "OpenAI", "gpt-6-luna"], ["Embedding", "OpenAI", "text-embedding-3-small"],
+    ["Rerank", "硅基流动", "BAAI/bge-reranker-v2-m3"], ["Decision", "OpenRouter", "typesafe/jev-1.16"],
+  ]) {
+    await sheet.getByText(kind, { exact: true }).click();
+    await expect(provider).toContainText(name);
+    await expect(sheet.locator("#connection-model")).toHaveValue(id);
+  }
+  await sheet.getByText("Search", { exact: true }).click();
+  await provider.click();
+  await page.getByRole("option", { name: "DeepSeek" }).click();
+  const source = sheet.getByRole("combobox", { name: "密钥来源" });
+  await source.click();
+  await page.getByRole("option", { name: /沿用.*deepseek-chat/ }).click();
+  await expect(sheet.locator("#connection-key")).toHaveCount(0);
+  await sheet.getByRole("button", { name: "测试连接" }).click();
+  expect(requestsTo(state, "POST", "/settings/connections/test").at(-1)?.body)
+    .toMatchObject({ key_source: ids.llm, api_key: null, provider: "deepseek", model: "search" });
+  await sheet.locator("summary").click();
+  await sheet.locator("#connection-url").fill("https://other.example/v1");
+  await expect(source).toHaveCount(0);
+  await expect(sheet.locator("#connection-key")).toHaveValue("");
+  await expect(sheet.getByRole("button", { name: "保存" })).toBeDisabled();
 });

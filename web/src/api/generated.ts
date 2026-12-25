@@ -81,6 +81,7 @@ export interface components {
         "api_key"?: string | null;
         "api_type"?: string;
         "base_url"?: string;
+        "key_source"?: string;
         "kind" : "llm" | "embedding" | "reranker" | "decision" | "search";
         "model"?: string;
         "provider" : string;
@@ -92,6 +93,7 @@ export interface components {
         "has_key" : boolean;
         "id" : string;
         "key_hint"?: string;
+        "key_source"?: string;
         "kind" : "llm" | "embedding" | "reranker" | "decision" | "search";
         "model" : string;
         "provider" : string;
@@ -110,6 +112,7 @@ export interface components {
         "api_type"?: string;
         "base_url"?: string;
         "id"?: string;
+        "key_source"?: string;
         "kind" : "llm" | "embedding" | "reranker" | "decision" | "search";
         "model"?: string;
         "provider" : string;
@@ -129,7 +132,7 @@ export interface components {
     "DecisionRouteInput": {
         "base_url"?: string;
         "model"?: string;
-        "provider"?: "typesafe" | "siliconflow";
+        "provider"?: "openrouter" | "typesafe" | "siliconflow" | "dashscope" | "openai" | "google" | "nvidia" | "ollama" | "custom";
       };
     "DefaultsInput": {
         "decision"?: string | null;

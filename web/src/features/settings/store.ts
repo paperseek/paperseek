@@ -78,6 +78,7 @@ export const settingsApi = {
   update: (id: string, body: ConnectionInput) => json<Connection>(`${root}/connections/${id}`, send("PUT", body)),
   remove: (id: string, replacement = "") =>
     json<void>(`${root}/connections/${id}${replacement ? `?replacement=${encodeURIComponent(replacement)}` : ""}`, { method: "DELETE" }),
+  models: (body: Schema["ConnectionTestInput"]) => json<string[]>(`${root}/connections/models`, send("POST", body)),
   testDraft: (body: Schema["ConnectionTestInput"]) => json<Probe>(`${root}/connections/test`, send("POST", body)),
   test: (id: string) => json<Probe>(`${root}/connections/${id}/test`, { method: "POST" }),
   saveDefaults: (body: Schema["DefaultsInput"]) => json<Defaults>(`${root}/defaults`, send("PUT", body)),

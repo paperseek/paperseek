@@ -14,7 +14,7 @@ Task guides for the PaperSeek workspace across both Community and PaperSeek onli
 ## Setup
 
 - [Data sources](sources.md) — comparing the 12 scholarly databases, Chinese database query syntax, API keys, key rotation, and network proxies.
-- [Models & ranking](models.md) — connecting LLM providers and local Ollama, selecting API protocols, and configuring Local fusion, Embedding + Rerank, or System One (Jev) pre-ranking.
+- [Models & ranking](models.md) — connecting LLM providers and local Ollama, selecting API protocols, and configuring Local fusion, Embedding + Rerank, or Decision (Jev) pre-ranking.
 
 ## Workspace
 

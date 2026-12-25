@@ -309,12 +309,12 @@ class PreRankingConfigurationTest(unittest.TestCase):
         prepared = prepare_run_submission(submission, settings())
         self.assertNotIn("secret", str(prepared))
         self.assertEqual(prepared.config_snapshot["retrieval"]["decision"], {
-            "provider": "typesafe", "model": "jev-latest", "base_url": "https://api.typesafe.ai/v1",
+            "provider": "openrouter", "model": "typesafe/jev-1.16", "base_url": "https://openrouter.ai/api/v1",
         })
 
     def test_decision_defaults_preserve_explicit_provider_and_model(self):
         self.assertEqual(resolve_retrieval_route({"mode": "decision"})["decision"], {
-            "provider": "typesafe", "model": "jev-latest", "base_url": "https://api.typesafe.ai/v1",
+            "provider": "openrouter", "model": "typesafe/jev-1.16", "base_url": "https://openrouter.ai/api/v1",
         })
         for provider, model, base_url in (
             ("typesafe", "jev-1.13.0", "https://api.typesafe.ai/v1"),

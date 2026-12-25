@@ -10,7 +10,7 @@ Switch modes at any time from the account menu at the bottom of the left sidebar
 
 | Dimension | PaperSeek Service *(Default)* | Your own key (BYOK) |
 | --- | --- | --- |
-| **Models** | Built-in models managed by PaperSeek | User-configured LLM, Embedding, Rerank, or System One connections |
+| **Models** | Built-in models managed by PaperSeek | User-configured LLM, Embedding, Rerank, or Decision connections |
 | **Data-source keys** | Managed for standard databases *(configure your own key for WoS or Wanfang)* | User-configured keys under **Settings → Data sources** *(arXiv, Crossref, and PaperHub require no key)* |
 | **Credits** | Consumes daily credits (`20/day` in public beta) | Consumes `0` credits — billed directly by your API providers |
 | **Account** | Sign-in required | Sign-in required to save history; temporary signed-out searches are supported |

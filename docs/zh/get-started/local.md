@@ -37,7 +37,7 @@ paperseek serve
 
 1. 点击左侧栏底部的 **设置**，进入 **模型 API** 页面。
 2. 点击 **添加连接**，**类型**保持 **LLM**，选择**服务商**与**模型**：
-   - 内置预设涵盖 **DeepSeek**、**阿里云百炼（DashScope）**、**硅基流动（SiliconFlow）**、**Moonshot**、**智谱**、**火山引擎**、**腾讯混元**、**百度千帆**、**魔搭（ModelScope）**、**中国科技云**、**OpenAI**、**Anthropic**、**Google**、**OpenRouter**、**NVIDIA** 以及本地 **Ollama**（默认 `http://127.0.0.1:11434/v1`，未开启鉴权时密钥留空）。
+   - 内置预设涵盖 **DeepSeek**、**阿里云百炼（DashScope）**、**硅基流动（SiliconFlow）**、**Moonshot**、**智谱**、**火山引擎**、**腾讯混元**、**百度千帆**、**魔搭（ModelScope）**、**OpenAI**、**Anthropic**、**Google**、**OpenRouter**、**NVIDIA** 以及本地 **Ollama**（默认 `http://127.0.0.1:11434/v1`，未开启鉴权时密钥留空）。
    - 若使用 **自定义（Custom）** 兼容接口，请展开 **高级** 核对 **接口地址**（通常以 `/v1` 结尾）与 **接口类型**（标准兼容接口选 `openai_chat`，OpenAI 官方 `/responses` 选 `openai_responses`，Claude 原生 `/v1/messages` 选 `anthropic_messages`）。
 3. 输入 **API 密钥**，可点击 **测试连接** 验证连通性，确认后点击 **保存**。
 4. 确认该连接已被选入页面上方的 **默认使用 → 检索与评分**。

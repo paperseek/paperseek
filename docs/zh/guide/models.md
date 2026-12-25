@@ -7,7 +7,7 @@ PaperSeek 使用**主语言模型（LLM）**执行检索式规划、相关性评
 在社区版（或在线版**自带密钥**模式）中，进入左下角 **设置 → 模型 API → 添加连接**（在线版为 **设置 → 模型服务**）：
 
 1. **类型**保持 **LLM**，选择**服务商**。系统内置以下服务商预设：
-   - **国内与区域平台**：DeepSeek、阿里云百炼（DashScope）、硅基流动（SiliconFlow）、Moonshot、智谱（GLM）、火山引擎（豆包）、腾讯混元、百度千帆、魔搭（ModelScope）、中国科技云（CSTCloud）
+   - **国内与区域平台**：DeepSeek、阿里云百炼（DashScope）、硅基流动（SiliconFlow）、Moonshot、智谱（GLM）、火山引擎（豆包）、腾讯混元、百度千帆、魔搭（ModelScope）
    - **海外与聚合平台**：OpenAI、Anthropic、Google Gemini、OpenRouter、NVIDIA NIM
    - **本地与自定义服务**：**Ollama**（默认 `http://127.0.0.1:11434/v1`）与 **自定义（Custom）**
 2. 选择预设模型或直接输入服务商支持的模型 ID，填写 **API 密钥**。
@@ -15,6 +15,22 @@ PaperSeek 使用**主语言模型（LLM）**执行检索式规划、相关性评
 4. 在顶部的 **默认使用** 区域，分别为 **检索与评分** 和 **综述写作** 指定默认连接（检索评分与综述写作可配置不同的模型）。
 
 *（在线版使用 **PaperSeek 服务** 模式时，模型端点与密钥由平台统一托管。）*
+
+### 新建配置与密钥复用
+
+| 类型 | 首选服务商 | 预填模型或参数 |
+| --- | --- | --- |
+| LLM | OpenAI | `gpt-6-luna` |
+| Embedding | OpenAI | `text-embedding-3-small` |
+| Rerank | 硅基流动 | `BAAI/bge-reranker-v2-m3` |
+| Decision | OpenRouter | `typesafe/jev-1.16` |
+| Search | Tavily | `search_depth=basic` |
+
+以上是新增连接时的预填值。现有连接及 PaperSeek 服务的默认模型保持原样。部分服务商支持点击**获取列表**，也可手动输入模型 ID。
+
+使用同一服务商的官方地址时，可在**密钥来源**中沿用已有连接。新连接只保存引用，源密钥更新后自动生效。删除源连接前，先为引用它的连接更换密钥。自定义地址需要单独配置密钥。
+
+Ollama 可以在本机提供 LLM、Embedding 和 Decision。自定义 Decision 使用 System One 兼容接口。在线版只能访问公网服务。
 
 ### 接口协议与基础地址
 
@@ -49,12 +65,12 @@ PaperSeek 使用**主语言模型（LLM）**执行检索式规划、相关性评
 | --- | --- | --- | --- |
 | **本地融合** *（默认）* | 综合词项匹配（BM25）、本地哈希语义特征、被引/时效信号与多路 RRF 融合 | **无需额外连接** | 默认推荐方案，无需配置外部排序接口，无额外网络开销 |
 | **Embedding + Rerank** | 调用外部向量模型计算稠密语义相似度，可选叠加重排序（Reranker）模型精排 | 需配置 **Embedding** 连接 *（Reranker 可选）* | 需要稠密向量语义召回，且已具备硅基流动、阿里云百炼、OpenAI、NVIDIA 等向量/重排接口时 |
-| **System One 决策** | 先执行本地融合，再使用快速决策模型评估最多 2 倍预算的候选集 | 需配置 **System One** 连接（如 TypeSafe `jev-latest` 或硅基流动 `SemIf`） | 执行 `深入` / `全面` 预算检索时，在主模型评分前先行筛除低相关候选 |
+| **Decision** | 先执行本地融合，再使用快速决策模型评估最多 2 倍预算的候选集 | 需配置 **Decision** 连接（如 TypeSafe `jev-1.16.0` 或硅基流动 `SemIf`） | 执行 `深入` / `全面` 预算检索时，在主模型评分前先行筛除低相关候选 |
 
-### 配置 System One（Jev）或 Embedding + Rerank
+### 配置 Decision（Jev）或 Embedding + Rerank
 
 1. 打开 **设置 → 模型 API → 添加连接**。
-2. 将 **类型** 切换为 **System One**（内置 TypeSafe `jev-latest` 与硅基流动 `SemIf` 预设），或切换为 **Embedding** / **Reranker** 添加对应连接。
+2. 将 **类型** 切换为 **Decision**（内置 TypeSafe `jev-1.16.0` 与硅基流动 `SemIf` 预设），或切换为 **Embedding** / **Reranker** 添加对应连接。
 3. 保存连接后，在 **默认使用 → 候选初排序**（或单次检索的 **更多选项 → 候选初排序**）中选择对应模式。
 
-执行过程中若可选的 Embedding、Rerank 或 System One 服务请求失败，系统会自动回退为本地融合排序并在结果页顶部显示警告提示，不影响任务完成。HTTP 401、404、429 等错误排查参见[故障排查](../reference/troubleshooting.md)。
+执行过程中若可选的 Embedding、Rerank 或 Decision 服务请求失败，系统会自动回退为本地融合排序并在结果页顶部显示警告提示，不影响任务完成。HTTP 401、404、429 等错误排查参见[故障排查](../reference/troubleshooting.md)。

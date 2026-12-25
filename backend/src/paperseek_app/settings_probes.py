@@ -5,7 +5,10 @@ from collections.abc import Callable
 
 import httpx
 
+from paperseek_app.settings import SettingsError
 from paperseek_core.query_compiler import CHINESE_QUERY_SOURCES
+from paperseek_core.decision_client import decision_request
+from paperseek_core.retrieval_clients import embedding_request, rerank_request
 from paperseek_core.decision_prompt import decision_question, decision_state
 from paperseek_core.execution import RequestContext
 from paperseek_core.models import PaperRecord
@@ -23,6 +26,29 @@ def _probe_code(exc: BaseException) -> str:
     if isinstance(exc, httpx.RequestError):
         return "connection_failed"
     return "request_failed"
+
+
+async def list_models(client: httpx.AsyncClient, kind: str, route: dict, key: str) -> list[str]:
+    """Read a compatible provider catalog only when the user requests it."""
+    provider = route["provider"]
+    base = route["base_url"].rstrip("/")
+    headers = {"Authorization": f"Bearer {key}"} if key else {}
+    path = "/models"
+    if provider == "anthropic":
+        headers = {"x-api-key": key, "anthropic-version": "2023-06-01"}
+        path = "/v1/models"
+    elif provider == "openrouter":
+        path = {"embedding": "/embeddings/models", "reranker": "/rerank/models",
+                "decision": "/models?output_modalities=decisions"}.get(kind, path)
+    try:
+        response = await client.get(base + path, headers=headers, timeout=PROBE_TIMEOUT, follow_redirects=False)
+        data = response.raise_for_status().json()
+        rows = data.get("data", data.get("models", []))
+        names = {row.get("id") or row.get("name") for row in rows}
+        return sorted(name for name in names if isinstance(name, str) and name and name.lower() != "auto"
+                      and len(name) <= 256)
+    except (httpx.HTTPError, ValueError, AttributeError, TypeError):
+        raise SettingsError("model_catalog_unavailable", 502) from None
 
 
 async def probe_connection(
@@ -61,32 +87,21 @@ async def probe_connection(
         body = {"model": route["model"], "messages": [{"role": "user", "content": prompt}], "max_tokens": 16}
         requests = [(f"{base}/chat/completions", body),
                     (f"{base}/chat/completions", {key: value for key, value in body.items() if key != "max_tokens"})]
-    elif kind == "embedding":
+    elif kind in ("embedding", "reranker"):
         model = route["model"].replace(";", ",").split(",")[0].strip()
-        body = {"model": model, "input": ["connectivity check"], "encoding_format": "float"}
-        if route["provider"] == "nvidia":
-            body["input_type"] = "query"
-        requests = [(f"{base}/embeddings", body)]
-    elif kind == "reranker":
-        model = route["model"].replace(";", ",").split(",")[0].strip()
-        if route["provider"] == "nvidia":
-            url = base if base.endswith(("/reranking", "/ranking")) else f"{base}/reranking"
-            requests = [(url, {"model": model, "query": {"text": "connectivity check"},
-                               "passages": [{"text": "connectivity check"}]})]
-        else:
-            requests = [(f"{base}/rerank", {"model": model, "query": "connectivity check",
-                                             "documents": ["connectivity check"], "top_n": 1})]
+        args = route["provider"], base, model
+        requests = [embedding_request(*args, ["connectivity check"], query=True) if kind == "embedding"
+                    else rerank_request(*args, "connectivity check", ["connectivity check"])]
     else:
-        requests = [(f"{base}/systemone", {
-            "model": route["model"],
-            "state": decision_state("connectivity check", ""),
-            "questions": {"probe": decision_question(PaperRecord(uid="probe", title="Connectivity check"))},
-        })]
+        url, headers, body = decision_request(
+            route["provider"], base, route["model"], decision_state("connectivity check", ""),
+            {"probe": decision_question(PaperRecord(uid="probe", title="Connectivity check"))}, api_key)
+        requests = [(url, body)]
     started = time.perf_counter()
     try:
         async with client_factory([route]) as client:
             # Ollama may cold-load the model during a probe, just as on the first search.
-            timeout = client.timeout if kind == "llm" and route.get("provider") == "ollama" else PROBE_TIMEOUT
+            timeout = client.timeout if route.get("provider") == "ollama" else PROBE_TIMEOUT
             for index, (url, body) in enumerate(requests):
                 response = await client.post(url, json=body, headers=headers, timeout=timeout)
                 if response.status_code not in {400, 422} or index == len(requests) - 1:

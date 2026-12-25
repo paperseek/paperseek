@@ -39,7 +39,7 @@ Select **Start verification** to save the batch in your workspace. Previewing al
 
 ## Optional web checks
 
-Under **Settings → Model API → Verification**, select **Add configuration** to add OpenAI, DeepSeek, Tavily or Brave. You can reuse an existing OpenAI or DeepSeek LLM connection on its official endpoint. Its model and key stay in sync. A single eligible connection is selected if there is no dedicated search connection. Choose a model that supports native web search. Choose the verification assistant and search connection independently in the verification tab. Change ranking under Search. The writing model has its own tab.
+Under **Settings → Model API → Verification**, select **Add configuration** to add Tavily, DeepSeek, OpenAI, Exa, Zhipu AI, Brave Search, Serper, SearXNG or a custom endpoint (Tavily, Brave or SearXNG protocol). You can reuse an existing OpenAI or DeepSeek LLM connection on its official endpoint. The key stays in sync. DeepSeek calls `/v1/tools/search` directly. OpenAI uses its native web search tool. A single eligible connection is selected if there is no dedicated search connection. Choose the verification assistant and search connection independently in the verification tab. Change ranking under Search. The writing model has its own tab.
 
 Select **AI assistance** and **Web verification** independently in the preview before starting a batch. Both default to off. Web verification checks only incomplete matches after database verification. The provider receives bibliographic fields, including the DOI, title, authors, journal and year. The provider may charge for calls, including connection tests.
 

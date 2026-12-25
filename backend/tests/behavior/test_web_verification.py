@@ -24,11 +24,21 @@ async def lookup(*args):
 class SearchTests(unittest.IsolatedAsyncioTestCase):
     async def test_api_shapes_and_no_fabricated_citations(self):
         for provider, (model, base) in SEARCH_ROUTES.items():
+            if provider == "custom":
+                base, model = "https://example.org", "tavily"
+            if provider == "searxng":
+                base = "https://example.org"
             def handler(request):
-                self.assertEqual(request.headers.get("X-Subscription-Token") if provider == "brave"
-                                 else request.headers["Authorization"], "test" if provider == "brave" else "Bearer test")
-                if provider == "tavily":
+                header = {"brave": "X-Subscription-Token", "exa": "x-api-key", "serper": "x-api-key"}.get(provider)
+                self.assertEqual(request.headers[header or "Authorization"], "test" if header else "Bearer test")
+                if provider in {"deepseek", "tavily", "custom", "exa", "searxng"}:
+                    if provider == "deepseek":
+                        self.assertEqual(request.url.path, "/v1/tools/search")
+                    if provider == "searxng":
+                        self.assertEqual(request.url.params["format"], "json")
                     data = {"results": [{"url": URL}]}
+                elif provider in {"zhipu", "serper"}:
+                    data = {"organic" if provider == "serper" else "search_result": [{"link": URL}]}
                 elif provider == "brave":
                     data = {"web": {"results": [{"url": URL}]}}
                 else:
@@ -117,7 +127,7 @@ class SearchTests(unittest.IsolatedAsyncioTestCase):
             async with httpx.AsyncClient(transport=httpx.MockTransport(lambda _: httpx.Response(
                     status, json={"output": [], "secret": "never expose this"}))) as client:
                 with self.assertRaises(SearchUnavailable) as caught:
-                    await search(client, dict(provider="deepseek", model="test", base_url="https://api.deepseek.com"),
+                    await search(client, dict(provider="openai", model="test", base_url="https://api.openai.com/v1"),
                                  "private", TITLE)
                 self.assertEqual(caught.exception.code, expected)
                 self.assertNotIn("secret", str(caught.exception))

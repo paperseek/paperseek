@@ -21,7 +21,7 @@ const u = useUi();
 const uiError = useUiError();
 const { ago } = useDates();
 const kinds: Array<{ value: ConnectionKind; label: string }> = [
-  { value: "llm", label: "LLM" }, { value: "embedding", label: "Embedding" }, { value: "reranker", label: "Rerank" }, { value: "decision", label: "System One" }, { value: "search", label: "Search" },
+  { value: "llm", label: "LLM" }, { value: "embedding", label: "Embedding" }, { value: "reranker", label: "Rerank" }, { value: "decision", label: "Decision" }, { value: "search", label: "Search" },
 ];
 const kind = ref<ConnectionKind>((kinds.some((item) => item.value === route.query.kind) ? route.query.kind : "llm") as ConnectionKind);
 const sheet = ref<{ kind: ConnectionKind; connection?: Connection } | null>(null);
@@ -64,8 +64,8 @@ function initial(item: Connection) {
   return (item.model.replace(/^.*\//, "").match(/[a-z0-9]/i)?.[0] || "?").toUpperCase();
 }
 function apiLabel(item: Connection) {
-  if (item.kind === "search") return item.provider + " · Search";
-  if (item.kind !== "llm") return item.kind === "decision" ? "SystemOne" : item.kind === "embedding" ? "Embeddings" : "Rerank";
+  if (item.kind === "search") return providerName(item.provider) + " · Search";
+  if (item.kind !== "llm") return item.kind === "decision" ? "Decision" : item.kind === "embedding" ? "Embeddings" : "Rerank";
   return { openai_chat: "OpenAI Chat Completions", openai_responses: "OpenAI Responses", anthropic_messages: "Anthropic Messages" }[item.api_type] || item.api_type;
 }
 async function test(item: Connection, reload = true) {
@@ -145,7 +145,7 @@ async function saved() {
       </tbody>
       <tbody v-else>
         <tr v-for="item in rows" :key="item.id">
-          <td style="min-width: 200px"><div class="row" style="gap: 10px; flex-wrap: nowrap"><span class="prov" style="font-size: 12px">{{ initial(item) }}</span><span class="stack" style="min-width: 0"><span class="medium truncate">{{ item.model }}</span><span class="xs muted">{{ item.provider === "typesafe" ? "TypeSafe (Jev)" : providerName(item.provider) }}</span></span></div></td>
+          <td style="min-width: 200px"><div class="row" style="gap: 10px; flex-wrap: nowrap"><span class="prov" style="font-size: 12px">{{ initial(item) }}</span><span class="stack" style="min-width: 0"><span class="medium truncate">{{ item.model }}</span><span class="xs muted">{{ providerName(item.provider) }}</span></span></div></td>
           <td class="wrap" style="min-width: 180px"><span class="sm mono muted">{{ item.base_url.replace(/^https?:\/\//, "").split("/")[0] }}</span><p class="xs muted">{{ apiLabel(item) }}</p></td>
           <td><div v-if="roles(item).length" class="row" style="gap: 4px; flex-wrap: nowrap"><span v-for="role in roles(item)" :key="role" class="badge badge-secondary">{{ role }}</span></div><span v-else class="xs muted">—</span></td>
           <td>

@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { computed } from "vue";
+import { useLocale } from "../../locales";
 import Icon from "../../components/Icon.vue";
 import UiSelect from "../../components/UiSelect.vue";
 import { useVerificationMessages } from "../verification/messages";
 import type { Defaults } from "./store";
 const m = useVerificationMessages();
+const { providerName } = useLocale();
 const props = defineProps<{
   defaults: Pick<Defaults, "web_scope" | "search">;
   personal?: boolean;
@@ -14,10 +16,10 @@ const emit = defineEmits<{ add: []; save: [patch: Partial<Defaults>] }>();
 const names: Record<string, string> = { openai: "OpenAI Web Search", deepseek: "DeepSeek Web Search", tavily: "Tavily", brave: "Brave Search" };
 const connections = computed(() => props.options.map(item => ({
   value: item.id,
-  label: [item.kind === "llm" ? m("reuseLlm") : "", names[item.provider] || item.provider,
+  label: [item.kind === "llm" ? m("reuseLlm") : "", names[item.provider] || providerName(item.provider),
     item.model === "search" ? "" : item.model].filter(Boolean).join(" · "),
 })));
-const providers = computed(() => [...new Set(props.options.map(x => x.provider))].map(value => ({ value, label: names[value] || value })));
+const providers = computed(() => [...new Set(props.options.map(x => x.provider))].map(value => ({ value, label: names[value] || providerName(value) })));
 const selected = computed(() => props.options.find(x => x.id === props.defaults.search));
 const provider = computed({
   get: () => selected.value?.provider || "",

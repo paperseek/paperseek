@@ -82,7 +82,7 @@ $env:PAPERSEEK_PROXY_SCOPE = "models,ip_limited_sources"
 
 | `PAPERSEEK_PROXY_SCOPE` 取值 | 代理转发流量范围 | 适用场景 |
 | --- | --- | --- |
-| `models` | LLM、Embedding、Reranker 与 System One 请求 *（`127.0.0.1` 与局域网地址始终直连）* | 本地网络无法直接连接外部模型服务接口 |
+| `models` | LLM、Embedding、Reranker 与 Decision 请求 *（`127.0.0.1` 与局域网地址始终直连）* | 本地网络无法直接连接外部模型服务接口 |
 | `ip_limited_sources` | arXiv、Crossref、DataCite、PaperHub、OpenReview、国家哲社科、中华医学期刊库、GitHub 分区表下载（ShowJCR 与北大核心 / CSSCI），以及未配置密钥时的 OpenAlex 和 PubMed | 无法直连 GitHub / arXiv，或共享出口 IP 触发了数据源按网络地址限流 |
 | `other_sources` | Semantic Scholar、Web of Science、Google Scholar（Serper）、万方数据，以及已配置密钥的 OpenAlex 和 PubMed | 此类接口按密钥计量配额，仅在网络无法直连对应接口时需要启用 |
 
@@ -95,5 +95,5 @@ $env:PAPERSEEK_PROXY_SCOPE = "models,ip_limited_sources"
 ## 接口协议与可选排序补充
 
 - **协议与基础地址匹配**：大多数 OpenAI 兼容服务使用 `openai_chat`，基础地址通常以 `/v1` 结尾（无需拼接 `/chat/completions`）；OpenAI 官方 Responses 接口使用 `openai_responses`；Claude 原生接口使用 `anthropic_messages`。详见[模型与排序](../guide/models.md)。
-- **初排序连接配置**：默认的**本地融合**无需配置外部接口；启用 **Embedding + Rerank** 或 **System One**（如 TypeSafe Jev、硅基流动 `SemIf`）时，需在 **设置 → 模型 API** 中添加对应类型的连接。
+- **初排序连接配置**：默认的**本地融合**无需配置外部接口；启用 **Embedding + Rerank** 或 **Decision**（如 TypeSafe Jev、硅基流动 `SemIf`）时，需在 **设置 → 模型 API** 中添加对应类型的连接。
 - **在线版说明**：在 `paperseek.app` 上，**PaperSeek 服务**由平台管理模型连接，**自带密钥**模式仅允许保存通过安全校验的公网接口地址，详见[在线服务概览](../online/index.md)。
