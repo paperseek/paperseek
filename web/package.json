@@ -19,7 +19,6 @@
     "@fontsource-variable/geist": "5.3.0",
     "@fontsource-variable/geist-mono": "5.3.0",
     "d3-force": "3.0.0",
-    "paperseek-docs": "file:../../../../../Community",
     "vue": "3.5.47",
     "vue-router": "4.6.4"
   },
