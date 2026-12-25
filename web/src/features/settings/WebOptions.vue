@@ -39,7 +39,7 @@ const models = computed(() => props.options.filter(x => x.provider === provider.
   <p v-else-if="!providers.length" class="help">{{ m("webMissing") }}</p>
   <div v-else class="field"><span class="label">{{ m("webProvider") }}</span>
     <UiSelect v-model="provider" :options="providers" :placeholder="m('webMissing')" :label="m('webProvider')" size="sm" /></div>
-  <div v-if="!personal && selected && (!['brave', 'tavily'].includes(provider) || models.length > 1)" class="field">
+  <div v-if="!personal && selected && (selected.model !== 'search' || models.length > 1)" class="field">
     <span class="label">{{ m("webModel") }}</span>
     <UiSelect :model-value="selected.id" :options="models" :label="m('webModel')" size="sm" @update:model-value="emit('save', { search: $event })" /></div>
   <div v-if="selected" class="field"><span class="label">{{ m("scope") }}</span>

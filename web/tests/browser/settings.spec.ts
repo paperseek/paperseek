@@ -237,3 +237,36 @@ test("settings opens General, remembers the last tab, and respects direct action
   await page.reload();
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
+
+test("retired CSTCloud connections remain editable and deleting a web-reused LLM needs no LLM replacement", async ({ page }) => {
+  const state = createState();
+  Object.assign(state.connections[1], {
+    provider: "cstcloud", model: "deepseek-v4-flash", base_url: "https://uni-api.cstcloud.cn/v1",
+  });
+  state.connections.push({
+    ...state.connections[0], id: "conn-openai", provider: "openai", model: "gpt-6-luna", base_url: "https://api.openai.com/v1",
+  });
+  Object.assign(state.defaults, {
+    search_llm: state.connections[0].id, review_llm: state.connections[0].id,
+    verification_llm: state.connections[0].id, search: "conn-openai",
+  });
+  await open(page, "/settings/models", state);
+  const cstRow = page.getByRole("row", { name: /中国科技云/ });
+  await expect(cstRow).toBeVisible();
+  await cstRow.getByRole("button", { name: /更多操作|连接操作/ }).click();
+  await page.getByRole("menuitem", { name: "编辑" }).click();
+  const sheet = page.getByRole("dialog", { name: "编辑连接" });
+  await expect(sheet.getByRole("combobox", { name: "服务商" })).toContainText("中国科技云");
+  await sheet.getByRole("button", { name: "保存" }).click();
+  await expect(sheet).toBeHidden();
+
+  const openaiRow = page.getByRole("row", { name: /gpt-6-luna/ });
+  await expect(openaiRow).toContainText("联网核验");
+  await openaiRow.getByRole("button", { name: /更多操作|连接操作/ }).click();
+  await page.getByRole("menuitem", { name: "删除" }).click();
+  const dialog = page.getByRole("dialog", { name: "删除这个连接？" });
+  await expect(dialog.getByRole("combobox", { name: "替代连接" })).toHaveCount(0);
+  await dialog.getByRole("button", { name: "删除" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(openaiRow).toHaveCount(0);
+});

@@ -8,7 +8,11 @@ from pathlib import Path
 import sqlite3
 import sys
 
-from paperseek_app.configuration import DECISION_ROUTE_DEFAULTS, LLM_PROVIDERS, EMBEDDING_ROUTE_DEFAULTS, RERANKER_ROUTE_DEFAULTS, normalize_wos_db, resolve_llm_route
+from paperseek_app.configuration import (
+    DECISION_ROUTE_DEFAULTS, EMBEDDING_ROUTE_DEFAULTS,
+    LEGACY_EMBEDDING_ROUTE_DEFAULTS, LEGACY_RERANKER_ROUTE_DEFAULTS,
+    LLM_PROVIDERS, RERANKER_ROUTE_DEFAULTS, normalize_wos_db, resolve_llm_route,
+)
 from paperseek_community.settings import CommunityDeploymentSettings
 from paperseek_community.credential_resolution import resolve_model_credentials
 from paperseek_app.source_catalog import SOURCE_BY_ID
@@ -17,8 +21,8 @@ from paperseek_community.legacy_settings import classify_legacy_environment
 
 
 LLM_API_TYPES = {"openai_chat", "openai_responses", "anthropic_messages"}
-EMBEDDING_PROVIDERS = frozenset(EMBEDDING_ROUTE_DEFAULTS)
-RERANKER_PROVIDERS = frozenset(RERANKER_ROUTE_DEFAULTS)
+EMBEDDING_PROVIDERS = frozenset(EMBEDDING_ROUTE_DEFAULTS) | frozenset(LEGACY_EMBEDDING_ROUTE_DEFAULTS)
+RERANKER_PROVIDERS = frozenset(RERANKER_ROUTE_DEFAULTS) | frozenset(LEGACY_RERANKER_ROUTE_DEFAULTS)
 
 
 def community_doctor_report(

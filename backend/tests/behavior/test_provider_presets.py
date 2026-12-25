@@ -83,3 +83,52 @@ class PresetsTest(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(await list_models(client, "llm", route, "key"), ["a", "b"])
         self.assertIn("top_k", rerank_request("voyage", "base", "id", "q", ["a"])[1])
         self.assertEqual(rerank_request("dashscope", "base", "id", "q", ["a"])[0], "base/reranks")
+
+    def test_retired_presets_remain_usable_for_saved_connections_and_runs(self):
+        from paperseek_app.settings import replace_connection_defaults
+        from paperseek_app.submission import RunSubmission, prepare_run_submission
+        from paperseek_community.diagnostics import run_configuration_diagnostics
+        from paperseek_community.settings import CommunityDeploymentSettings
+
+        settings = CommunityDeploymentSettings.from_environment()
+        for kind, provider, expected_base in (
+            ("llm", "cstcloud", "https://uni-api.cstcloud.cn/v1"),
+            ("embedding", "cstcloud", "https://uni-api.cstcloud.cn/v1"),
+            ("reranker", "cstcloud", "https://uni-api.cstcloud.cn/v1"),
+            ("embedding", "volcengine", "https://ark.cn-beijing.volces.com/api/v3"),
+        ):
+            self.assertNotIn(provider, _provider_table(kind))
+            route = normalize_route(kind, provider, "", "", "custom-model")
+            self.assertEqual((route["provider"], route["base_url"]), (provider, expected_base))
+
+        submission = RunSubmission(
+            question="citation verification",
+            source="arxiv",
+            llm={"provider": "cstcloud", "api_type": "openai_chat", "base_url": "https://uni-api.cstcloud.cn/v1", "model": "deepseek-v4-flash"},
+            retrieval={
+                "mode": "embedding_rerank",
+                "embedding": {"provider": "volcengine", "base_url": "https://ark.cn-beijing.volces.com/api/v3", "model": "doubao-embedding"},
+                "reranker": {"provider": "cstcloud", "base_url": "https://uni-api.cstcloud.cn/v1", "model": "qwen3-reranker:8b"},
+            },
+            credentials={"llm": {"api_key": "k1"}, "embedding": {"api_key": "k2"}, "reranker": {"api_key": "k3"}},
+        )
+        prepared = prepare_run_submission(submission, settings)
+        self.assertEqual(prepared.config_snapshot["llm"]["provider"], "cstcloud")
+        self.assertEqual(prepared.config_snapshot["retrieval"]["embedding"]["provider"], "volcengine")
+        self.assertEqual(prepared.config_snapshot["retrieval"]["reranker"]["provider"], "cstcloud")
+        diag = run_configuration_diagnostics(submission.model_dump(), settings)
+        self.assertTrue(diag["ok"], diag)
+
+        # Deleting a native LLM connection reused only for web search clears or switches search without 409/422.
+        rows = [
+            {"id": "c-openai", "kind": "llm", "provider": "openai", "base_url": "https://api.openai.com/v1"},
+            {"id": "c-anth", "kind": "llm", "provider": "anthropic", "base_url": "https://api.anthropic.com"},
+            {"id": "c-tavily", "kind": "search", "provider": "tavily", "base_url": "https://api.tavily.com"},
+        ]
+        stored = {"search_llm": "c-anth", "review_llm": "c-anth", "verification_llm": "c-anth", "search": "c-openai"}
+        active = dict(stored)
+        self.assertTrue(replace_connection_defaults(stored, active, rows, rows[0], ""))
+        self.assertNotIn("search", stored)
+        stored["search"] = "c-openai"
+        self.assertTrue(replace_connection_defaults(stored, active, rows, rows[0], "c-tavily"))
+        self.assertEqual(stored["search"], "c-tavily")

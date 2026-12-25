@@ -103,6 +103,18 @@ RERANKER_ROUTE_DEFAULTS: dict[str, tuple[str, str]] = {
 
 LLM_PROVIDERS = frozenset(LLM_ROUTE_DEFAULTS)
 
+LEGACY_LLM_ROUTE_DEFAULTS: dict[str, tuple[str, str, str]] = {
+    "cstcloud": ("openai_chat", "https://uni-api.cstcloud.cn/v1", "deepseek-v4-flash"),
+}
+LEGACY_EMBEDDING_ROUTE_DEFAULTS: dict[str, tuple[str, str]] = {
+    "cstcloud": ("qwen3-embedding:8b,bge-large-zh:latest", "https://uni-api.cstcloud.cn/v1"),
+    "volcengine": ("", "https://ark.cn-beijing.volces.com/api/v3"),
+}
+LEGACY_RERANKER_ROUTE_DEFAULTS: dict[str, tuple[str, str]] = {
+    "cstcloud": ("qwen3-reranker:8b", "https://uni-api.cstcloud.cn/v1"),
+}
+LLM_PROVIDERS = LLM_PROVIDERS | frozenset(LEGACY_LLM_ROUTE_DEFAULTS)
+
 DECISION_ROUTE_DEFAULTS: dict[str, tuple[str, str]] = {
     "openrouter": ("typesafe/jev-1.16", "https://openrouter.ai/api/v1"),
     "typesafe": ("jev-1.16.0", "https://api.typesafe.ai/v1"),
@@ -137,7 +149,7 @@ def resolve_llm_route(defaults: SubmissionDefaults, requested: dict | None = Non
     requested_base_url = str(requested.get("base_url") or "").strip().rstrip("/")
     requested_model = str(requested.get("model") or "").strip()
     if provider:
-        default_api_type, default_base_url, default_model = LLM_ROUTE_DEFAULTS.get(
+        default_api_type, default_base_url, default_model = (LEGACY_LLM_ROUTE_DEFAULTS | LLM_ROUTE_DEFAULTS).get(
             provider,
             (defaults.llm_api_type, defaults.llm_base_url, defaults.llm_model),
         )

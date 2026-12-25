@@ -67,9 +67,13 @@ watch(() => form.provider, (provider, previous) => {
 });
 watch(() => [form.provider, form.model, form.base_url, form.api_type, form.api_key, form.key_source, form.kind], () => (probe.value = null));
 
-const providerOptions = computed(() => Object.keys(tables[form.kind]).map((value) => ({
-  value, label: providerName(value),
-})));
+const providerOptions = computed(() => {
+  const keys = [...Object.keys(tables[form.kind])];
+  if (props.connection && props.connection.kind === form.kind && !keys.includes(props.connection.provider)) {
+    keys.unshift(props.connection.provider);
+  }
+  return keys.map((value) => ({ value, label: providerName(value) }));
+});
 const isProtocol = computed(() => form.kind === "search" && form.provider === "custom");
 const hasModel = computed(() => form.kind !== "search" || ["openai", "zhipu"].includes(form.provider));
 const protocols = ["tavily", "brave", "searxng"].map(value => ({ value, label: providerName(value) }));

@@ -12,6 +12,9 @@ from paperseek_core.verification.web import SEARCH_PROTOCOLS, SEARCH_ROUTES
 from paperseek_app.configuration import (
     DECISION_ROUTE_DEFAULTS,
     EMBEDDING_ROUTE_DEFAULTS,
+    LEGACY_EMBEDDING_ROUTE_DEFAULTS,
+    LEGACY_LLM_ROUTE_DEFAULTS,
+    LEGACY_RERANKER_ROUTE_DEFAULTS,
     LLM_ROUTE_DEFAULTS,
     RERANKER_ROUTE_DEFAULTS,
 )
@@ -181,6 +184,71 @@ def search_default(rows: Sequence, selected: str) -> str:
     return reusable[0] if len(reusable) == 1 else ""
 
 
+def _legacy_provider_table(kind: str) -> Mapping[str, tuple[str, ...]]:
+    tables: dict[str, Mapping[str, tuple[str, ...]]] = {
+        "llm": LEGACY_LLM_ROUTE_DEFAULTS,
+        "embedding": LEGACY_EMBEDDING_ROUTE_DEFAULTS,
+        "reranker": LEGACY_RERANKER_ROUTE_DEFAULTS,
+    }
+    return tables.get(kind, {})
+
+
+DEFAULT_KINDS: dict[str, ConnectionKind] = {
+    "search_llm": "llm",
+    "review_llm": "llm",
+    "verification_llm": "llm",
+    "search": "search",
+    "embedding": "embedding",
+    "reranker": "reranker",
+    "decision": "decision",
+}
+
+
+def replace_connection_defaults(
+    stored: dict[str, str],
+    active: Mapping[str, str],
+    rows: Sequence[Mapping],
+    deleted: Mapping,
+    replacement: str = "",
+) -> bool:
+    """Update stored defaults when deleting a connection; require a replacement only for same-kind roles."""
+    connection_id = str(deleted["id"])
+    kind = str(deleted["kind"])
+    roles = [name for name, role_kind in DEFAULT_KINDS.items() if role_kind == kind and active.get(name) == connection_id]
+    reused_search = kind == "llm" and active.get("search") == connection_id
+    if not roles and not reused_search:
+        return False
+    candidates = {str(item["id"]): item for item in rows if str(item["id"]) != connection_id}
+    if roles:
+        others = {cid: item for cid, item in candidates.items() if item["kind"] == kind}
+        valid = (
+            {cid: item for cid, item in candidates.items() if item["kind"] == "search" or can_reuse_search(item)}
+            if kind == "search" else others
+        )
+        if replacement:
+            if replacement not in valid:
+                raise SettingsError("connection_replacement_invalid")
+        elif others:
+            raise SettingsError("connection_in_use", 409)
+        for name in roles:
+            stored[name] = replacement
+        if reused_search:
+            chosen = others.get(replacement)
+            if chosen and can_reuse_search(chosen):
+                stored["search"] = replacement
+            else:
+                stored.pop("search", None)
+        return True
+    if replacement:
+        chosen = candidates.get(replacement)
+        if not chosen or not (chosen["kind"] == "search" or can_reuse_search(chosen)):
+            raise SettingsError("connection_replacement_invalid")
+        stored["search"] = replacement
+    else:
+        stored.pop("search", None)
+    return True
+
+
 def _provider_table(kind: str) -> Mapping[str, tuple[str, ...]]:
     tables: dict[str, Mapping[str, tuple[str, ...]]] = {
         "llm": LLM_ROUTE_DEFAULTS,
@@ -208,7 +276,7 @@ def parse_model_base_url(value: str) -> SplitResult | None:
 def normalize_route(kind: str, provider: str, api_type: str, base_url: str, model: str) -> dict[str, str]:
     """Fill provider presets and reject endpoints a run would refuse."""
     provider = provider.strip().lower()
-    table = _provider_table(kind)
+    table = {**_legacy_provider_table(kind), **_provider_table(kind)}
     if provider not in table:
         raise SettingsError("connection_provider_unsupported")
     if kind == "llm":
@@ -276,7 +344,7 @@ def resolve_connection_key(kind: str, route: Mapping, value: str,
     provider = route["provider"]
 
     def official(item: Mapping, role: str) -> bool:
-        defaults = _provider_table(role).get(provider)
+        defaults = {**_legacy_provider_table(role), **_provider_table(role)}.get(provider)
         if not defaults or provider in {"custom", "ollama", "searxng"} or item["provider"] != provider:
             return False
         base = defaults[1]

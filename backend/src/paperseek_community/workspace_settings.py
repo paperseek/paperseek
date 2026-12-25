@@ -27,6 +27,7 @@ from paperseek_app.settings import (
     resolve_connection_key,
     key_hint,
     normalize_route,
+    replace_connection_defaults,
     requires_key,
     search_default,
 )
@@ -179,23 +180,15 @@ class WorkspaceSettingsStore:
 
     def delete_connection(self, connection_id: str, replacement: str = "") -> None:
         row = self._row(connection_id)
-        if any(key_source(self._stored_key(item)) == connection_id for item in self._connection_rows()):
+        rows = self._connection_rows()
+        if any(key_source(self._stored_key(item)) == connection_id for item in rows):
             raise SettingsError("connection_key_in_use", 409)
         defaults = self._stored_defaults()
-        roles = [name for name in ("search_llm", "review_llm", "verification_llm", "embedding", "reranker", "decision", "search")
-                 if self.defaults()[name] == connection_id]
-        if roles:
-            others = [item for item in self._connection_rows() if item["kind"] == row["kind"] and item["id"] != connection_id]
-            if replacement:
-                if not any(item["id"] == replacement for item in others):
-                    raise SettingsError("connection_replacement_invalid")
-            elif others:
-                raise SettingsError("connection_in_use", 409)
-            for name in roles:
-                defaults[name] = replacement
+        changed = replace_connection_defaults(defaults, self.defaults(), rows, row, replacement)
         with closing(self._connect()) as connection:
             connection.execute("DELETE FROM model_connections WHERE id = ?", (connection_id,))
-            self._write_defaults(connection, defaults)
+            if changed:
+                self._write_defaults(connection, defaults)
             connection.commit()
 
     def clear_secrets(self) -> dict[str, int]:

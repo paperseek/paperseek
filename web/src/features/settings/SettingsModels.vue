@@ -12,10 +12,10 @@ import { useUi, useUiError } from "../../locales/ui";
 import { useDates } from "../workspace/format";
 import FunctionDefaults from "./FunctionDefaults.vue";
 import ConnectionSheet from "./ConnectionSheet.vue";
-import { connectionOptions, loadSettings, settingsApi, workspaceSettings, type Connection, type ConnectionKind, type Defaults } from "./store";
+import { connectionStatus, loadSettings, settingsApi, workspaceSettings, type Connection, type ConnectionKind, type Defaults } from "./store";
 
 // Deployments can show personal connections below a separate set of managed defaults.
-const props = defineProps<{ personal?: Connection[] }>();
+const props = defineProps<{ personal?: Connection[]; personalDefaults?: Defaults | null }>();
 const emit = defineEmits<{ changed: [] }>();
 const route = useRoute();
 const router = useRouter();
@@ -34,6 +34,7 @@ const replacement = ref("");
 const removeBusy = ref(false);
 const removeError = ref("");
 const defaults = computed(() => props.personal ? null : workspaceSettings.defaults);
+const removalDefaults = computed(() => props.personal ? (props.personalDefaults ?? null) : workspaceSettings.defaults);
 const connectionsOf = (type: ConnectionKind) => (props.personal ?? workspaceSettings.connections).filter(item => item.kind === type);
 const groups = computed(() => [
   { type: kind.value, title: u("modelConnections"), rows: connectionsOf(kind.value) },
@@ -103,8 +104,21 @@ function askRemove(item: Connection) {
   replacement.value = "";
   removeError.value = "";
 }
-const inUse = computed(() => Boolean(removing.value && roles(removing.value).length));
-const replacements = computed(() => connectionOptions(removing.value?.kind || "llm").filter((option) => option.value !== removing.value?.id));
+function needsReplacement(item: Connection): boolean {
+  const value = removalDefaults.value;
+  if (!value) return false;
+  if (item.kind === "llm") return [value.search_llm, value.review_llm, value.verification_llm].includes(item.id);
+  return value[item.kind] === item.id;
+}
+const inUse = computed(() => Boolean(removing.value && needsReplacement(removing.value)));
+const replacements = computed(() => connectionsOf(removing.value?.kind || "llm")
+  .filter((item) => item.id !== removing.value?.id)
+  .map((item) => ({
+    value: item.id,
+    label: item.model,
+    desc: item.base_url.replace(/^https?:\/\//, ""),
+    status: connectionStatus(item),
+  })));
 async function remove() {
   if (!removing.value || removeBusy.value) return;
   removeBusy.value = true;
