@@ -4,7 +4,14 @@ outline: 2
 
 # Changelog
 
-Features, improvements, and upgrade notes, from the first demo to PaperSeek 1.1.2.
+Features, improvements, and upgrade notes, from the first demo to PaperSeek 1.1.3.
+
+## 1.1.3 {#v1-1-3}
+
+- Verify up to 500 references per Community batch. Jobs continue on the server after you leave the page. The progress bar groups verified, review-needed and unmatched references by color.
+- Combine evidence for the same DOI, prefer the issue year and leave an unknown end page unconfirmed. Resolve DOIs from citations and reliable matches during basic verification.
+- Choose AI assistance and web verification per batch. Web retries reuse the original service and scope. Changing services requires confirmation.
+- Configure search, review and verification models separately. Updated Decision and search presets support reusing compatible OpenAI and DeepSeek connections for web searches.
 
 ## 1.1.2 {#v1-1-2}
 

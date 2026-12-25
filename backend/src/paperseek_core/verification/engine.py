@@ -26,6 +26,15 @@ class Check(CoreModel):
     count: int
 
 
+class WebSelection(CoreModel):
+    mode: Literal["community", "paperseek", "byok"]
+    connection: str
+    provider: str
+    model: str
+    scope: Literal["academic", "all"]
+    endpoint_hash: str
+
+
 class VerificationResult(CoreModel):
     reference: Reference
     verdict: Verdict
@@ -37,6 +46,7 @@ class VerificationResult(CoreModel):
     wording_model: ModelStatus
     doi_checks: list[DoiResolution] = []
     web: WebEvidence | None = None
+    web_selection: WebSelection | None = None
     batch_credits: int = 0
 
 

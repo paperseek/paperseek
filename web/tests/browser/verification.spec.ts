@@ -345,3 +345,31 @@ test("leaving a running batch detaches without pausing, and reload only observes
   await expect(page.getByRole("button", { name: "继续核验" })).toBeVisible();
   expect(requests).toEqual(["start", "pause"]);
 });
+
+test("reopening a finished batch requires web consent and confirms a changed service", async ({ page }) => {
+  const state = createState();
+  Object.assign(state.defaults, { search: "active" });
+  const citation = { row: 1, raw: "Reference" };
+  const result = { reference: citation, model: "off", verdict: "inconclusive", issues: [], checks: [], candidates: [],
+    web: { provider: "brave", model: "search", sources: [] } };
+  const saved = { id: "retry", use_model: false, rows: [{ citation, result }] };
+  const requests: boolean[][] = [];
+  await open(page, "/verification", state);
+  await page.route("**/verification/history/retry", route => route.fulfill({ json: saved }));
+  await page.route("**/verification/jobs", route => {
+    const job = route.request().postDataJSON();
+    requests.push([job.use_web, job.confirm_web_change]);
+    if (job.use_web && !job.confirm_web_change) return route.fulfill({ status: 409, json: { error: { code: "web_changed" } } });
+    return route.fulfill({ status: 202, json: saved });
+  });
+  await page.goto("/verification/retry");
+  await page.reload();
+  await expect(page.getByRole("checkbox", { name: "联网核验" })).not.toBeChecked();
+  await page.getByText("重试未完成项").click();
+  await page.getByText("联网核验", { exact: true }).click();
+  await page.getByText("重试未完成项").click();
+  await expect(page.getByRole("alert")).toContainText("原搜索服务");
+  await page.getByText("确认使用当前服务").click();
+  await expect(page.getByText("重试未完成项")).toBeEnabled();
+  expect(requests).toEqual([[false, false], [true, false], [true, true]]);
+});

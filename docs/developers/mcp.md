@@ -4,10 +4,10 @@ Integrate PaperSeek with Claude Desktop, Cursor, VS Code, Windsurf, or any clien
 
 ## 1. Install `paperseek-mcp`
 
-Install `paperseek-mcp` in a **Python 3.12+** environment (installing `paperseek-mcp` automatically installs the matching `"paperseek==1.1.2"` package):
+Install `paperseek-mcp` in a **Python 3.12+** environment (installing `paperseek-mcp` automatically installs the matching `"paperseek==1.1.3"` package):
 
 ```sh
-python -m pip install "paperseek-mcp==1.1.2"
+python -m pip install "paperseek-mcp==1.1.3"
 ```
 
 ## 2. Configure the MCP client (`stdio`)

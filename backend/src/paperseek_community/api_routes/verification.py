@@ -6,8 +6,8 @@ from pathlib import Path
 from fastapi import FastAPI
 from fastapi.concurrency import run_in_threadpool
 
-from paperseek_app.settings import requires_key
-from paperseek_app.verification import VerificationRequest, register_verification_routes
+from paperseek_app.settings import requires_key, SettingsError
+from paperseek_app.verification import VerificationRequest, register_verification_routes, web_selection
 from paperseek_community.composition import build_source, deployment_source_key
 from paperseek_community.model_transport import create_http_client, is_loopback_model
 from paperseek_community.persistence.sqlite_verification import SQLiteVerificationStore
@@ -30,13 +30,24 @@ def register_community_verification(app: FastAPI, settings: CommunityDeploymentS
         finally:
             store.close()
 
-    def configuration(payload: VerificationRequest):
+    def search_route(original):
+        defaults = workspace.defaults(settings)
+        connection = original.connection if original else defaults["search"]
+        scope = original.scope if original else defaults["web_scope"]
+        if not connection:
+            raise SearchUnavailable()
+        try:
+            route, key = workspace.connection_secret(connection, "search")
+        except SettingsError:
+            raise SearchUnavailable() from None
+        return web_selection("community", connection, route, scope, original), route, key
+
+    def configuration(payload: VerificationRequest, original=None):
         route, model_key = {}, ""
         defaults = workspace.defaults(settings)
         if payload.supplement:
-            if not defaults["search"]:
-                raise SearchUnavailable()
-            route, model_key = workspace.connection_secret(defaults["search"], "search")
+            selected, route, model_key = search_route(original)
+            defaults["web_scope"] = selected.scope
         elif payload.use_model:
             connection = defaults["verification_llm"]
             if connection:
@@ -52,7 +63,8 @@ def register_community_verification(app: FastAPI, settings: CommunityDeploymentS
         return workspace.proxy_policy(settings), sources, route, model_key, defaults["web_scope"]
 
     async def check(_: WorkspaceSettingsStore, payload: VerificationRequest, previous=None) -> VerificationResult:
-        proxy, sources, route, model_key, scope = await run_in_threadpool(configuration, payload)
+        proxy, sources, route, model_key, scope = await run_in_threadpool(
+            configuration, payload, previous.web_selection if previous else None)
         model_route, key = route, model_key
         if previous:
             model_route, key = {}, ""
@@ -80,4 +92,5 @@ def register_community_verification(app: FastAPI, settings: CommunityDeploymentS
                                 doi_client=client)
 
     register_verification_routes(app, lambda: workspace, check, history,
+                                 resolve_web=lambda _, original: search_route(original)[0],
                                  job_store=lambda _: closing(SQLiteVerificationStore(database)))

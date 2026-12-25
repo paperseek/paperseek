@@ -200,10 +200,20 @@ function edit(row: Row) {
           <UiSelect v-model="filter" :label="message('filter')" :options="filters" size="sm" inline />
           <div class="row actions">
             <span v-if="metered && paid" class="muted">{{ message("spent", paid) }}</span>
+            <template v-if="!running && (completed < rows.length || webPending || retryable)">
+              <label class="cb">
+                <input v-model="useWeb" type="checkbox" :disabled="importing || (!searchReady && !useWeb)" />
+                <span class="box"><Icon name="check" /></span>{{ message("useWeb") }}
+              </label>
+              <RouterLink v-if="!searchReady || error === 'web_changed'" class="help" to="/settings/models?task=verify">{{ message("configureWeb") }} ↗</RouterLink>
+              <span v-if="metered && useWeb && paid < 3" class="muted">{{ message("estimate", 3) }}</span>
+            </template>
             <button v-if="running" class="btn btn-outline" @click="pause">{{ message('pause') }}</button>
+            <button v-else-if="useWeb && error === 'web_changed'" class="btn" :disabled="importing || !searchReady" @click="run(true)">{{ message('confirmWebChange') }}</button>
             <button v-else-if="completed < rows.length || webPending" class="btn" :disabled="importing" @click="run()">{{ message('resume') }}</button>
             <button v-else-if="retryable" class="btn btn-outline" :disabled="importing" @click="run(true)">{{ message('retry') }}</button>
           </div>
+          <p v-if="!running && useWeb" class="help">{{ message("privacy") }}</p>
         </div>
         <p v-if="error" class="card-content failure" role="alert">{{ message(error) }}</p>
       </section>

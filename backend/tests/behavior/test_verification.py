@@ -744,6 +744,80 @@ class VerificationTests(unittest.IsolatedAsyncioTestCase):
 
 
 class ApiTests(unittest.TestCase):
+    def test_history_rollback_retains_full_rows_and_refuses_overwrites(self):
+        import sqlite3
+        from paperseek_community.verification_rollback import convert
+        item = asyncio.run(verify(parse_line(APA, 1), AsyncMock(return_value=[paper()])))
+        with sqlite3.connect(":memory:") as db:
+            db.execute("CREATE TABLE verification_rows(batch TEXT, number INTEGER, result TEXT)")
+            db.executemany("INSERT INTO verification_rows VALUES ('a',?,?)",
+                           [(i, item.model_dump_json()) for i in range(101)])
+            self.assertEqual(convert(db, False), 101)
+            projected = json.loads(db.execute("SELECT result FROM verification_rows LIMIT 1").fetchone()[0])
+            self.assertNotIn("web", projected)
+            self.assertNotIn("field_sources", projected["candidates"][0])
+            db.execute("SAVEPOINT trial")
+            db.execute("UPDATE verification_rows SET result='{}' WHERE number=100")
+            with self.assertRaises(ValueError):
+                convert(db, True)
+            db.execute("ROLLBACK TO trial")
+            self.assertEqual(convert(db, True), 101)
+            self.assertEqual(db.execute("SELECT DISTINCT result FROM verification_rows").fetchall(),
+                             [(item.model_dump_json(),)])
+
+    def test_web_retry_pins_connection_and_scope_and_never_searches_without_consent(self):
+        from datetime import UTC, datetime
+        from paperseek_core.verification.web import WebEvidence
+        module = "paperseek_community.api_routes.verification."
+        ref = parse_line(APA, 1)
+        item = asyncio.run(verify(ref, AsyncMock(return_value=[]))).model_copy(update={"verdict": "inconclusive"})
+        defaults = {"search": "original", "web_scope": "academic"}
+        route = dict(provider="tavily", model="search", base_url="https://example.org/v1")
+        evidence = WebEvidence(provider="tavily", model="search", checked_at=datetime.now(UTC), sources=[], calls=1)
+        calls = []
+
+        async def search(before, client, selected, key, lookup, **kwargs):
+            calls.append((before.web_selection.connection, kwargs["restricted"]))
+            return before.model_copy(update={"web": evidence})
+
+        base = "/api/v1/verification/"
+        with (TemporaryDirectory() as temp, TestClient(create_app(Path(temp) / "retry.db"),
+                base_url="http://localhost") as client,
+              patch(module + "WorkspaceSettingsStore.defaults", side_effect=lambda _: defaults.copy()),
+              patch(module + "WorkspaceSettingsStore.connection_secret", return_value=(route, "fake-private-key")),
+              patch(module + "verify", return_value=item), patch(module + "supplement", search)):
+            job = {"references": [ref.model_dump()], "use_web": True}
+
+            def run():
+                response = client.post(base + "jobs", json=job)
+                self.assertEqual(response.status_code, 202, response.text)
+                job["record_id"] = response.json()["id"]
+                for _ in range(100):
+                    batch = client.get(base + "history/" + job["record_id"]).json()
+                    if not batch["progress"] or not batch["progress"]["running"]:
+                        self.assertIsNone(batch["progress"])
+                        self.assertNotIn("fake-private-key", str(batch))
+                        return
+                    time.sleep(.02)
+                self.fail("Job did not finish")
+
+            run()
+            job.update(retry=True, use_web=False)
+            run()
+            run()
+            self.assertEqual(calls, [("original", True)])
+            defaults.update(search="another", web_scope="all")
+            job["use_web"] = True
+            run()
+            self.assertEqual(calls, [("original", True)] * 2)
+            route["base_url"] = "https://different.example.org"
+            self.assertEqual(client.post(base + "jobs", json=job).status_code, 409)
+            self.assertEqual(len(calls), 2)
+            job["confirm_web_change"] = True
+            run()
+            self.assertEqual(calls[-1], ("another", False))
+
+
     def test_job_finishes_without_polling_and_pause_only_stops_pending_work(self):
         import asyncio
         import threading

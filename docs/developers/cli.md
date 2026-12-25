@@ -81,4 +81,4 @@ paperseek doctor --database /data/paperseek/paperseek.db --json
 paperseek serve --database /data/paperseek/paperseek.db --port 8765
 ```
 
-For running `serve --no-worker` alongside a dedicated `paperseek worker`, see [Self-hosting](../self-hosting/index.md); for `0.2.x` migration commands, see [Upgrade to 1.1.2](../self-hosting/upgrade.md).
+For running `serve --no-worker` alongside a dedicated `paperseek worker`, see [Self-hosting](../self-hosting/index.md); for `0.2.x` migration commands, see [Upgrade to 1.1.3](../self-hosting/upgrade.md).

@@ -12,12 +12,12 @@
 ~~~bash [macOS / Linux]
 python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install "paperseek==1.1.2"
+python -m pip install "paperseek==1.1.3"
 ~~~
 ~~~powershell [Windows PowerShell]
 py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
-python -m pip install "paperseek==1.1.2"
+python -m pip install "paperseek==1.1.3"
 ~~~
 :::
 

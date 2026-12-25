@@ -922,6 +922,7 @@ export interface components {
         "use_model" : boolean;
       };
     "VerificationJob": {
+        "confirm_web_change"?: boolean;
         "record_id"?: string | null;
         "references" : Array<components["schemas"]["Reference"]>;
         "retry"?: boolean;
@@ -967,6 +968,7 @@ export interface components {
         "reference" : components["schemas"]["Reference"];
         "verdict" : "verified" | "identifier_only" | "metadata_mismatch" | "identifier_conflict" | "suspected_not_found" | "inconclusive" | "parse_failed";
         "web"?: components["schemas"]["WebEvidence"] | null;
+        "web_selection"?: components["schemas"]["WebSelection"] | null;
         "wording_model" : "off" | "unavailable" | "assisted" | "fallback";
       };
     "VerificationRow": {
@@ -989,6 +991,14 @@ export interface components {
         "output_tokens"?: number | null;
         "provider" : string;
         "sources" : Array<components["schemas"]["WebSource"]>;
+      };
+    "WebSelection": {
+        "connection" : string;
+        "endpoint_hash" : string;
+        "mode" : "community" | "paperseek" | "byok";
+        "model" : string;
+        "provider" : string;
+        "scope" : "academic" | "all";
       };
     "WebSource": {
         "fields"?: Array<string>;
@@ -1143,6 +1153,7 @@ export type VerificationResult = components["schemas"]["VerificationResult"];
 export type VerificationRow = components["schemas"]["VerificationRow"];
 export type VerificationSummary = components["schemas"]["VerificationSummary"];
 export type WebEvidence = components["schemas"]["WebEvidence"];
+export type WebSelection = components["schemas"]["WebSelection"];
 export type WebSource = components["schemas"]["WebSource"];
 export type WorkspaceSettingsOutput = components["schemas"]["WorkspaceSettingsOutput"];
 export type WorkspaceSummary = components["schemas"]["WorkspaceSummary"];

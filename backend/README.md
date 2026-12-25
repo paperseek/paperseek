@@ -11,7 +11,7 @@ PaperSeek turns a natural-language research question into a prioritized reading 
 Requires **Python 3.12 or newer**. The published wheel includes the prebuilt Web UI and does not require Node.js.
 
 ```sh
-python -m pip install "paperseek==1.1.2"
+python -m pip install "paperseek==1.1.3"
 paperseek serve
 ```
 
@@ -39,7 +39,7 @@ When `paperseek serve` is running, the HTTP API is served under `/api/v1` (OpenA
 To expose PaperSeek tools to an MCP client (Claude Desktop, Cursor, VS Code, Windsurf), install the matching MCP package in the same environment:
 
 ```sh
-python -m pip install "paperseek-mcp==1.1.2"
+python -m pip install "paperseek-mcp==1.1.3"
 paperseek-mcp --transport stdio
 ```
 

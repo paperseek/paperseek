@@ -19,6 +19,8 @@ const labels: Record<string, [string, string]> = {
   academic: ["仅保留学术来源", "Academic sources only"],
   allWeb: ["全部来源，其他网站仅作线索", "All sources, other sites as leads only"],
   privacy: ["仅将证据不足的引文信息（题名、作者、出处、年份和 DOI）发送给搜索服务。", "Only incomplete matches send the title, authors, venue, year and DOI to the search service."],
+  web_changed: ["原搜索服务已变更或无法确认。请核对设置后再使用当前服务。", "The original search route changed or cannot be verified. Review settings before using the current service."],
+  confirmWebChange: ["确认使用当前服务", "Use current service"],
   web_unavailable: ["搜索服务暂不可用，原核验结果已保留。", "Search unavailable. Original results are saved."],
   web_timeout: ["联网核验超时，原核验结果已保留。请稍后重试。", "Web search timed out. Your original results are saved."],
   web_no_call: ["模型未执行搜索。原核验结果已保留，可重试或更换搜索模型。", "The model did not search. Retry or choose another search model."],

@@ -211,11 +211,12 @@ export function useBatch() {
     controller = new AbortController();
     const { signal } = controller;
     importing.value = true;
+    const confirmChange = useWeb.value && error.value === "web_changed";
     error.value = "";
     try {
       const record = await verificationApi.run({
         references: rows.value.map(row => row.citation), record_id: recordId.value || null,
-        use_model: useModel.value, use_web: useWeb.value, retry,
+        use_model: useModel.value, use_web: useWeb.value, retry, confirm_web_change: confirmChange,
       });
       invalidateHistory("verification");
       if (signal.aborted) return;
@@ -227,7 +228,10 @@ export function useBatch() {
       active.value = 0;
       await refresh(record.id, signal);
     } catch (reason) {
-      if (!signal.aborted) error.value = reason instanceof ApiError && reason.status === 429 ? "throttled" : "saveFailed";
+      if (signal.aborted) return;
+      if (reason instanceof ApiError && ["web_changed", "web_unavailable"].includes(reason.code)) {
+        error.value = reason.code;
+      } else error.value = reason instanceof ApiError && reason.status === 429 ? "throttled" : "saveFailed";
     } finally {
       if (!signal.aborted) importing.value = false;
     }

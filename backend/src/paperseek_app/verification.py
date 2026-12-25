@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 from contextlib import nullcontext
+from hashlib import sha256
 from collections.abc import Callable, Awaitable
 from typing import Any, Literal
 from uuid import UUID
@@ -14,7 +15,7 @@ from paperseek_app.verification_history import (
     VerificationCreate, VerificationProgress, VerificationSummary, create_record, register_verification_history,
 )
 from paperseek_core.models import CoreModel
-from paperseek_core.verification.engine import VerificationResult
+from paperseek_core.verification.engine import VerificationResult, WebSelection
 from paperseek_core.verification.web import SearchUnavailable
 from paperseek_core.verification.imports import MAX_BYTES, MAX_ROWS, VerificationPreview, preview
 from paperseek_core.verification.parse import Reference, Style
@@ -31,6 +32,16 @@ class VerificationJob(VerificationCreate):
     record_id: UUID | None = None
     use_web: bool = False
     retry: bool = False
+    confirm_web_change: bool = False
+
+
+def web_selection(mode, connection, route, scope, original=None):
+    # Pin the endpoint without persisting URLs, query parameters or credentials.
+    selected = WebSelection(mode=mode, connection=connection, provider=route["provider"], model=route["model"],
+                            scope=scope, endpoint_hash=sha256(route["base_url"].encode()).hexdigest())
+    if original and original != selected:
+        raise SearchUnavailable("web_changed")
+    return selected
 
 
 def needs_web(result: VerificationResult) -> bool:
@@ -90,6 +101,7 @@ class VerificationJobs:
 def register_verification_routes(
     app: FastAPI, context: Callable, check: Callable[[Any, VerificationRequest], Awaitable[VerificationResult]],
     history: Callable, *, max_rows: int = MAX_ROWS, job_store: Callable = nullcontext,
+    resolve_web: Callable | None = None,
 ) -> None:
     jobs = app.state.verification_jobs = VerificationJobs()
     register_verification_history(app, history, max_rows)
@@ -129,7 +141,7 @@ def register_verification_routes(
         except SearchUnavailable as exc:
             return JSONResponse({"error": {"code": exc.code}}, status_code=503)
 
-    async def checked(payload, account, store, *, retry=False):
+    async def checked(payload, account, store, *, retry=False, selection=None):
         async with lookups:
             if payload.record_id is None:
                 if payload.supplement:
@@ -144,9 +156,13 @@ def register_verification_routes(
                     raise HTTPException(409, "saved_result_required")
                 if saved.web and not (retry and saved.verdict == "inconclusive"):
                     return saved
+                if selection:
+                    saved = saved.model_copy(update={"web_selection": selection})
                 result = await check(account, payload, saved)
             else:
                 result = await check(account, payload)
+            if selection:
+                result = result.model_copy(update={"web_selection": selection})
             if not await run_in_threadpool(store.save, identity, payload.reference, result):
                 raise HTTPException(404)
             return result
@@ -165,7 +181,20 @@ def register_verification_routes(
                     raise HTTPException(409, "citation_changed")
                 if row.result:
                     saved[ref.row] = row.result
-        else:
+
+        selection = None
+        if payload.use_web and resolve_web:
+            # Validate before starting any work, including charging for a managed batch.
+            originals = [r.web_selection for r in saved.values() if r.web or r.web_selection]
+            original = None if payload.confirm_web_change or not originals else originals[0]
+            if originals and not payload.confirm_web_change and (not original or any(s != original for s in originals)):
+                return JSONResponse({"error": {"code": "web_changed"}}, status_code=409)
+            try:
+                selection = await run_in_threadpool(resolve_web, account, original)
+            except SearchUnavailable:
+                code = "web_changed" if original else "web_unavailable"
+                return JSONResponse({"error": {"code": code}}, status_code=409)
+        if not payload.record_id:
             record = await run_in_threadpool(create_record, store, payload)
 
         async def run(state):
@@ -183,7 +212,8 @@ def register_verification_routes(
                         state.active = ref.row
                         item = VerificationRequest(record_id=record.id, reference=ref, use_model=payload.use_model)
                         try:
-                            result = await checked(item, account, worker)
+                            result = await checked(item, account, worker, selection=selection or (
+                                result.web_selection if result else None))
                         except HTTPException:
                             raise
                         except Exception as exc:
@@ -192,15 +222,15 @@ def register_verification_routes(
                                 return
                             state.failed.append(ref.row)
                             continue
-                    if (payload.use_web and needs_web(result)) or (
-                            payload.retry and result.verdict == "inconclusive" and result.web):
+                    if payload.use_web and (needs_web(result) or (
+                            payload.retry and result.verdict == "inconclusive" and result.web)):
                         targets.append(ref)
                 state.web_total = len(targets)
                 for i, ref in enumerate(targets, 1):
                     state.active, state.web_current = ref.row, i
                     item = VerificationRequest(record_id=record.id, reference=ref, use_model=payload.use_model, supplement=True)
                     try:
-                        await checked(item, account, worker, retry=payload.retry)
+                        await checked(item, account, worker, retry=payload.retry, selection=selection)
                     except SearchUnavailable as exc:
                         state.error = exc.code
                         if exc.code not in {"web_no_call", "web_timeout", "web_response"}:

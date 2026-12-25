@@ -1,6 +1,6 @@
 # PaperSeek CLI Reference
 
-PaperSeek Community `1.1.2` provides six subcommands:
+PaperSeek Community `1.1.3` provides six subcommands:
 
 ```text
 paperseek search
@@ -71,4 +71,4 @@ Database migration and `.env` conversion run as separate commands and refuse to 
 paperseek version
 ```
 
-Prints the installed version. When `paperseek-mcp` is used, install the matching version (`paperseek-mcp==1.1.2`).
+Prints the installed version. When `paperseek-mcp` is used, install the matching version (`paperseek-mcp==1.1.3`).
