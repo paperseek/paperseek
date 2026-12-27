@@ -236,6 +236,25 @@ class SearchAttachmentParsingTests(unittest.TestCase):
             parse_search_attachment(macro_zip.getvalue(), filename="macro.docx")
         self.assertEqual(macro_err.exception.code, "attachment_oversized_archive")
 
+    def test_protected_and_scripted_documents_are_rejected_before_conversion(self):
+        cases = [
+            ("sheet.ods", "META-INF/manifest.xml", b"<manifest:encryption-data/>", "attachment_encrypted"),
+            ("notes.odt", "Basic/Standard/Module.xml", b"", "attachment_oversized_archive"),
+            ("slides.odp", "Scripts/python/demo.py", b"", "attachment_oversized_archive"),
+        ]
+        with patch("paperseek_core.attachments.resolve_libreoffice_executable") as converter:
+            for name, member, contents, code in cases:
+                payload = io.BytesIO()
+                with ZipFile(payload, "w") as archive:
+                    archive.writestr(member, contents)
+                with self.subTest(name=name), self.assertRaises(AttachmentError) as error:
+                    parse_search_attachment(payload.getvalue(), filename=name)
+                self.assertEqual(error.exception.code, code)
+            with self.assertRaises(AttachmentError) as error:
+                parse_search_attachment(bytes(9000) + "EncryptedPackage".encode("utf-16-le"), filename="locked.xls")
+            self.assertEqual(error.exception.code, "attachment_encrypted")
+            converter.assert_not_called()
+
     def test_condense_reference_text_trims_trailing_bibliography_and_bounds_length(self) -> None:
         body = (
             "Title: Causal Discovery in High-Dimensional Time Series\n\n"

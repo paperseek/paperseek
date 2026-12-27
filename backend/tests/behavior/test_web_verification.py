@@ -43,6 +43,50 @@ class SearchTests(unittest.IsolatedAsyncioTestCase):
                     result = await supplement(previous, None, {"provider": "brave"}, "", lookup)
                 self.assertEqual(result.verdict, "inconclusive")
                 self.assertIn(issue, result.issues)
+                field = "year" if issue == "web_year_conflict" else "pages"
+                self.assertEqual({s.url for s in result.web.sources if field in s.fields}, set(order))
+
+    async def test_doi_leads_skip_nonmatching_records_and_keep_successful_parsing(self):
+        from unittest.mock import AsyncMock
+        ref = REF.model_copy(update={"venue": "Alternative journal"})
+        previous = (await verify(ref, AsyncMock(return_value=[]))).model_copy(
+            update={"parsing_model": "assisted", "model": "assisted"})
+        hits = await lookup()
+        leads = ["10.2307/0000001", DOI]
+        first = hits[0].model_copy(update={"title": "Other article"})
+        registry = AsyncMock(side_effect=[[first], hits])
+        def handler(request):
+            if request.method == "POST":
+                return httpx.Response(200, json={"results": [{"url": "https://doi.org/" + d} for d in leads]})
+            return httpx.Response(404)
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            result = await supplement(previous, client, dict(provider="tavily", model="search",
+                                      base_url="https://api.tavily.com"), "test", registry, use_model=True)
+        self.assertEqual([call.args[-1] for call in registry.await_args_list], leads)
+        self.assertEqual(result.candidates[0].doi, DOI)
+        self.assertEqual(result.wording_model, "unavailable")
+        self.assertEqual(result.model, "assisted")
+
+    async def test_transient_doi_outage_can_recover_in_supplement(self):
+        from unittest.mock import AsyncMock, patch
+        from paperseek_core.verification.web import DoiResolution
+        ref = REF.model_copy(update={"doi": DOI})
+        previous = await verify(ref, AsyncMock(return_value=[]))
+        previous = previous.model_copy(update={
+            "doi_checks": [DoiResolution(doi=DOI, origin="citation", status="unavailable")]})
+        record, = await lookup()
+        def handler(request):
+            return httpx.Response(200, json={"results": []})
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            with (patch("paperseek_core.verification.web.resolve_doi", return_value=("resolved", URL)) as resolve,
+                  patch("paperseek_core.verification.web.page_record", return_value=record)):
+                result = await supplement(previous, client, dict(provider="tavily", model="search",
+                                          base_url="https://api.tavily.com"), "test", lookup)
+        resolve.assert_awaited_once()
+        self.assertEqual(result.doi_checks[0].status, "resolved")
+        self.assertTrue(result.doi_checks[0].publisher)
+        self.assertEqual(previous.doi_checks[0].status, "unavailable")
+        self.assertEqual(result.candidates[0].doi, DOI)
 
     async def test_api_shapes_and_no_fabricated_citations(self):
         for provider, (model, base) in SEARCH_ROUTES.items():

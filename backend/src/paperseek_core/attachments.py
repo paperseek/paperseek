@@ -275,9 +275,13 @@ def _validate_zip_archive(data: bytes) -> None:
             if total_size > MAX_OOXML_UNCOMPRESSED_BYTES:
                 raise AttachmentError("attachment_oversized_archive", "Document archive exceeds uncompressed size limit.")
             names = {item.filename.lower() for item in entries}
-            if "encryptioninfo" in names or "encryptedpackage" in names:
+            if (any(item.flag_bits & 1 for item in entries) or "encryptioninfo" in names or "encryptedpackage" in names):
                 raise AttachmentError("attachment_encrypted", "Password-protected Office files cannot be parsed.")
-            if any(name.endswith("vbaproject.bin") or "externallinks/" in name for name in names):
+            manifest = next((item for item in entries if item.filename.lower() == "meta-inf/manifest.xml"), None)
+            if manifest and b"encryption-data" in archive.read(manifest).replace(b"\x00", b"").lower():
+                raise AttachmentError("attachment_encrypted", "Password-protected Office files cannot be parsed.")
+            if any(name.endswith("vbaproject.bin") or "externallinks/" in name
+                   or name.lstrip("./").startswith(("basic/", "scripts/")) for name in names):
                 raise AttachmentError("attachment_oversized_archive", "Macros and external workbook links are not allowed.")
     except AttachmentError:
         raise
@@ -451,7 +455,9 @@ def parse_search_attachment(
     else:
         if fmt in ZIP_OFFICE_EXTENSIONS:
             _validate_zip_archive(data)
-        elif fmt in {"doc", "ppt", "xls"} and b"EncryptedPackage" in data[:8192]:
+        elif fmt in {"doc", "ppt", "xls"} and (
+            b"EncryptedPackage" in data or "EncryptedPackage".encode("utf-16-le") in data
+        ):
             raise AttachmentError("attachment_encrypted", "Password-protected Office files cannot be parsed.")
         deadline = monotonic() + timeout
 
