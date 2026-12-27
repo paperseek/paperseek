@@ -301,7 +301,7 @@ function edit(row: Row) {
               <span v-if="metered && useWeb && paid < 3" class="muted">{{ message("estimate", 3) }}</span>
             </template>
             <button v-if="running" class="btn btn-outline" @click="pause">{{ message('pause') }}</button>
-            <button v-else-if="useWeb && error === 'web_changed'" class="btn" :disabled="importing || !searchReady" @click="run(true)">{{ message('confirmWebChange') }}</button>
+            <button v-else-if="useWeb && error === 'web_changed'" class="btn" :disabled="importing || !searchReady" @click="run()">{{ message('confirmWebChange') }}</button>
             <button v-else-if="completed < rows.length || webPending" class="btn" :disabled="importing" @click="run()">{{ message('resume') }}</button>
             <button v-else-if="retryable" class="btn btn-outline" :disabled="importing" @click="run(true)">{{ message('retry') }}</button>
           </div>

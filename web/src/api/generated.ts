@@ -251,6 +251,7 @@ export interface components {
         "venue" : string;
         "via" : "doi" | "arxiv" | "pmid" | "title";
         "volume" : string;
+        "work_type"?: string;
         "year" : string;
       };
     "EvidenceCard": {

@@ -26,6 +26,7 @@ class Evidence(CoreModel):
     title: str
     authors: str
     year: str
+    work_type: str = ""
     online_year: str = ""
     has_issue_year: bool = False
     sources: list[str] = []
@@ -144,6 +145,13 @@ def _author_match(cited: str, authors: list[str], style: str) -> Literal["same",
             return "conflict"
         if CJK.fullmatch(supplied[:1]) and CJK.fullmatch(actual[:1]) and _name_parts(supplied) != _name_parts(actual):
             return "conflict"
+        # In the same alphabet, require a shared name, not just shared initials or particles.
+        if supplied.isascii() and actual.isascii():
+            def significant(name):
+                return {part for part in _name_parts(name) if len(part) > 1 and part not in {
+                    "von", "van", "de", "der", "del", "da", "di", "la", "le"}}
+            if not significant(supplied).intersection(significant(actual)):
+                return "conflict"
         wording = True
     return "wording" if wording else "same"
 
@@ -253,10 +261,12 @@ def compare(ref: Reference, record: PaperRecord, source: str, via: FieldName) ->
         pubdate = year_of(str(record.raw.get("pubdate") or ""))
         year = pubdate or year
         has_issue_year = bool(pubdate and (publication.volume or publication.issue))
+    elif source == "publisher":
+        has_issue_year = bool(year and (publication.volume or publication.issue))
     year = year or online_year
     cited_title, found_title = normalized(ref.title), normalized(title)
     similarity = SequenceMatcher(None, cited_title[:512], found_title[:512]).ratio() if cited_title and found_title else 0
-    fields = dict(title=title[:2048], authors="; ".join(authors[:15])[:2048], year=year,
+    fields = dict(title=title[:2048], authors="; ".join(authors), year=year,
                   venue=publication.source_title, volume=publication.volume, issue=publication.issue,
                   pages=_pages(publication.pages), doi=doi_value(identifiers.doi),
                   arxiv=identifiers.arxiv, pmid=identifiers.pmid)
@@ -279,6 +289,8 @@ def compare(ref: Reference, record: PaperRecord, source: str, via: FieldName) ->
             result = _author_match(cited, listed, ref.style)
             same = result == "same"
             author_wording = result == "wording"
+        elif name == "issue" and cited.isdecimal() and observed.isdecimal():
+            same = cited.lstrip("0") == observed.lstrip("0")
         elif name == "year":
             same = cited == year or (cited == online_year and not (ref.volume or ref.issue or ref.pages))
         elif name == "venue":
@@ -295,13 +307,13 @@ def compare(ref: Reference, record: PaperRecord, source: str, via: FieldName) ->
                 continue
             same = requested in (found, found.split("-")[0])  # Some styles cite only the first page.
         (matches if same else differences).append(name)
-    item = Evidence(source=source, via=via, online_year=online_year, has_issue_year=has_issue_year,
+    item = Evidence(source=source, via=via, work_type=next(iter(record.source_types or []), ""), online_year=online_year, has_issue_year=has_issue_year,
                     similarity=round(similarity, 4), matches=matches, differences=differences,
                     missing=missing, link=_link(record, identifiers, via), **fields)
     return Comparison(item, author_wording, "; ".join(authors))
 
 
-def combine_doi(group: list[Evidence]) -> Evidence:
+def combine_doi(group: list[Evidence], ref: Reference) -> Evidence:
     """Keep the strongest identification, but prefer explicit publication and pagination evidence."""
     base = group[0]
     if len(group) == 1:
@@ -329,6 +341,12 @@ def combine_doi(group: list[Evidence]) -> Evidence:
         values.extend(field for field, item in donors.items() if field in getattr(item, attr))
         if attr == "missing" and "last_page" in donors["pages"].missing:
             values.append("last_page")
+        # The accepted online date may come from another source than the print year.
+        if attr != "assisted" and ref.year and ref.year == updates["online_year"] and not (
+                ref.volume or ref.issue or ref.pages):
+            values = [field for field in values if field != "year"]
+            if attr == "matches":
+                values.append("year")
         updates[attr] = values
     return base.model_copy(update=updates)
 

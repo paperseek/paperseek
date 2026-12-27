@@ -40,7 +40,7 @@ const preOptions = computed(() => (["local_fusion", "embedding_rerank", "decisio
 
 async function save(patch: Partial<Defaults>) {
   try {
-    workspaceSettings.defaults = await settingsApi.saveDefaults(patch);
+    await settingsApi.saveDefaults(patch);
     toast(u("savedToast"), { tone: "ok" });
   } catch {
     toast(u("actionFailed"), { tone: "fail" });

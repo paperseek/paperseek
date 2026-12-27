@@ -286,6 +286,14 @@ test("dual-site providers isolate China and International endpoints, draft keys,
   await expect(sheet).toContainText("当前使用中国站接口（api.moonshot.cn）");
   await expect(sheet.getByRole("link", { name: /获取中国站密钥/ })).toHaveAttribute("href", /platform\.moonshot\.cn/);
   await sheet.locator("#connection-key").fill("sk-kimi-cn-1111");
+  await sheet.locator("details summary").click();
+  const endpoint = sheet.locator("#connection-url");
+  await endpoint.fill("https://api.moonshot.cn/v1/");
+  await expect(sheet.locator("#connection-key")).toHaveValue("sk-kimi-cn-1111");
+  await endpoint.fill("https://api.moonshot.ai/v1");
+  await expect(sheet.locator("#connection-key")).toHaveValue("");
+  await endpoint.fill("https://api.moonshot.cn/v1");
+  await expect(sheet.locator("#connection-key")).toHaveValue("sk-kimi-cn-1111");
 
   await sheet.getByText("国际站", { exact: true }).click();
   await expect(sheet.getByRole("radio", { name: "国际站" })).toBeChecked();

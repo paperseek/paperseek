@@ -109,7 +109,7 @@ async def verify(ref: Reference, lookup: Lookup, *, use_model: bool = False, llm
                 groups.setdefault(item.doi, []).append(item)
             else:
                 separate.append(item)
-        return separate + [combine_doi(group) for group in groups.values()]
+        return separate + [combine_doi(group, ref) for group in groups.values()]
 
     def finish(verdict: Verdict, *reasons: str) -> VerificationResult:
         ranked = sorted(candidates, key=rank, reverse=True)
@@ -159,7 +159,8 @@ async def verify(ref: Reference, lookup: Lookup, *, use_model: bool = False, llm
         try:
             async with asyncio.timeout_at(min(deadline, loop.time() + 7)):
                 status, url = await resolve_doi(doi_client, token)
-                if existing and not existing.differences and not existing.missing:
+                if (existing and not existing.differences and not existing.missing
+                        and (existing.has_issue_year or not (ref.volume or ref.issue or ref.pages))):
                     return None
                 # Some Chinese journals publish canonical DOI pages even when doi.org returns 404.
                 url = journal_url(token) or url
@@ -201,6 +202,26 @@ async def verify(ref: Reference, lookup: Lookup, *, use_model: bool = False, llm
             pending.add(field)
             issues.append("unresolved_" + field)
 
+    if len({item.doi for item in identifiers if item.doi}) > 1 or any(
+            {"doi", "pmid", "arxiv"}.intersection(item.differences) for item in identifiers):
+        return finish("identifier_conflict", "different_records")
+
+    if doi_client is not None and ref.pmid and not ref.doi and not ref.uncertain:
+        for i, item in enumerate(identifiers):
+            if (item.via != "pmid" or not DOI.fullmatch(item.doi) or not strong_match(item)
+                    or {".", ".."}.intersection(item.doi.split("/"))):
+                continue
+            related = [item]
+            for registry in ("crossref", "datacite"):
+                hits = await search(registry, "doi", item.doi)
+                if hits and hits[0].doi == item.doi and strong_match(hits[0]):
+                    related.append(hits[0])
+                    break
+            page = await publisher(item.doi, "candidate", combine_doi(related, ref))
+            if page and strong_match(page):
+                related.append(page)
+            identifiers[i] = combine_doi(related, ref)
+
     if doi_client is not None and ref.doi and "invalid_doi" not in issues:
         token = doi_value(ref.doi)
         existing = next((item for item in identifiers if item.doi == token), None)
@@ -211,7 +232,7 @@ async def verify(ref: Reference, lookup: Lookup, *, use_model: bool = False, llm
             pending.remove("doi")
             issues.remove("unresolved_doi")
         elif page and existing and strong_match(page) and strong_match(existing):
-            identifiers[identifiers.index(existing)] = combine_doi([existing, page])
+            identifiers[identifiers.index(existing)] = combine_doi([existing, page], ref)
 
     has_title = len(normalized(ref.title)) >= 2
     if not has_title and not identifiers:
@@ -240,11 +261,10 @@ async def verify(ref: Reference, lookup: Lookup, *, use_model: bool = False, llm
                     continue
                 found = await search(source, "title", ref.title)
                 group.extend(hit for hit in found if hit.doi == item.doi)
-                identifiers[index] = combine_doi(group)
+                identifiers[index] = combine_doi(group, ref)
                 if "last_page" not in identifiers[index].missing:
                     break
-        confirmed_ids = {item.via for item in identifiers}
-        if any(set(item.differences) - confirmed_ids for item in identifiers):
+        if any(item.differences for item in identifiers):
             return finish("metadata_mismatch", "fields_differ")
         if any("authors" in item.missing or "year" in item.missing for item in identifiers):
             return finish("inconclusive", "missing_metadata")
@@ -297,7 +317,7 @@ async def verify(ref: Reference, lookup: Lookup, *, use_model: bool = False, llm
                         if found and found[0].doi == token:
                             extra.append(found[0].model_copy(update={"via": "title"}))
                             break
-                page = await publisher(token, "candidate", combine_doi([best, *extra]))
+                page = await publisher(token, "candidate", combine_doi([best, *extra], ref))
                 if page and strong_match(page):
                     extra.append(page)
                 if extra:

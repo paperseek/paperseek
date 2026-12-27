@@ -379,6 +379,18 @@ test("reopening a finished batch requires web consent and confirms a changed ser
   expect(requests).toEqual([[false, false], [true, false], [true, true]]);
 });
 
+test("a settings detour preserves the unsubmitted verification draft", async ({ page }) => {
+  await open(page, "/verification");
+  await page.locator("textarea").first().fill("Sample draft for service setup");
+  await page.evaluate(() => {
+    history.pushState(null, "", "/settings/models?task=verify");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  });
+  await expect(page.locator(".verification")).toHaveCount(0);
+  await page.goBack();
+  await expect(page.locator("textarea").first()).toHaveValue("Sample draft for service setup");
+});
+
 test("legend pills filter rows, expand review items, and export verified-only vs all BibTeX cleanly", async ({ page }) => {
   await open(page, "/verification");
   const ref1 = { row: 1, raw: "10.1038/nature14539", doi: "10.1038/nature14539" };
@@ -457,4 +469,27 @@ test("legend pills filter rows, expand review items, and export verified-only vs
   expect(allBib).not.toContain("year = {2023}");
   expect(allBib).toContain("note = {PaperSeek: Needs review (differs: year)}");
   expect(allBib).toContain("note = {PaperSeek: No match}");
+});
+
+test("long journal author lists survive the verified BibTeX export", async ({ page }) => {
+  await open(page, "/verification");
+  const citation = { row: 1, raw: "Example publication", title: "Example publication" };
+  const authors = Array.from({ length: 16 }, (_, i) => "Alice Person" + String.fromCharCode(65 + i));
+  await page.route("**/verification/preview?*", route => route.fulfill({
+    json: { references: [citation], columns: [], sheets: [] },
+  }));
+  await mockJob(page, () => ({ rows: [{ citation, result: {
+    reference: citation, verdict: "verified", model: "off", issues: [], checks: [],
+    candidates: [{ title: citation.title, authors: authors.join("; "), year: "2025",
+      venue: "Proceedings of the National Academy of Sciences", source: "crossref", via: "doi", differences: [] }],
+  } }] }));
+  await page.locator("textarea").fill(citation.raw);
+  await page.getByRole("button", { name: "预览引文" }).click();
+  await page.getByRole("button", { name: "开始核验" }).click();
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "导出" }).click();
+  await page.getByRole("menuitem", { name: /BibTeX（仅已核实）/ }).click();
+  const bib = await readFile(await (await download).path(), "utf8");
+  expect(bib).toContain("@article{");
+  expect(bib).toContain(authors.join(" and "));
 });

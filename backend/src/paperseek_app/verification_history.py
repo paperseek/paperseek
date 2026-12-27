@@ -5,10 +5,11 @@ from typing import Annotated, Self
 from uuid import UUID, uuid4
 
 from fastapi import Depends, FastAPI, HTTPException, Query
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, PrivateAttr, model_validator
+from fastapi.concurrency import run_in_threadpool
 
 from paperseek_core.models import CoreModel
-from paperseek_core.verification.engine import VerificationResult
+from paperseek_core.verification.engine import VerificationResult, WebSelection
 from paperseek_core.verification.imports import MAX_ROWS
 from paperseek_core.verification.parse import Reference
 
@@ -51,7 +52,15 @@ class VerificationProgress(BaseModel):
     failed: list[int] = Field(default_factory=list)
 
 
+class VerificationPlan(CoreModel):
+    """Durable route consent and unfinished work, independent of row evidence."""
+    selection: WebSelection | None = None
+    use_web: bool = False
+    pending: list[int] = []
+
+
 class VerificationDetail(VerificationSummary):
+    _plan: VerificationPlan = PrivateAttr(default_factory=VerificationPlan)
     rows: list[VerificationRow]
     progress: VerificationProgress | None = None
 
@@ -93,6 +102,8 @@ def register_verification_history(app: FastAPI, history: Callable, max_rows: int
         record = store.get(str(identity))
         if record is None:
             raise HTTPException(404)
+        if not progress and record._plan.use_web and record._plan.pending:
+            progress = VerificationProgress(running=False, use_web=True, web_current=1, web_total=len(record._plan.pending))
         return record.model_copy(update={"progress": progress})
 
     @app.post(path + "/{identity}/assist", status_code=204)
@@ -106,6 +117,12 @@ def register_verification_history(app: FastAPI, history: Callable, max_rows: int
             raise HTTPException(404)
 
     @app.delete(path + "/{identity}", status_code=204)
-    def delete_verification(identity: UUID, store=Depends(history)):
-        if not store.remove(str(identity)):
-            raise HTTPException(404)
+    async def delete_verification(identity: UUID, store=Depends(history)):
+        jobs = app.state.verification_jobs
+        async with jobs.lifecycle:
+            key = str(identity)
+            if not await run_in_threadpool(store.get, key):
+                raise HTTPException(404)
+            await jobs.discard(key)
+            if not await run_in_threadpool(store.remove, key):
+                raise HTTPException(404)

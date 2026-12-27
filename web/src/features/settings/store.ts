@@ -39,6 +39,8 @@ export const workspaceSettings = reactive({
 
 let pending: Promise<void> | null = null;
 let revision = 0;
+let defaultsRequest = 0;
+export const settingsRevision = () => revision;
 /** A response for a previous account or service must never replace the active settings. */
 export function invalidateSettings() {
   revision++;
@@ -98,7 +100,13 @@ export const settingsApi = {
   models: (body: Schema["ConnectionTestInput"]) => json<string[]>(`${root}/connections/models`, send("POST", body)),
   testDraft: (body: Schema["ConnectionTestInput"]) => json<Probe>(`${root}/connections/test`, send("POST", body)),
   test: (id: string) => json<Probe>(`${root}/connections/${id}/test`, { method: "POST" }),
-  saveDefaults: (body: Schema["DefaultsInput"]) => json<Defaults>(`${root}/defaults`, send("PUT", body)),
+  async saveDefaults(body: Schema["DefaultsInput"]) {
+    const generation = revision;
+    const request = ++defaultsRequest;
+    const value = await json<Defaults>(root + "/defaults", send("PUT", body));
+    if (revision === generation && request === defaultsRequest) workspaceSettings.defaults = value;
+    return value;
+  },
   saveSource: (id: string, body: Schema["SourceSettingsInput"]) => json<void>(`${root}/sources/${id}`, send("PUT", body)),
   testSource: (id: string) => json<Probe>(`${root}/sources/${id}/test`, { method: "POST" }),
   saveProxy: (body: Schema["ProxySettingsInput"]) => json<ProxySettings>(`${root}/proxy`, send("PUT", body)),

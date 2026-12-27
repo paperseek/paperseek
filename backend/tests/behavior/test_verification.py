@@ -255,6 +255,56 @@ class VerificationTests(unittest.IsolatedAsyncioTestCase):
             result = await verify(ref, AsyncMock(return_value=[record.model_copy(update={"source": publication})]))
             self.assertEqual(result.verdict, expected, cited)
 
+    async def test_multiword_author_order_and_identity_are_not_model_decisions(self):
+        ref = parse_line(APA + " " + DOI, 1)
+        names = PaperNames(authors=[PaperAuthor(display_name=n) for n in ("Eric von Hippel", "Georg von Krogh")])
+        llm = AsyncMock()
+        llm.chat_json.return_value = '{"authors":true}'
+        for names_in_citation in ("von Krogh G, von Hippel E", "Miller D, Cohen J"):
+            citation = ref.model_copy(update={"authors": names_in_citation, "style": "gb"})
+            result = await verify(citation, AsyncMock(return_value=[paper().model_copy(update={"names": names})]),
+                                  use_model=True, llm=llm)
+            self.assertEqual(result.verdict, "metadata_mismatch", names_in_citation)
+
+    async def test_numeric_issue_and_article_number(self):
+        ref = parse_line(APA + " " + DOI, 1).model_copy(update={"issue": "01", "pages": "e0221358"})
+        record = CrossrefSource._to_record({"DOI": DOI, "title": [TITLE], "author": [{"given": "John", "family": "Smith"}],
+            "container-title": ["Science"], "volume": "12", "issue": "1", "article-number": "e0221357",
+            "published-print": {"date-parts": [[2020]]}})
+        result = await verify(ref, AsyncMock(return_value=[record]))
+        self.assertEqual(result.candidates[0].differences, ["pages"])
+
+    async def test_conflicting_pmid_doi_cannot_be_overruled(self):
+        ref = parse_line(APA + " " + DOI, 1).model_copy(update={"pmid": "1234567"})
+        async def lookup(source, via, value):
+            if via == "pmid":
+                return [paper().model_copy(update={"identifiers": PaperIdentifiers(pmid=value, doi="10.1234/other")})]
+            return [paper()]
+        self.assertEqual((await verify(ref, lookup)).verdict, "identifier_conflict")
+
+    async def test_publisher_names_and_issue_date_survive_reconciliation(self):
+        names = [f"Person {chr(65 + i)}name" for i in range(26)]
+        tags = {"title": TITLE, "doi": DOI, "publication_date": "2020/02", "volume": "12", "issue": "1",
+                "firstpage": "19", "lastpage": "24", "journal_title": "Science"}
+        html = "".join(f'<meta name="citation_{k}" content="{v}">' for k, v in
+                       [*tags.items(), *(("author", name) for name in names)])
+        url = "https://link.springer.com/article/" + DOI
+        def send(request):
+            return httpx.Response(302, headers={"Location": url}) if request.url.host == "doi.org" else httpx.Response(200, content=html.encode())
+        async with httpx.AsyncClient(transport=httpx.MockTransport(send)) as client:
+            for count in (25, 26):
+                ref = parse_line(APA + " " + DOI, 1).model_copy(update={"authors": "; ".join(names[:count])})
+                result = await verify(ref, AsyncMock(return_value=[]), doi_client=client)
+                self.assertEqual(result.verdict, "verified" if count == 26 else "metadata_mismatch")
+                self.assertEqual(result.candidates[0].authors.split("; "), names)
+            early = paper(year=2019, raw={"published-online": {"date-parts": [[2019]]}})
+            for year in ("2019", "2020"):
+                ref = ref.model_copy(update={"year": year})
+                source = early.model_copy(update={"names": PaperNames(authors=[PaperAuthor(display_name=n) for n in names])})
+                result = await verify(ref, AsyncMock(return_value=[source]), doi_client=client)
+                self.assertEqual(result.verdict, "verified" if year == "2020" else "metadata_mismatch")
+                self.assertEqual(result.candidates[0].year, "2020")
+
     async def test_all_author_differences_reach_the_model(self):
         ref = parse_line(APA + " " + DOI, 1)
         llm = AsyncMock()
@@ -764,6 +814,49 @@ class ApiTests(unittest.TestCase):
             self.assertEqual(convert(db, True), 101)
             self.assertEqual(db.execute("SELECT DISTINCT result FROM verification_rows").fetchall(),
                              [(item.model_dump_json(),)])
+
+    def test_first_pause_persists_consent_and_queued_edits_across_restart(self):
+        from threading import Event
+        from paperseek_core.verification.web import SearchUnavailable
+        module = "paperseek_community.api_routes.verification."
+        base = "/api/v1/verification/"
+        defaults = {"search": "original", "web_scope": "academic"}
+        route = dict(provider="tavily", model="search", base_url="https://example.org/v1")
+        entered = Event()
+
+        async def block(*args, **kwargs):
+            entered.set()
+            await asyncio.Event().wait()
+
+        with (TemporaryDirectory() as temp,
+              patch(module + "WorkspaceSettingsStore.defaults", side_effect=lambda *_: defaults),
+              patch(module + "WorkspaceSettingsStore.connection_secret", return_value=(route, "dummy"))):
+            path = Path(temp) / "batch.db"
+            refs = [parse_line(APA, n).model_dump() for n in (1, 2)]
+            with TestClient(create_app(path), base_url="http://localhost") as client, patch(module + "verify", block):
+                identity = client.post(base + "history", json=dict(references=refs)).json()["id"]
+                url = base + "history/" + identity
+                refs[1]["title"] = "Corrected title"
+                job = dict(record_id=identity, references=refs, use_web=True)
+                self.assertEqual(client.post(base + "jobs", json=job).status_code, 202)
+                self.assertTrue(entered.wait(3))
+                self.assertEqual(client.post(url + "/pause").status_code, 204)
+            defaults.update(search="another", web_scope="all")
+            with (TestClient(create_app(path), base_url="http://localhost") as client,
+                  patch(module + "verify", block), patch(module + "supplement", side_effect=SearchUnavailable) as web):
+                record = client.get(url).json()
+                self.assertTrue(record["progress"]["use_web"])
+                self.assertEqual(record["rows"][1]["citation"]["title"], "Corrected title")
+                route["base_url"] = "https://changed.example.org"
+                self.assertEqual(client.post(base + "jobs", json=job).status_code, 409)
+                entered.clear()
+                self.assertEqual(client.post(base + "jobs", json=dict(job, confirm_web_change=True)).status_code, 202)
+                self.assertTrue(entered.wait(3))
+                self.assertEqual(client.get("/api/v1/data/summary").json()["active"], 1)
+                self.assertEqual(client.post("/api/v1/data/history/clear").status_code, 200)
+                self.assertNotIn(identity, client.app.state.verification_jobs.tasks)
+                self.assertEqual(client.get(url).status_code, 404)
+                web.assert_not_called()
 
     def test_web_retry_pins_connection_and_scope_and_never_searches_without_consent(self):
         from datetime import UTC, datetime
