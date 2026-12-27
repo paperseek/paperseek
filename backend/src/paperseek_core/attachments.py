@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
@@ -419,6 +420,120 @@ def _parse_with_liteparse(
     return text, parsed_pages, total_pages, warnings
 
 
+def _is_encrypted_legacy_office(data: bytes) -> bool:
+    """Detect OOXML EncryptedPackage and native Office 97-2003 OLE2 stream encryption flags."""
+    if any(marker in data for marker in (
+        b"EncryptedPackage", "EncryptedPackage".encode("utf-16-le"),
+        b"CryptSession10Container", "CryptSession10Container".encode("utf-16-le"),
+    )):
+        return True
+    if len(data) < 512 or data[:8] != b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1":
+        return False
+    try:
+        sector_shift, mini_shift = struct.unpack_from("<HH", data, 30)
+        if sector_shift not in (9, 12) or mini_shift != 6:
+            return False
+        sector_size = 1 << sector_shift
+        first_dir_sid, _, mini_cutoff, first_minifat_sid, num_minifat = struct.unpack_from("<5I", data, 48)
+        first_difat_sid, num_difat = struct.unpack_from("<II", data, 68)
+        max_sid = (len(data) - 512) // sector_size
+        if max_sid <= 0:
+            return False
+
+        def read_sector(sid: int) -> bytes:
+            if sid < 0 or sid >= max_sid:
+                return b""
+            offset = 512 + sid * sector_size
+            return data[offset:offset + sector_size]
+
+        difat = [sid for sid in struct.unpack_from("<109I", data, 76) if sid < max_sid]
+        difat_sid = first_difat_sid
+        for _ in range(min(num_difat, 64)):
+            sec = read_sector(difat_sid)
+            if len(sec) < sector_size:
+                break
+            entries = struct.unpack_from(f"<{sector_size // 4}I", sec)
+            difat.extend(s for s in entries[:-1] if s < max_sid)
+            difat_sid = entries[-1]
+
+        fat: list[int] = []
+        for fat_sid in difat[:256]:
+            sec = read_sector(fat_sid)
+            if len(sec) == sector_size:
+                fat.extend(struct.unpack_from(f"<{sector_size // 4}I", sec))
+
+        def read_chain(start_sid: int, limit_bytes: int) -> bytes:
+            out = bytearray()
+            sid = start_sid
+            seen: set[int] = set()
+            while 0 <= sid < max_sid and sid not in seen and len(out) < limit_bytes:
+                seen.add(sid)
+                out.extend(read_sector(sid))
+                sid = fat[sid] if sid < len(fat) else 0xFFFFFFFE
+            return bytes(out[:limit_bytes])
+
+        dir_bytes = read_chain(first_dir_sid, 64 * 1024)
+        if len(dir_bytes) < 128:
+            return False
+        root_start_sid = struct.unpack_from("<I", dir_bytes, 116)[0]
+        minifat_bytes = read_chain(first_minifat_sid, min(num_minifat, 64) * sector_size) if num_minifat else b""
+        minifat = list(struct.unpack_from(f"<{len(minifat_bytes) // 4}I", minifat_bytes)) if len(minifat_bytes) >= 4 else []
+        ministream = read_chain(root_start_sid, 256 * 1024) if minifat else b""
+
+        def read_stream_head(start_sid: int, size: int, limit: int = 4096) -> bytes:
+            target = min(size, limit)
+            if target <= 0:
+                return b""
+            if size >= mini_cutoff or not minifat:
+                return read_chain(start_sid, target)
+            out = bytearray()
+            msid = start_sid
+            seen: set[int] = set()
+            max_msid = len(ministream) // 64
+            while 0 <= msid < max_msid and msid not in seen and len(out) < target:
+                seen.add(msid)
+                out.extend(ministream[msid * 64:(msid + 1) * 64])
+                msid = minifat[msid] if msid < len(minifat) else 0xFFFFFFFE
+            return bytes(out[:target])
+
+        for offset in range(128, len(dir_bytes) - 127, 128):
+            entry = dir_bytes[offset:offset + 128]
+            name_len, obj_type = struct.unpack_from("<HB", entry, 64)
+            if obj_type != 2 or not (2 <= name_len <= 64):
+                continue
+            name = entry[:name_len - 2].decode("utf-16-le", errors="ignore")
+            start_sid, size_low = struct.unpack_from("<II", entry, 116)
+            if name in {"EncryptedPackage", "CryptSession10Container"}:
+                return True
+            if name == "WordDocument":
+                head = read_stream_head(start_sid, size_low, 32)
+                if len(head) >= 12:
+                    w_ident, _, _, _, _, flags = struct.unpack_from("<6H", head, 0)
+                    if w_ident in (0xA5EC, 0xA5DC) and (flags & 0x0100):
+                        return True
+            elif name in {"Workbook", "Book"}:
+                head = read_stream_head(start_sid, size_low, 4096)
+                if len(head) >= 8 and struct.unpack_from("<H", head, 0)[0] in (0x0809, 0x0409, 0x0209, 0x0009):
+                    pos = 0
+                    while pos + 4 <= len(head):
+                        rec_id, rec_len = struct.unpack_from("<HH", head, pos)
+                        if rec_id == 0x002F:
+                            return True
+                        if rec_id in (0x000A, 0x0085):
+                            break
+                        pos += 4 + rec_len
+            elif name == "Current User":
+                head = read_stream_head(start_sid, size_low, 32)
+                if len(head) >= 16:
+                    _, rec_type, _ = struct.unpack_from("<HHI", head, 0)
+                    _, token = struct.unpack_from("<II", head, 8)
+                    if rec_type == 0x0FF6 and token == 0xF3D1C4DF:
+                        return True
+    except Exception:
+        return False
+    return False
+
+
 def parse_search_attachment(
     data: bytes,
     *,
@@ -455,9 +570,7 @@ def parse_search_attachment(
     else:
         if fmt in ZIP_OFFICE_EXTENSIONS:
             _validate_zip_archive(data)
-        elif fmt in {"doc", "ppt", "xls"} and (
-            b"EncryptedPackage" in data or "EncryptedPackage".encode("utf-16-le") in data
-        ):
+        elif fmt in {"doc", "ppt", "xls"} and _is_encrypted_legacy_office(data):
             raise AttachmentError("attachment_encrypted", "Password-protected Office files cannot be parsed.")
         deadline = monotonic() + timeout
 

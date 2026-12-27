@@ -237,12 +237,60 @@ class SearchAttachmentParsingTests(unittest.TestCase):
         self.assertEqual(macro_err.exception.code, "attachment_oversized_archive")
 
     def test_protected_and_scripted_documents_are_rejected_before_conversion(self):
+        import struct
+
+        def build_ole2(stream_name: str, payload: bytes, *, use_ministream: bool = False) -> bytes:
+            header = bytearray(512)
+            header[:8] = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
+            struct.pack_into("<HHHH", header, 24, 0x003E, 0x0003, 0xFFFE, 9)
+            struct.pack_into("<H", header, 32, 6)
+            mini_cutoff = 4096 if use_ministream else 0
+            # Sectors: 0=FAT, 1=Dir, 2=Stream (or MiniStream), 3=MiniFAT (if use_ministream)
+            num_minifat = 1 if use_ministream else 0
+            first_minifat = 3 if use_ministream else 0xFFFFFFFE
+            struct.pack_into("<3I", header, 44, 1, 1, 0)
+            struct.pack_into("<3I", header, 56, mini_cutoff, first_minifat, num_minifat)
+            struct.pack_into("<II", header, 68, 0xFFFFFFFE, 0)
+            header[76:512] = b"\xff" * (512 - 76)
+            struct.pack_into("<I", header, 76, 0)
+
+            fat = bytearray(b"\xff" * 512)
+            struct.pack_into("<4I", fat, 0, 0xFFFFFFFD, 0xFFFFFFFE, 0xFFFFFFFE, 0xFFFFFFFE)
+
+            directory = bytearray(512)
+            root_name = "Root Entry".encode("utf-16-le") + b"\x00\x00"
+            directory[:len(root_name)] = root_name
+            struct.pack_into("<HBBIII", directory, 64, len(root_name), 5, 1, 0xFFFFFFFF, 0xFFFFFFFF, 1)
+            struct.pack_into("<II", directory, 116, 2 if use_ministream else 0xFFFFFFFE, 512 if use_ministream else 0)
+
+            encoded = stream_name.encode("utf-16-le") + b"\x00\x00"
+            directory[128:128 + len(encoded)] = encoded
+            struct.pack_into("<HBBIII", directory, 128 + 64, len(encoded), 2, 1, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF)
+            struct.pack_into("<II", directory, 128 + 116, 0 if use_ministream else 2, len(payload))
+
+            data_sector = bytearray(512)
+            data_sector[:len(payload)] = payload
+            out = bytes(header + fat + directory + data_sector)
+            if use_ministream:
+                minifat = bytearray(b"\xff" * 512)
+                n_mini = max(1, (len(payload) + 63) // 64)
+                for idx in range(n_mini):
+                    nxt = idx + 1 if idx + 1 < n_mini else 0xFFFFFFFE
+                    struct.pack_into("<I", minifat, idx * 4, nxt)
+                out += bytes(minifat)
+            return out
+
+        doc_fib_encrypted = struct.pack("<6H", 0xA5EC, 0x00C1, 0, 0, 0, 0x0100) + bytes(32)
+        doc_fib_plain = struct.pack("<6H", 0xA5EC, 0x00C1, 0, 0, 0, 0x0000) + bytes(32)
+        xls_biff_encrypted = struct.pack("<HH", 0x0809, 16) + bytes(16) + struct.pack("<HH", 0x002F, 4) + b"\x01\x00\x01\x00"
+        ppt_encrypted = struct.pack("<HHI", 0, 0x0FF6, 20) + struct.pack("<II", 20, 0xF3D1C4DF) + bytes(12)
+
         cases = [
             ("sheet.ods", "META-INF/manifest.xml", b"<manifest:encryption-data/>", "attachment_encrypted"),
             ("notes.odt", "Basic/Standard/Module.xml", b"", "attachment_oversized_archive"),
             ("slides.odp", "Scripts/python/demo.py", b"", "attachment_oversized_archive"),
         ]
-        with patch("paperseek_core.attachments.resolve_libreoffice_executable") as converter:
+        with patch("paperseek_core.attachments.resolve_libreoffice_executable", return_value=None) as converter:
             for name, member, contents, code in cases:
                 payload = io.BytesIO()
                 with ZipFile(payload, "w") as archive:
@@ -250,10 +298,21 @@ class SearchAttachmentParsingTests(unittest.TestCase):
                 with self.subTest(name=name), self.assertRaises(AttachmentError) as error:
                     parse_search_attachment(payload.getvalue(), filename=name)
                 self.assertEqual(error.exception.code, code)
-            with self.assertRaises(AttachmentError) as error:
-                parse_search_attachment(bytes(9000) + "EncryptedPackage".encode("utf-16-le"), filename="locked.xls")
-            self.assertEqual(error.exception.code, "attachment_encrypted")
+            for name, raw in [
+                ("locked_ooxml.xls", bytes(9000) + "EncryptedPackage".encode("utf-16-le")),
+                ("locked_word.doc", build_ole2("WordDocument", doc_fib_encrypted)),
+                ("locked_excel.xls", build_ole2("Workbook", xls_biff_encrypted)),
+                ("locked_slides.ppt", build_ole2("Current User", ppt_encrypted, use_ministream=True)),
+            ]:
+                with self.subTest(name=name), self.assertRaises(AttachmentError) as error:
+                    parse_search_attachment(raw, filename=name)
+                self.assertEqual(error.exception.code, "attachment_encrypted")
             converter.assert_not_called()
+            # Unencrypted legacy binary Word reaches the LibreOffice check without false-positive encryption errors.
+            with self.assertRaises(AttachmentError) as plain_err:
+                parse_search_attachment(build_ole2("WordDocument", doc_fib_plain), filename="plain.doc")
+            self.assertEqual(plain_err.exception.code, "attachment_office_converter_missing")
+            converter.assert_called_once()
 
     def test_condense_reference_text_trims_trailing_bibliography_and_bounds_length(self) -> None:
         body = (
