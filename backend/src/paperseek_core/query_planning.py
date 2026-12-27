@@ -177,7 +177,7 @@ class QueryPlanner:
             },
         ]
         raw = await self.llm.chat_json(messages, temperature=0.0, max_tokens=4096)
-        first = parse_search_plan(raw, question)
+        first = parse_search_plan(raw, question, require_intent=bool(ref_block))
         gaps = (
             first.coverage_gaps(zh=zh)
             if first is not None and portfolio_required
@@ -219,7 +219,7 @@ class QueryPlanner:
             temperature=0.0,
             max_tokens=4096,
         )
-        retry = parse_search_plan(retry_raw, question)
+        retry = parse_search_plan(retry_raw, question, require_intent=bool(ref_block))
         if retry is not None and (not portfolio_required or not retry.coverage_gaps()):
             return retry
         if first is not None:

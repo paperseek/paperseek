@@ -308,6 +308,22 @@ class SearchAttachmentIntentAndApiTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(attached.config_snapshot["reference_filename"], "proposal.pdf")
         self.assertNotEqual(plain.request_digest, attached.request_digest)
 
+    async def test_empty_intent_cannot_mask_a_retry_or_silently_discard_the_attachment(self):
+        for portfolio in (False, True):
+            for retry, expected in [('{"intent":"solar forecasting"}', "solar forecasting"), ('{}', QUESTION)]:
+                with self.subTest(portfolio=portfolio, retry=retry):
+                    llm = FixtureLLM('{}', retry, '{"query":"solar","rationale":"direct"}')
+                    pipeline = QueryLoopPipeline(
+                        llm, SequenceSource(source_result(golden_records(), total=25)), RecordingObserver(),
+                    )
+                    result = await pipeline.run(QueryLoopRequest(
+                        question=QUESTION, reference_context="Solar power", reference_filename="solar.md",
+                        budget=QueryLoopBudget(query_portfolio_enabled=portfolio)))
+                    self.assertEqual(result.search_plan.intent, expected)
+                    self.assertEqual("reference_context_unused" in result.warnings, retry == '{}')
+                    self.assertIn("Solar power", llm.calls[1]["messages"][1]["content"])
+                    self.assertNotIn("Solar power", llm.calls[2]["messages"][1]["content"])
+
     async def test_invalid_intent_warns_when_the_reference_was_not_used(self):
         llm = FixtureLLM('{"intent":', '{"intent":', '{"query":"accountability","rationale":"direct"}')
         observer = RecordingObserver()
