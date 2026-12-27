@@ -10,18 +10,12 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from typing import Iterable
+from time import monotonic
+import json
 from zipfile import BadZipFile, ZipFile
 
-import docx
-from docx.document import Document as DocxDocument
-from docx.oxml.table import CT_Tbl
-from docx.oxml.text.paragraph import CT_P
-from docx.table import Table as DocxTable
-from docx.text.paragraph import Paragraph as DocxParagraph
 from liteparse import LiteParse
 from liteparse.types import ParseError, ParseTimeoutError
-from openpyxl import load_workbook
 from pydantic import Field
 
 from paperseek_core.models import CoreModel
@@ -291,69 +285,19 @@ def _validate_zip_archive(data: bytes) -> None:
         raise AttachmentError("attachment_unreadable", "The Office document archive is corrupted.") from exc
 
 
-def _iter_docx_blocks(document: DocxDocument) -> Iterable[str]:
-    body = document.element.body
-    for child in body.iterchildren():
-        if isinstance(child, CT_P):
-            text = DocxParagraph(child, document).text.strip()
-            if text:
-                yield text
-        elif isinstance(child, CT_Tbl):
-            table = DocxTable(child, document)
-            for row in table.rows:
-                cells: list[str] = []
-                last_tc = None
-                for cell in row.cells:
-                    if cell._tc is last_tc:
-                        continue
-                    last_tc = cell._tc
-                    value = re.sub(r"\s+", " ", cell.text).strip()
-                    if value:
-                        cells.append(value)
-                if cells:
-                    yield " | ".join(cells)
-
-
-def _extract_docx_fallback(data: bytes) -> str:
-    _validate_zip_archive(data)
+def _office_text(data: bytes, fmt: str, max_pages: int, timeout: float) -> tuple[str, list[str]]:
+    """Give structured readers the same hard process deadline as the converters."""
     try:
-        document = docx.Document(io.BytesIO(data))
-        return "\n\n".join(_iter_docx_blocks(document))
-    except AttachmentError:
-        raise
-    except Exception as exc:
-        raise AttachmentError("attachment_unreadable", "Could not read DOCX content.") from exc
-
-
-def _extract_xlsx_fallback(data: bytes) -> str:
-    _validate_zip_archive(data)
-    workbook = None
-    try:
-        workbook = load_workbook(io.BytesIO(data), read_only=True, data_only=True, keep_links=False)
-        sections: list[str] = []
-        for sheet_name in workbook.sheetnames[:MAX_SPREADSHEET_SHEETS]:
-            sheet = workbook[sheet_name]
-            rows: list[str] = []
-            for row_idx, values in enumerate(sheet.iter_rows(values_only=True), 1):
-                if row_idx > MAX_SPREADSHEET_ROWS:
-                    break
-                cells = [
-                    re.sub(r"\s+", " ", str(cell)).strip()[:300]
-                    for cell in values[:MAX_SPREADSHEET_COLS]
-                    if cell is not None and str(cell).strip()
-                ]
-                if cells:
-                    rows.append(" | ".join(cells))
-            if rows:
-                sections.append(f"[{sheet_name}]\n" + "\n".join(rows))
-        return "\n\n".join(sections)
-    except AttachmentError:
-        raise
-    except Exception as exc:
-        raise AttachmentError("attachment_unreadable", "Could not read spreadsheet content.") from exc
-    finally:
-        if workbook is not None:
-            workbook.close()
+        result = subprocess.run(
+            [sys.executable, "-m", "paperseek_core.office_text", fmt, str(max_pages)],
+            input=data, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=timeout, check=True,
+        )
+        text, warnings = json.loads(result.stdout)
+        return text, warnings
+    except subprocess.TimeoutExpired as exc:
+        raise AttachmentError("attachment_timeout", "Document parsing timed out.") from exc
+    except (OSError, ValueError, subprocess.CalledProcessError) as exc:
+        raise AttachmentError("attachment_unreadable", "Could not read the Office document.") from exc
 
 
 def _convert_office_with_libreoffice(
@@ -415,8 +359,10 @@ def _parse_with_liteparse(
     tessdata_path: str | None = None,
 ) -> tuple[str, int, int, list[str]]:
     resolved_tessdata, ocr_lang = resolve_tessdata_config(tessdata_path)
+    if not resolved_tessdata and ext in IMAGE_EXTENSIONS:
+        raise AttachmentError("attachment_ocr_unavailable", "Image recognition needs local OCR language data.")
     kwargs: dict[str, object] = {
-        "ocr_enabled": True,
+        "ocr_enabled": resolved_tessdata is not None,
         "ocr_backend": "tesseract",
         "ocr_language": ocr_lang,
         "ocr_failure_fatal": False,
@@ -456,6 +402,8 @@ def _parse_with_liteparse(
     parsed_pages = len(result.pages)
     if total_pages > parsed_pages > 0:
         warnings.append("pages_truncated")
+    if not resolved_tessdata and any(not (page.text or "").strip() for page in result.pages):
+        warnings.append("ocr_unavailable")
     if result.page_errors:
         warnings.append("partial_page_errors")
     text = result.text or "\n\n".join(page.text for page in result.pages if page.text)
@@ -505,39 +453,40 @@ def parse_search_attachment(
             _validate_zip_archive(data)
         elif fmt in {"doc", "ppt", "xls"} and b"EncryptedPackage" in data[:8192]:
             raise AttachmentError("attachment_encrypted", "Password-protected Office files cannot be parsed.")
-        soffice = resolve_libreoffice_executable(libreoffice_path)
-        if soffice is not None:
-            try:
-                pdf_bytes = _convert_office_with_libreoffice(data, fmt, soffice, timeout=timeout)
-                raw_text, page_count, total_pages, parse_warnings = _parse_with_liteparse(
-                    pdf_bytes,
-                    "pdf",
-                    max_pages=max_pages,
-                    timeout=timeout,
-                    tessdata_path=tessdata_path,
-                )
-                warnings.extend(parse_warnings)
-            except AttachmentError as exc:
-                if fmt == "docx" and exc.code not in {"attachment_encrypted", "attachment_oversized_archive"}:
-                    raw_text = _extract_docx_fallback(data)
-                elif fmt == "xlsx" and exc.code not in {"attachment_encrypted", "attachment_oversized_archive"}:
-                    raw_text = _extract_xlsx_fallback(data)
-                else:
-                    raise
-        elif fmt == "docx":
-            raw_text = _extract_docx_fallback(data)
-        elif fmt == "xlsx":
-            raw_text = _extract_xlsx_fallback(data)
-        else:
+        deadline = monotonic() + timeout
+
+        def remaining():
+            seconds = deadline - monotonic()
+            if seconds <= 0:
+                raise AttachmentError("attachment_timeout", "Document parsing timed out.")
+            return seconds
+
+        # Spreadsheet print layout clips populated cells. Read their logical values instead.
+        soffice = None if fmt == "xlsx" else resolve_libreoffice_executable(libreoffice_path)
+        if soffice is None and fmt not in {"docx", "xlsx"}:
             raise AttachmentError(
                 "attachment_office_converter_missing",
                 "LibreOffice is required to parse this Office format. Install LibreOffice or upload PDF/DOCX.",
             )
+        if soffice is not None:
+            try:
+                reserve = min(3.0, timeout / 4) if fmt == "docx" else 0.0
+                pdf_bytes = _convert_office_with_libreoffice(data, fmt, soffice, timeout=max(.01, remaining() - reserve))
+                raw_text, page_count, total_pages, parse_warnings = _parse_with_liteparse(
+                    pdf_bytes, "pdf", max_pages=max_pages, timeout=remaining(), tessdata_path=tessdata_path,
+                )
+            except AttachmentError as exc:
+                if fmt != "docx" or exc.code in {"attachment_encrypted", "attachment_oversized_archive"}:
+                    raise
+                raw_text, parse_warnings = _office_text(data, fmt, max_pages, remaining())
+        else:
+            raw_text, parse_warnings = _office_text(data, fmt, max_pages, remaining())
+        warnings.extend(parse_warnings)
 
     condensed, text_truncated = condense_reference_text(raw_text, fmt=fmt, max_chars=max_chars)
     if not condensed:
         raise AttachmentError("attachment_empty", "No readable text could be extracted from the attachment.")
-    truncated = bool(text_truncated or (total_pages is not None and page_count is not None and total_pages > page_count))
+    truncated = text_truncated or bool({"pages_truncated", "table_truncated", "partial_page_errors", "ocr_unavailable"} & set(warnings))
     return AttachmentPreview(
         filename=clean_name,
         format=fmt,

@@ -113,3 +113,35 @@ test("reference attachment parses, previews, reports format errors, and forwards
   });
   await expect(requestsTo(state, "POST", "/runs/attachment")).toHaveLength(2);
 });
+
+test("a failed replacement clears the old attachment before submission", async ({ page }) => {
+  const state = await open(page, "/search");
+  const input = page.getByTestId("search-attachment-input");
+  await input.setInputFiles({ name: "paper.pdf", mimeType: "application/pdf", buffer: Buffer.from("sample") });
+  await expect(page.getByTestId("search-attachment-chip")).toBeVisible();
+  await input.setInputFiles({ name: "slides.ppt", mimeType: "application/vnd.ms-powerpoint", buffer: Buffer.from("legacy") });
+  await expect(page.getByTestId("search-attachment-error")).toBeVisible();
+  await expect(page.getByTestId("search-attachment-chip")).toHaveCount(0);
+  await page.getByLabel("研究问题").fill("单独检索论文");
+  await page.getByRole("button", { name: "开始检索" }).click();
+  await expect(page).toHaveURL(/\/runs\/abababab/);
+  expect(state.submissions[0]).not.toHaveProperty("reference_context");
+});
+
+test("unpaginated Word text requires review before submission", async ({ page }) => {
+  await open(page, "/search");
+  await page.route("**/runs/attachment?*", route => route.fulfill({ json: {
+    filename: "study.docx", format: "docx", text: "Methods", truncated: true,
+    warnings: ["layout_unavailable", "partial_page_errors"], char_count: 7,
+  } }));
+  await page.getByLabel("研究问题").fill("查找相关论文");
+  await page.getByTestId("search-attachment-input").setInputFiles({
+    name: "study.docx", mimeType: "application/octet-stream", buffer: Buffer.from("study"),
+  });
+  const chip = page.getByTestId("search-attachment-chip");
+  await expect(chip).toContainText("部分页面读取失败");
+  await expect(page.getByTestId("search-attachment-preview")).toContainText("Methods");
+  await expect(page.getByRole("button", { name: "开始检索" })).toBeDisabled();
+  await chip.getByRole("checkbox").check();
+  await expect(page.getByRole("button", { name: "开始检索" })).toBeEnabled();
+});

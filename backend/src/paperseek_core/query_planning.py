@@ -148,6 +148,7 @@ def format_reference_prompt_block(
 class QueryPlanner:
     def __init__(self, llm: LLMPort) -> None:
         self.llm = llm
+        self.used_fallback = False
 
     async def plan(
         self,
@@ -161,6 +162,7 @@ class QueryPlanner:
     ) -> SearchPlan:
         zh = language == "zh"
         system = prompts_zh.SYSTEM_SEARCH_INTENT_ANALYSIS_ZH if zh else prompts.SYSTEM_SEARCH_INTENT_ANALYSIS
+        self.used_fallback = False
         ref_block = format_reference_prompt_block(reference_context, reference_filename, zh=zh)
         messages = [
             {"role": "system", "content": system},
@@ -224,6 +226,7 @@ class QueryPlanner:
             return first
         if retry is not None:
             return retry
+        self.used_fallback = True
         return fallback_search_plan(question, "invalid structured output")
 
     async def propose(

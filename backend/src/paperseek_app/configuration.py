@@ -41,6 +41,10 @@ class RunConfigurationSnapshot(TypedDict, total=False):
     question: str
     reference_context: str
     reference_filename: str
+    reference_truncated: bool
+    reference_page_count: int
+    reference_total_pages: int
+    reference_warnings: list[str]
     source: str
     search_budget: str
     field_ids: list[str]

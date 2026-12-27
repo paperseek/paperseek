@@ -90,11 +90,18 @@ class ResearchWorkflow:
             request=self._query_request(request, resume)
         )
         self.cancellation.raise_if_cancelled()
+        # Fuse and rank with a short distilled intent when the question refers to an attachment.
+        # The original document stays confined to the intent-recognition request.
+        ranking_question = request.question
+        intent = query.search_plan.intent.strip()
+        if request.reference_context and intent and intent != request.question.strip():
+            ranking_question = f"{request.question}\n{intent[:512]}".strip()
         if resume.retrieval is not None:
             retrieval = resume.retrieval
         else:
             retrieval_request = query.retrieval_request.model_copy(
                 update={
+                    "question": ranking_question,
                     "resume_lane_results": resume.retrieval_lane_results,
                     "completed_lanes": resume.retrieval_completed_lanes,
                 }
@@ -139,7 +146,7 @@ class ResearchWorkflow:
             self.observer, embedding=self.embedding, reranker=self.reranker, decision=self.decision,
             cancellation=self.cancellation,
         ).run(
-            question=request.question, candidates=citation.candidates, provenance=provenance,
+            question=ranking_question, candidates=citation.candidates, provenance=provenance,
             embedding_state=retrieval.embedding_state,
             pool_max=request.query_budget.retrieval_pool_max,
             ranking_limit=request.query_budget.ranking_candidate_limit,

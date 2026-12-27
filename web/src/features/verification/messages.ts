@@ -29,6 +29,7 @@ const labels: Record<string, [string, string]> = {
   web_request: ["搜索服务不支持本次请求，请检查模型和接口地址。", "Search request rejected. Check the model and endpoint."],
   web_network: ["无法连接搜索服务，请稍后重试。", "Could not reach the search service."],
   web_response: ["搜索服务返回了无法识别的结果。", "Unexpected response from the search service."],
+  web_pages_conflict: ["来源给出了不同的页码，请复核原文。", "Conflicting page ranges. Check the source pages."],
   web_year_conflict: ["网页和数据库给出了不同的卷期年，请复核原文。", "Conflicting issue dates. Check the source pages."],
   webChecked: ["已联网核验", "Checked online"],
   webLead: ["检索线索，未采纳为字段证据", "Search lead only"],

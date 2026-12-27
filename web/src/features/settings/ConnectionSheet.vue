@@ -74,11 +74,17 @@ function applyProvider(provider: string) {
 }
 const dualSite = computed(() => hasDualSites(form.provider, form.kind));
 const activeSite = computed(() => detectProviderSite(form.provider, form.kind, form.base_url));
+// Manual endpoint edits and the site buttons must isolate credentials identically.
+watch(() => form.base_url.trim().replace(/\/+$/, ""), (url, previous) => {
+  if (!dualSite.value) return;
+  const before = detectProviderSite(form.provider, form.kind, previous);
+  const after = detectProviderSite(form.provider, form.kind, url);
+  if (before) draftKeys[before] = form.api_key;
+  form.key_source = "";
+  form.api_key = after ? draftKeys[after] || "" : "";
+}, { flush: "sync" });
 function selectSite(site: ProviderSite) {
   if (activeSite.value === site) return;
-  if (activeSite.value) {
-    draftKeys[activeSite.value] = form.api_key;
-  }
   const previousPresetModel = activeSite.value
     ? sitePreset(form.provider, form.kind, activeSite.value).model
     : preset(form.provider).model;
@@ -87,7 +93,6 @@ function selectSite(site: ProviderSite) {
   if (target.model && (!form.model.trim() || form.model.trim() === previousPresetModel)) {
     form.model = target.model;
   }
-  form.api_key = draftKeys[site] || "";
 }
 watch(() => form.kind, (kind, previous) => {
   if (previous === undefined || editing.value) return;
@@ -101,8 +106,8 @@ if (!form.provider) {
 }
 watch(() => form.provider, (provider, previous) => {
   if (previous && provider !== previous) {
-    applyProvider(provider);
     form.api_key = "";
+    applyProvider(provider);
   }
 });
 watch(() => [form.provider, form.model, form.base_url, form.api_type, form.api_key, form.key_source, form.kind], () => (probe.value = null));

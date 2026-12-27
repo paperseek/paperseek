@@ -261,6 +261,7 @@ export interface components {
         "venue" : string;
         "via" : "doi" | "arxiv" | "pmid" | "title";
         "volume" : string;
+        "work_type"?: string;
         "year" : string;
       };
     "EvidenceCard": {
@@ -762,6 +763,10 @@ export interface components {
         "question"?: string;
         "reference_context"?: string;
         "reference_filename"?: string;
+        "reference_page_count"?: number;
+        "reference_total_pages"?: number;
+        "reference_truncated"?: boolean;
+        "reference_warnings"?: Array<string>;
         "retrieval"?: components["schemas"]["RetrievalSnapshot"];
         "search_budget"?: string;
         "service_mode"?: string;
@@ -814,6 +819,10 @@ export interface components {
         "question" : string;
         "reference_context"?: string;
         "reference_filename"?: string;
+        "reference_page_count"?: number | null;
+        "reference_total_pages"?: number | null;
+        "reference_truncated"?: boolean;
+        "reference_warnings"?: Array<string>;
         "retrieval"?: components["schemas"]["RetrievalRouteInput"];
         "search_budget"?: string;
         "service"?: components["schemas"]["ServiceSelectionInput"] | null;

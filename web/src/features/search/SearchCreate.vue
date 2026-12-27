@@ -154,7 +154,7 @@ const attachmentMeta = computed(() => {
 });
 
 async function uploadAttachment(file: File) {
-  attachmentError.value = "";
+  removeAttachment();
   if (!file.size) {
     attachmentError.value = "attachment_empty";
     return;
@@ -177,7 +177,8 @@ async function uploadAttachment(file: File) {
     form.referencePageCount = parsed.page_count ?? null;
     form.referenceTotalPages = parsed.total_pages ?? null;
     form.referenceTruncated = Boolean(parsed.truncated);
-    previewOpen.value = false;
+    form.referenceWarnings = parsed.warnings || [];
+    previewOpen.value = form.referenceWarnings.includes("layout_unavailable");
   } catch (error) {
     if (controller.signal.aborted) return;
     attachmentError.value = error instanceof ApiError ? error.code : "attachment_unreadable";
@@ -223,6 +224,7 @@ function removeAttachment() {
 const blocker = computed(() => {
   if (needsSetup.value) return u("needLlmToStart");
   if (attachmentBusy.value) return u("parsingReference", { name: pendingAttachmentName.value });
+  if (form.referenceWarnings.includes("layout_unavailable") && !form.referenceConfirmed) return u("referenceReviewText");
   if (!form.question.trim()) return form.referenceContext ? u("enterQuestionWithAttachment") : u("enterQuestion");
   if (activeRun.value) return u("activeRunTitle");
   return "";
@@ -412,6 +414,13 @@ function errorText(code: string) {
                 </button>
               </div>
             </div>
+            <div v-if="form.referenceWarnings.includes('ocr_unavailable')" role="alert" class="sm">{{ u("referenceMissingOcr") }}</div>
+            <div v-if="form.referenceWarnings.includes('partial_page_errors')" role="alert" class="sm">{{ u("referencePartial") }}</div>
+            <div v-if="form.referenceWarnings.includes('table_truncated')" role="alert" class="sm">{{ u("referenceShortTable") }}</div>
+            <label v-if="form.referenceWarnings.includes('layout_unavailable')" class="row sm">
+              <input type="checkbox" v-model="form.referenceConfirmed" />
+              {{ u("referenceReviewText") }}
+            </label>
             <pre
               v-if="previewOpen"
               class="code xs"

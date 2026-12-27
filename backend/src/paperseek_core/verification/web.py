@@ -323,7 +323,7 @@ async def page_record(client, url, ref, anchor, lookup):
         if re.fullmatch(r"[a-z]+[0-9]+", locator) and doi.endswith("." + locator):
             pages = locator
     return PaperRecord(uid=url, title=title, identifiers=PaperIdentifiers(doi=doi),
-                       names=PaperNames(authors=[PaperAuthor(display_name=a) for a in parser.authors[:25] if a]),
+                       names=PaperNames(authors=[PaperAuthor(display_name=a) for a in parser.authors if a]),
                        source=PaperSource(source_title=venue, publish_year=int(year) if year else None,
                                           volume=volume, issue=issue, pages=pages or None))
 
@@ -389,14 +389,14 @@ async def supplement(previous, client, route, key, lookup, *, restricted=True, u
     elif anchor and "title" in anchor.differences and ref.title:
         query = ref.title
     if not query:
-        raise SearchUnavailable()
+        raise SearchUnavailable("web_no_call")
     try:
         async with asyncio.timeout(45):
             evidence = await search(client, route, key, query[:390], restricted=restricted, domains=domains)
             # Prefer the official issue over multiple abstract, translation and navigation pages.
             records = []
             canonical = journal_url(doi, ref)
-            published = next((s for s in evidence.sources if s._record and doi and s._record.identifiers.doi == doi
+            published = next((s for s in evidence.sources if s._record and s._record.identifiers and doi and s._record.identifiers.doi == doi
                               and normalized(s._record.title) == normalized(ref.title)), None)
             if published:
                 evidence.sources.remove(published)
@@ -406,7 +406,7 @@ async def supplement(previous, client, route, key, lookup, *, restricted=True, u
                 page = await page_record(client, canonical, ref, anchor, lookup)
                 if not page and not any(s.url == canonical for s in evidence.sources[:4]):
                     page = await page_record(client, canonical, ref, anchor, lookup)
-                if (page and (not doi or page.identifiers.doi == doi) and page.source.publish_year
+                if (page and (not doi or page.identifiers and page.identifiers.doi == doi) and page.source.publish_year
                         and normalized(page.title) == normalized(ref.title)):
                     evidence.sources[:] = [WebSource(url=canonical, title=page.title),
                                            *(s for s in evidence.sources if s.url != canonical)]
@@ -426,12 +426,12 @@ async def supplement(previous, client, route, key, lookup, *, restricted=True, u
     # PubMed before falling back to the DOI redirect, and credit the actual metadata source.
     linked = doi and any(academic(s.url) and normalized(unquote(urlsplit(s.url).path).split("/")[-1].removesuffix(".pdf"))
                          == normalized(doi.split("/")[-1]) for s in evidence.sources)
-    if linked and not canonical and not any(r and r.identifiers.doi == doi for r in records):
+    if linked and not canonical and not any(r and r.identifiers and r.identifiers.doi == doi for r in records):
         try:
             async with asyncio.timeout(8):
                 hits = await lookup("pubmed", "doi", doi)
                 for hit in hits:
-                    if hit.identifiers.doi == doi and hit.identifiers.pmid.isdigit():
+                    if hit.identifiers and hit.identifiers.doi == doi and hit.identifiers.pmid.isdigit():
                         url = f"https://pubmed.ncbi.nlm.nih.gov/{hit.identifiers.pmid}/"
                         evidence.sources.insert(0, WebSource(url=url, title=hit.title))
                         records.insert(0, hit)
@@ -439,13 +439,13 @@ async def supplement(previous, client, route, key, lookup, *, restricted=True, u
         except Exception:
             pass
     if (doi and not anchor and not canonical and not any(d.doi == doi for d in previous.doi_checks)
-            and not any(record and record.identifiers.doi == doi for record in records)):
+            and not any(record and record.identifiers and record.identifiers.doi == doi for record in records)):
         try:
             async with asyncio.timeout(12):
                 _, url = await resolve_doi(doi_client or client, doi)
                 if url and not any(item.url == url for item in evidence.sources[:4]):
                     page = await page_record(client, url, ref, anchor, lookup)
-                    if page and page.identifiers.doi == doi:
+                    if page and page.identifiers and page.identifiers.doi == doi:
                         evidence.sources.insert(0, WebSource(url=url, title=page.title))
                         records.insert(0, page)
         except TimeoutError:
@@ -516,6 +516,17 @@ async def supplement(previous, client, route, key, lookup, *, restricted=True, u
             break
     if review.status != "off":
         result = result.model_copy(update={"wording_model": review.status, "model": review.status})
+    # Equal-identity conflicts must be independent of the provider's result ordering.
+    comparable = [item for _, item in candidates if item.doi and identified(item)]
+    if anchor and anchor.doi:
+        comparable = [anchor, *(item for item in comparable if item.doi == anchor.doi)]
+    if len({item.doi for item in comparable}) == 1:
+        years = {item.year for item in comparable if item.has_issue_year and item.year}
+        ranges = {_page_range(item.pages) for item in comparable if "-" in _page_range(item.pages)}
+        if len(years) > 1 or len(ranges) > 1:
+            issue = "web_year_conflict" if len(years) > 1 else "web_pages_conflict"
+            return result.model_copy(update={"verdict": "inconclusive",
+                "issues": list(dict.fromkeys([*previous.issues, issue]))})
     if anchor and anchor.doi:
         if not doi or anchor.doi != doi or previous.verdict not in ("verified", "metadata_mismatch", "inconclusive"):
             return result
@@ -533,7 +544,7 @@ async def supplement(previous, client, route, key, lookup, *, restricted=True, u
                                  if field in item.matches + item.differences and (item.doi or field == "pages"))
         if len(group) == 1:
             return result
-        best = combine_doi(group)
+        best = combine_doi(group, ref)
         best = best.model_copy(update={"sources": list(dict.fromkeys([*(anchor.sources or [anchor.source]), "web"])),
             "field_sources": {**anchor.field_sources, **{k: v for k, v in best.field_sources.items()
                              if v == "web" or k not in anchor.field_sources}}})
@@ -542,7 +553,7 @@ async def supplement(previous, client, route, key, lookup, *, restricted=True, u
         if not valid or len({item.doi for _, item in valid}) > 1 or "ambiguous" in previous.issues:
             return result
         source, best = min(valid, key=lambda pair: (
-            "year" in pair[1].missing, not pair[1].has_issue_year, len(pair[1].missing)))
+            "year" in pair[1].missing, not pair[1].has_issue_year, len(pair[1].missing), pair[0].url))
         source.fields.extend(best.matches + best.differences)
     if not identified(best) or any(f in best.missing for f in ("authors", "year", "doi", "arxiv", "pmid")):
         return result

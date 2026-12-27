@@ -63,7 +63,7 @@ function providerWithSite(item: Connection): string {
 
 async function saveDefault(patch: Partial<Defaults>) {
   try {
-    workspaceSettings.defaults = await settingsApi.saveDefaults(patch);
+    await settingsApi.saveDefaults(patch);
     toast(u("savedToast"), { tone: "ok" });
   } catch (e) {
     toast(uiError(e instanceof ApiError ? e.code : "generic"), { tone: "fail" });

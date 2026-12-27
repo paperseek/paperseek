@@ -125,7 +125,7 @@ class CrossrefSource:
             types=[work_type] if work_type else [],
             source_types=[work_type] if work_type else [],
             source=PaperSource(source_title=cls._text(cls._first(item.get("container-title"))), publish_year=year,
-                               volume=str(item.get("volume") or ""), issue=str(item.get("issue") or ""), pages=item.get("page") or None),
+                               volume=str(item.get("volume") or ""), issue=str(item.get("issue") or ""), pages=item.get("page") or str(item.get("article-number") or "") or None),
             names=PaperNames(authors=authors),
             links=PaperLinks(record=url, landing_page=url),
             citations=[PaperCitation(db="Crossref", count=citation_count)] if citation_count else [],

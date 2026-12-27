@@ -10,14 +10,16 @@ const { providerName } = useLocale();
 const props = defineProps<{
   defaults: Pick<Defaults, "web_scope" | "search">;
   personal?: boolean;
-  options: { id: string; provider: string; model: string; kind?: string }[];
+  options: { id: string; provider: string; model: string; kind?: string; base_url?: string }[];
 }>();
 const emit = defineEmits<{ add: []; save: [patch: Partial<Defaults>] }>();
 const names: Record<string, string> = { openai: "OpenAI Web Search", deepseek: "DeepSeek Web Search", tavily: "Tavily", brave: "Brave Search" };
 const connections = computed(() => props.options.map(item => ({
   value: item.id,
   label: [item.kind === "llm" ? m("reuseLlm") : "", names[item.provider] || providerName(item.provider),
-    item.model === "search" ? "" : item.model].filter(Boolean).join(" · "),
+    item.model === "search" ? "" : item.model,
+    props.options.filter(other => other.provider === item.provider && other.model === item.model).length > 1
+      ? (item.base_url?.replace(/^https?:\/\//, "").split(/[/?#]/)[0] || item.id) : ""].filter(Boolean).join(" · "),
 })));
 const providers = computed(() => [...new Set(props.options.map(x => x.provider))].map(value => ({ value, label: names[value] || providerName(value) })));
 const selected = computed(() => props.options.find(x => x.id === props.defaults.search));

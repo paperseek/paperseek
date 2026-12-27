@@ -22,6 +22,10 @@ export function useSearchConfiguration(sources: Ref<SourceDescriptor[]>) {
         ? {
             reference_context: form.referenceContext,
             reference_filename: form.referenceFilename || "attachment",
+            reference_page_count: form.referencePageCount,
+            reference_total_pages: form.referenceTotalPages,
+            reference_truncated: form.referenceTruncated,
+            reference_warnings: form.referenceWarnings,
           }
         : {}),
       retrieval: { mode },
@@ -44,9 +48,11 @@ export function useSearchConfiguration(sources: Ref<SourceDescriptor[]>) {
       form.referenceContext = snap.reference_context;
       form.referenceFilename = typeof snap.reference_filename === "string" && snap.reference_filename ? snap.reference_filename : "attachment";
       form.referenceFormat = form.referenceFilename.includes(".") ? form.referenceFilename.split(".").pop()!.toLowerCase() : "";
-      form.referencePageCount = null;
-      form.referenceTotalPages = null;
-      form.referenceTruncated = false;
+      form.referencePageCount = snap.reference_page_count ?? null;
+      form.referenceTotalPages = snap.reference_total_pages ?? null;
+      form.referenceTruncated = Boolean(snap.reference_truncated);
+      form.referenceWarnings = snap.reference_warnings || [];
+      form.referenceConfirmed = false;
     } else {
       clearSearchAttachment();
     }

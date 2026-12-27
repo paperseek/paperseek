@@ -23,6 +23,8 @@ Click **Attach reference** above the question box (or drag and drop a file onto 
 - **How it informs the search:** PaperSeek parses up to the first **12 pages** locally and condenses up to **8,000 characters** of core academic text (which you can inspect via **Preview extracted text** or remove before submitting). The excerpt is passed **only to Stage 1 (Intent and queries)** as untrusted background reference material to resolve shorthand references (such as *"this paper's framework"* or *"the proposed method"*) and extract domain terminology and complementary query views. Your typed **Research question** remains required and determines the actual search objective.
 - **Supported formats:** Digital **PDF**, **DOCX**, **XLSX**, **TXT**, **Markdown**, **TeX**, **BibTeX**, **RIS**, and **CSV / TSV** parse out of the box. Presentation and legacy Office files (`.pptx`, `.ppt`, `.doc`, `.xls`, `.odt`, `.odp`, `.ods`, `.rtf`) convert automatically on [PaperSeek online](https://paperseek.app/) and on self-hosted instances where optional [LibreOffice](../self-hosting/index.md#attachment-tools) is installed; scanned PDFs and images (`.png`, `.jpg`, `.webp`, `.tiff`) use OCR when Tesseract `tessdata` is installed.
 
+For XLSX, PaperSeek reads visible cells within the first 400 rows and 32 columns of up to five visible sheets. When Word pagination is uncertain, review and confirm the extracted text before starting the search. If a scanned page is unreadable, try a searchable PDF.
+
 ## Selecting a data source and field scope
 
 Each search run executes against **one selected data source**:

@@ -137,6 +137,56 @@ class SearchAttachmentParsingTests(unittest.TestCase):
                 parse_search_attachment(b"{\\rtf1\\ansi Research draft}", filename="legacy.rtf")
             self.assertEqual(missing_office.exception.code, "attachment_office_converter_missing")
 
+    def test_spreadsheet_uses_visible_values_independent_of_print_layout(self):
+        book = Workbook()
+        sheet = book.active
+        title = "Federated learning for smart grids with graph neural networks"
+        sheet.append([title, "hidden cell", "A" * 325 + " abstract end", 2026])
+        sheet.column_dimensions["A"].width = 5
+        sheet.column_dimensions["B"].hidden = True
+        sheet.append(["hidden row"])
+        sheet.row_dimensions[2].hidden = True
+        for visibility in ("hidden", "veryHidden"):
+            other = book.create_sheet(visibility)
+            other["A1"] = "hidden data"
+            other.sheet_state = visibility
+        sheet["AG1"] = "outside column limit"
+        buf = io.BytesIO()
+        book.save(buf)
+        with patch("paperseek_core.attachments._convert_office_with_libreoffice") as convert:
+            preview = parse_search_attachment(buf.getvalue(), filename="table.xlsx")
+            convert.assert_not_called()
+        self.assertIn(title, preview.text)
+        self.assertIn("abstract end", preview.text)
+        self.assertNotIn("hidden", preview.text)
+        self.assertNotIn("outside", preview.text)
+        self.assertTrue(preview.truncated)
+        self.assertIn("table_truncated", preview.warnings)
+
+    def test_word_fallback_stops_at_manual_page_limit_and_reports_layout(self):
+        buf = io.BytesIO()
+        document = docx.Document()
+        document.add_paragraph("First page")
+        document.add_page_break()
+        document.add_paragraph("Do not include this appendix")
+        document.save(buf)
+        with patch("paperseek_core.attachments.resolve_libreoffice_executable", return_value=None):
+            result = parse_search_attachment(buf.getvalue(), filename="study.docx", max_pages=1)
+        self.assertEqual(result.text, "First page")
+        self.assertTrue(result.truncated)
+        self.assertIn("layout_unavailable", result.warnings)
+
+    def test_missing_language_data_disables_download_and_reports_unreadable_pages(self):
+        with (patch("paperseek_core.attachments.resolve_tessdata_config", return_value=(None, "eng")),
+              patch("paperseek_core.attachments.LiteParse") as parser):
+            parser.return_value.__enter__.return_value.parse.return_value = SimpleNamespace(
+                total_pages=2, pages=[SimpleNamespace(text="Cover"), SimpleNamespace(text="")],
+                text="Cover", page_errors=[])
+            preview = parse_search_attachment(b"%PDF-1.7", filename="mixed.pdf")
+            self.assertFalse(parser.call_args.kwargs["ocr_enabled"])
+            self.assertIn("ocr_unavailable", preview.warnings)
+            self.assertTrue(preview.truncated)
+
     def test_libreoffice_conversion_pipeline_when_configured(self) -> None:
         converted_pdf = _minimal_pdf(["Converted Slide Deck: Vision-Language Navigation Benchmarks"])
 
@@ -258,6 +308,18 @@ class SearchAttachmentIntentAndApiTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(attached.config_snapshot["reference_filename"], "proposal.pdf")
         self.assertNotEqual(plain.request_digest, attached.request_digest)
 
+    async def test_invalid_intent_warns_when_the_reference_was_not_used(self):
+        llm = FixtureLLM('{"intent":', '{"intent":', '{"query":"accountability","rationale":"direct"}')
+        observer = RecordingObserver()
+        pipeline = QueryLoopPipeline(llm, SequenceSource(source_result(golden_records(), total=25)), observer)
+        result = await pipeline.run(QueryLoopRequest(
+            question=QUESTION, reference_context="Sample abstract", reference_filename="sample.md",
+            budget=QueryLoopBudget(query_portfolio_enabled=False)))
+        self.assertIn("reference_context_unused", result.warnings)
+        event = next(e for e in observer.events if e.event_type == "query.planned")
+        self.assertNotIn("reference_filename", event.payload)
+        self.assertGreater(event.payload["warning_count"], 0)
+
     def test_http_attachment_preview_endpoint_validates_and_extracts(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
             app = create_app(Path(temp) / "test.db")
@@ -283,6 +345,12 @@ class SearchAttachmentIntentAndApiTests(unittest.IsolatedAsyncioTestCase):
                 )
                 self.assertEqual(bad.status_code, 422)
                 self.assertEqual(bad.json()["error"]["code"], "attachment_unsupported_format")
+                self.assertTrue(bad.json()["error"]["request_id"])
+                path = "/api/v1/runs/attachment"
+                self.assertIn("413", app.openapi()["paths"][path]["post"]["responses"])
+                large = client.post(path, params={"filename": "big.txt"}, content=b"x" * (10 * 1024 * 1024 + 1))
+                self.assertEqual(large.status_code, 413)
+                self.assertTrue(large.json()["error"]["request_id"])
 
 
 if __name__ == "__main__":

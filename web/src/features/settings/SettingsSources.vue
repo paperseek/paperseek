@@ -38,7 +38,7 @@ const defaultSource = computed({
   get: () => workspaceSettings.defaults?.source || "",
   set: async (value: string) => {
     try {
-      workspaceSettings.defaults = await settingsApi.saveDefaults({ source: value });
+      await settingsApi.saveDefaults({ source: value });
       toast(u("savedToast"), { tone: "ok" });
     } catch {
       toast(u("actionFailed"), { tone: "fail" });

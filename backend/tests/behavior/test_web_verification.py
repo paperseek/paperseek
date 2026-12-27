@@ -23,6 +23,27 @@ async def lookup(*args):
 
 
 class SearchTests(unittest.IsolatedAsyncioTestCase):
+    async def test_unanchored_evidence_conflicts_are_order_independent(self):
+        from datetime import UTC, datetime
+        from unittest.mock import AsyncMock, patch
+        from paperseek_core.verification.web import WebEvidence, WebSource
+        ref = REF.model_copy(update={"doi": DOI})
+        previous = await verify(ref, AsyncMock(return_value=[]))
+        source, = await lookup()
+        first = source.model_copy(update={"source": source.source.model_copy(update={"pages": "128-152"})})
+        second = "https://link.springer.com/article/" + DOI
+        for changes, issue in (({"publish_year": 1991}, "web_year_conflict"),
+                               ({"pages": "128-153"}, "web_pages_conflict")):
+            records = {URL: first, second: first.model_copy(update={"source": first.source.model_copy(update=changes)})}
+            for order in ((URL, second), (second, URL)):
+                web = WebEvidence(provider="brave", model="search", calls=1, checked_at=datetime.now(UTC),
+                                  sources=[WebSource(url=url, title=TITLE) for url in order])
+                with (patch("paperseek_core.verification.web.search", return_value=web),
+                      patch("paperseek_core.verification.web.page_record", side_effect=lambda _, url, *_args: records[url])):
+                    result = await supplement(previous, None, {"provider": "brave"}, "", lookup)
+                self.assertEqual(result.verdict, "inconclusive")
+                self.assertIn(issue, result.issues)
+
     async def test_api_shapes_and_no_fabricated_citations(self):
         for provider, (model, base) in SEARCH_ROUTES.items():
             if provider == "custom":

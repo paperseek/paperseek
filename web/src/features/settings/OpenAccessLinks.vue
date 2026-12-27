@@ -13,7 +13,7 @@ watch(() => workspaceSettings.defaults?.unpaywall_email, (value) => (email.value
 async function save() {
   busy.value = true;
   try {
-    workspaceSettings.defaults = await settingsApi.saveDefaults({ unpaywall_email: email.value.trim() });
+    await settingsApi.saveDefaults({ unpaywall_email: email.value.trim() });
     toast(u("savedToast"), { tone: "ok" });
   } catch {
     toast(u("actionFailed"), { tone: "fail" });

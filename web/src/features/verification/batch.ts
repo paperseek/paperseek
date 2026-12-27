@@ -1,9 +1,9 @@
 import { saveDownload } from "../../api/downloads";
-import { computed, onBeforeUnmount, ref, watch } from "vue";
+import { computed, onScopeDispose, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { ApiError, json } from "../../api/client";
 import type { Reference, VerificationDetail, VerificationPreview, VerificationResult } from "../../api/generated";
-import { loadSettings } from "../settings/store";
+import { loadSettings, settingsRevision } from "../settings/store";
 import { verificationApi } from "./api";
 import { invalidateHistory, verificationDraft } from "../workspace/state";
 
@@ -156,7 +156,11 @@ export function toBibtex(rows: Row[], verifiedOnly: boolean): string {
     const link = verified && top?.link && (!doi || !top.link.includes("doi.org/")) ? top.link : "";
 
     const isPreprint = Boolean(arxiv) && (!venue || /^arxiv\b/i.test(venue.trim()));
-    const entryType = isPreprint ? "misc" : venue ? (CONF_PATTERN.test(venue) ? "inproceedings" : "article") : "misc";
+    const kind = top?.work_type;
+    const conference = kind === "proceedings-article" || (kind !== "journal-article"
+      && !/^proceedings of (?:the )?(?:national academy of sciences|royal society)\b/i.test(venue)
+      && CONF_PATTERN.test(venue));
+    const entryType = isPreprint ? "misc" : venue ? (conference ? "inproceedings" : "article") : "misc";
     const venueField = entryType === "inproceedings" ? "booktitle" : entryType === "article" ? "journal" : "howpublished";
 
     let note = "";
@@ -255,6 +259,10 @@ export function restoreRows(record: VerificationDetail): Row[] {
   });
 }
 
+// An unsubmitted import survives a detour to settings, never a workspace change.
+let draft: { generation: number; reset: number; input: string; file?: File; style: string; sheet: number; column: number;
+  sheets: string[]; columns: string[]; rows: Row[]; useModel: boolean; useWeb: boolean } | undefined;
+
 export function useBatch() {
   void loadSettings();
   const router = useRouter();
@@ -290,7 +298,15 @@ export function useBatch() {
     webProgress.value = "";
     webPending.value = false;
   }
-  onBeforeUnmount(detach);
+  const generation = settingsRevision();
+  let retryOnConfirmation = false;
+  onScopeDispose(() => {
+    detach();
+    if (recordId.value || generation !== settingsRevision()) return;
+    draft = { generation, reset: verificationDraft.reset, input: input.value, file: file.value, style: style.value,
+      sheet: sheet.value, column: column.value, sheets: sheets.value, columns: columns.value,
+      rows: rows.value, useModel: useModel.value, useWeb: useWeb.value };
+  });
 
   async function refresh(id: string, signal: AbortSignal) {
     if (signal.aborted) return;
@@ -344,7 +360,24 @@ export function useBatch() {
     style.value = "auto";
     recordId.value = id;
     loading.value = Boolean(id);
-    if (!id) return;
+    const saved = draft;
+    draft = undefined;
+    retryOnConfirmation = false;
+    if (!id) {
+      if (saved && saved.generation === generation && saved.reset === verificationDraft.reset) {
+        input.value = saved.input;
+        file.value = saved.file;
+        style.value = saved.style;
+        sheet.value = saved.sheet;
+        column.value = saved.column;
+        sheets.value = saved.sheets;
+        columns.value = saved.columns;
+        rows.value = saved.rows;
+        useModel.value = saved.useModel;
+        useWeb.value = saved.useWeb;
+      }
+      return;
+    }
     controller = new AbortController();
     await refresh(id, controller.signal);
   }, { immediate: true });
@@ -399,6 +432,8 @@ export function useBatch() {
     const { signal } = controller;
     importing.value = true;
     const confirmChange = useWeb.value && error.value === "web_changed";
+    if (confirmChange) retry = retryOnConfirmation;
+    else retryOnConfirmation = retry;
     error.value = "";
     try {
       const record = await verificationApi.run({

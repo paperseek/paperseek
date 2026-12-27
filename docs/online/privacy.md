@@ -21,7 +21,7 @@ You can run an exploratory one-off search on `paperseek.app` without creating an
 
 ## Account history
 
-Searches, reference verifications, bibliometric analyses, and reviews created while signed in are saved to your account so you can reopen and export them across devices. Reference documents uploaded in the search box are parsed in transient server memory and discarded immediately after extraction; only the condensed reference excerpt (up to 8,000 characters) and filename are saved with a signed-in search run. Vultr hosts the backend and stores this work in Tokyo, Japan.
+Searches, reference verifications, bibliometric analyses, and reviews created while signed in are saved to your account so you can reopen and export them across devices. The server extracts text from reference attachments. Images and some Office documents use temporary files that are removed after parsing. Signed-in searches save the excerpt (up to 8,000 characters), filename and extraction details. The selected intent model receives the excerpt. Vultr hosts the backend and stores this work in Tokyo, Japan.
 
 **Export important work promptly and keep your own copies.** We regularly back up user data to a separate server, but we cannot guarantee against data loss or promise a full recovery. Changes made since the last backup may be lost.
 

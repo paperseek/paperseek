@@ -115,13 +115,16 @@ class QueryLoopPipeline:
                 source_context=self.source_context,
             )
             self.cancellation.raise_if_cancelled()
+            warnings = list(proposal.warnings)
+            if request.reference_context and self.planner.used_fallback:
+                warnings.append("reference_context_unused")
             state = QueryLoopResumeState(
                 phase="query_ready",
                 question=request.question,
                 source=self.source.name,
                 search_plan=plan,
                 current_query=proposal.query,
-                warnings=proposal.warnings,
+                warnings=warnings,
             )
             planned_payload: dict[str, Any] = {
                 "source": self.source.name,
@@ -130,9 +133,9 @@ class QueryLoopPipeline:
                 "current_query": proposal.query,
                 "query_views": [view.model_dump(mode="json") for view in plan.query_views],
                 "query_view_count": len(plan.query_views),
-                "warning_count": len(proposal.warnings),
+                "warning_count": len(warnings),
             }
-            if request.reference_filename:
+            if request.reference_filename and not self.planner.used_fallback:
                 planned_payload["reference_filename"] = request.reference_filename
             self._event("query.planned", planned_payload)
             state = await self._checkpoint(state, "query_ready", "query.plan")

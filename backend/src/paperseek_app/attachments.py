@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from uuid import uuid4
 from collections.abc import Callable
 from typing import Any
 
@@ -10,6 +11,7 @@ from fastapi import Depends, FastAPI, Query, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 
+from paperseek_app.api_schemas import ErrorOutput, ErrorResponse
 from paperseek_core.attachments import (
     MAX_ATTACHMENT_BYTES,
     AttachmentError,
@@ -30,9 +32,14 @@ def register_run_attachment_route(
 ) -> None:
     parses = asyncio.Semaphore(2)
 
+    def failure(code: str, message: str, status: int = 422):
+        error = ErrorOutput(code=code, message=message, request_id=str(uuid4()))
+        return JSONResponse(ErrorResponse(error=error).model_dump(), status_code=status)
+
     @app.post(
         "/api/v1/runs/attachment",
         response_model=AttachmentPreview,
+        responses={413: {"model": ErrorResponse}, 422: {"model": ErrorResponse}},
         openapi_extra={
             "requestBody": {
                 "required": True,
@@ -52,30 +59,17 @@ def register_run_attachment_route(
         data = bytearray()
         async for chunk in request.stream():
             if len(data) + len(chunk) > max_bytes:
-                return JSONResponse(
-                    {"error": {"code": "attachment_too_large", "message": "Attachment exceeds the 10 MB limit."}},
-                    status_code=413,
-                )
+                return failure("attachment_too_large", "Attachment exceeds the 10 MB limit.", 413)
             data.extend(chunk)
         async with parses:
+            if await request.is_disconnected():
+                return failure("attachment_cancelled", "Attachment upload cancelled.", 499)
             try:
-                return await run_in_threadpool(
-                    parse_search_attachment,
-                    bytes(data),
-                    filename=filename,
-                    max_bytes=max_bytes,
-                )
+                return await run_in_threadpool(parse_search_attachment, bytes(data), filename=filename, max_bytes=max_bytes)
             except AttachmentError as exc:
-                status = 413 if exc.code == "attachment_too_large" else 422
-                return JSONResponse(
-                    {"error": {"code": exc.code, "message": exc.message}},
-                    status_code=status,
-                )
+                return failure(exc.code, exc.message, 413 if exc.code == "attachment_too_large" else 422)
             except Exception:
-                return JSONResponse(
-                    {"error": {"code": "attachment_unreadable", "message": "Attachment could not be parsed."}},
-                    status_code=422,
-                )
+                return failure("attachment_unreadable", "Attachment could not be parsed.")
 
 
 __all__ = ["register_run_attachment_route"]

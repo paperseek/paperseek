@@ -11,7 +11,7 @@ def legacy(result):
     VerificationResult.model_validate(result)
     data = {k: v for k, v in result.items() if k not in {"doi_checks", "web", "web_selection", "batch_credits"}}
     data["candidates"] = [{k: v for k, v in candidate.items()
-                           if k not in {"online_year", "has_issue_year", "sources", "field_sources"}}
+                           if k not in {"online_year", "has_issue_year", "work_type", "sources", "field_sources"}}
                           for candidate in result["candidates"]]
     return data
 
