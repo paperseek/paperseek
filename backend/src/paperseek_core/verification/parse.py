@@ -144,8 +144,12 @@ def parse_line(raw: str, row: int, style: Style = "auto") -> Reference:
     venue = re.split(r",|。|\s+\d|\s+\(\d", tail, maxsplit=1)[0].strip(" .") if tail else ""
     if venue and (venue[0].isdigit() or venue.startswith("(")):
         venue = ""
-    locator = re.search(r"(?:^|[,\s])(?:vol\.\s*)?(\d{1,4})(?:\s*\((\d+)\)|,\s*no\.\s*(\d+))?\s*"
-                        r"(?:[:,]|\([^)]{0,40}\d{4}\))", YEAR.sub("", tail) if marker else tail, re.I)
+    clean_tail = YEAR.sub("", tail) if marker else tail
+    locator = (
+        re.search(r"(?:^|[,\s])(?:vol\.\s*)?(\d{1,4})(?:\s*\((\d+)\)|,\s*no\.\s*(\d+))?\s*"
+                  r"(?:[:,]|\([^)]{0,40}\d{4}\))", clean_tail, re.I)
+        or re.search(r"(?:,\s*|\bvol\.\s*)(\d{1,4})(?:\s*\((\d+)\)|,\s*no\.\s*(\d+))?$", clean_tail, re.I)
+    )
     pages = re.search(r"\b(\d{1,6}\s*[-–—]\s*\d{1,6})\b", tail)
     if not pages and locator and locator[0].endswith(":"):
         pages = re.search(r":\s*([a-z]?\d{1,9})$", tail, re.I)

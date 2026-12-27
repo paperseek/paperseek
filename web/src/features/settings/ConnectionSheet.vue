@@ -59,7 +59,7 @@ function preset(provider: string, kind = form.kind) {
   const row = tables[kind][provider] || [];
   return kind === "llm"
     ? { model: row[0] || "", api_type: row[1] || "openai_chat", base_url: row[2] || "" }
-    : { model: row[0] || "", api_type: "", base_url: row[1] || "" };
+    : { model: row[0] || (kind === "search" && provider === "custom" ? "tavily" : ""), api_type: "", base_url: row[1] || "" };
 }
 function applyProvider(provider: string) {
   resetDraftKeys();
@@ -259,7 +259,7 @@ async function save() {
   error.value = "";
   try {
     const saved = props.connection ? await settingsApi.update(props.connection.id, body()) : await settingsApi.create(body());
-    if (probe.value && !props.connection) await settingsApi.test(saved.id).catch(() => undefined);
+    if (probe.value) await settingsApi.test(saved.id).catch(() => undefined);
     emit("saved", saved);
   } catch (e) {
     error.value = e instanceof ApiError ? e.code : "generic";

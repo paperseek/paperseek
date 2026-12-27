@@ -52,8 +52,11 @@ class Comparison(NamedTuple):
     author_list: str
 
 
+LATIN_FOLD = str.maketrans({"ł": "l", "ø": "o", "đ": "d", "ð": "d", "þ": "th", "æ": "ae", "œ": "oe"})
+
+
 def normalized(value: str) -> str:
-    text = unicodedata.normalize("NFKD", clean(value).casefold())
+    text = unicodedata.normalize("NFKD", clean(value).casefold()).translate(LATIN_FOLD)
     return "".join(char for char in text if char.isalnum() or char in "+#<>=≠")
 
 
