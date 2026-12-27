@@ -385,3 +385,24 @@ test("dialogs ignore inner-padding or drag-selection releases, dirty sheets bloc
   await page.mouse.click(dlgBox.x + 8, dlgBox.y + 8);
   await expect(dialog).toBeVisible();
 });
+
+test("custom search connections default to Tavily protocol and editing after testing persists test status", async ({ page }) => {
+  const state = await open(page, "/settings/models?task=verify");
+  await page.getByRole("button", { name: "新增配置" }).click();
+  const sheet = page.getByRole("dialog");
+  await sheet.getByRole("combobox", { name: "服务商" }).click();
+  await page.getByRole("option", { name: "自定义" }).click();
+  await expect(sheet.getByRole("combobox", { name: "搜索协议" })).toContainText("Tavily");
+  await sheet.getByRole("button", { name: "取消" }).click();
+
+  const row = page.getByRole("row", { name: /deepseek-chat/ });
+  await row.getByRole("button", { name: /更多操作|连接操作/ }).click();
+  await page.getByRole("menuitem", { name: "编辑" }).click();
+  const editSheet = page.getByRole("dialog", { name: "编辑连接" });
+  await editSheet.locator("#connection-model").fill("deepseek-reasoner");
+  await editSheet.getByRole("button", { name: "测试连接" }).click();
+  await expect(editSheet).toContainText("连接成功");
+  await editSheet.getByRole("button", { name: "保存" }).click();
+  await expect(editSheet).toBeHidden();
+  expect(requestsTo(state, "POST", `/settings/connections/${ids.llm}/test`)).toHaveLength(1);
+});

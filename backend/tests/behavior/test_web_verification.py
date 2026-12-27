@@ -364,3 +364,45 @@ class SearchTests(unittest.IsolatedAsyncioTestCase):
                                  "private", TITLE)
                 self.assertEqual(caught.exception.code, expected)
                 self.assertNotIn("secret", str(caught.exception))
+
+    async def test_fragment_deduplication_and_official_proceedings_supplement(self):
+        from unittest.mock import AsyncMock
+        ref = parse_line(
+            "Vaswani, A., Shazeer, N., Parmar, N., Uszkoreit, J., Jones, L., Gomez, A. N., Kaiser, L., & Polosukhin, I. "
+            "(2017). Attention is all you need. Adv. Neural Inf. Process. Syst., 30.", 1,
+        )
+        short = "https://proceedings.neurips.cc/paper/7181-attention-is-all-you-need"
+        abstract = "https://proceedings.neurips.cc/paper_files/paper/2017/hash/3f5ee243547dee91fbd053c1c4a845aa-Abstract.html"
+        acm = "https://dlnext.acm.org/doi/10.5555/3295222.3295349"
+
+        def handler(request):
+            if request.method == "POST":
+                return httpx.Response(200, json={"results": [
+                    {"url": short + "#1", "title": "Chunk 1"},
+                    {"url": short + "#2", "title": "Chunk 2"},
+                    {"url": acm + "#1", "title": "ACM Guide"},
+                ]})
+            if str(request.url) == short:
+                return httpx.Response(302, headers={"Location": abstract})
+            if str(request.url) == abstract:
+                authors = ["Vaswani, Ashish", "Shazeer, Noam", "Parmar, Niki", "Uszkoreit, Jakob",
+                           "Jones, Llion", "Gomez, Aidan N", "Kaiser, Łukasz", "Polosukhin, Illia"]
+                tags = "".join(f'<meta name="citation_author" content="{a}">' for a in authors)
+                tags += ('<meta name="citation_title" content="Attention is All you Need">'
+                         '<meta name="citation_conference_title" content="Advances in Neural Information Processing Systems">'
+                         '<meta name="citation_volume" content="30">'
+                         '<meta name="citation_publication_date" content="2017">')
+                return httpx.Response(200, text=tags, headers={"content-type": "text/html"})
+            return httpx.Response(403)
+
+        route = dict(provider="deepseek", model="search", base_url="https://api.deepseek.com")
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            previous = await verify(ref, AsyncMock(return_value=[]))
+            result = await supplement(previous, client, route, "test", AsyncMock(return_value=[]))
+            self.assertEqual([s.url for s in result.web.sources], [short, acm])
+            self.assertEqual(result.verdict, "verified")
+            self.assertEqual(result.candidates[0].volume, "30")
+            # A DOI-less proceedings page still cannot confirm an unverified cited DOI.
+            with_doi = await verify(ref.model_copy(update={"doi": "10.9999/unverified"}), AsyncMock(return_value=[]))
+            unconfirmed = await supplement(with_doi, client, route, "test", AsyncMock(return_value=[]))
+            self.assertEqual(unconfirmed.verdict, "inconclusive")

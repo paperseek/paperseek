@@ -25,6 +25,18 @@ def _probe_code(exc: BaseException) -> str:
         return "timeout"
     if isinstance(exc, httpx.RequestError):
         return "connection_failed"
+    status = getattr(exc, "status", None)
+    if isinstance(status, int) and status:
+        return f"http_{status}"
+    code = getattr(exc, "code", "")
+    if code == "web_timeout":
+        return "timeout"
+    if code == "web_network":
+        return "connection_failed"
+    if code == "web_auth":
+        return "http_401"
+    if code == "web_rate":
+        return "http_429"
     return "request_failed"
 
 

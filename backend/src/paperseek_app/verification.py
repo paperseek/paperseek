@@ -286,7 +286,6 @@ def register_verification_routes(
                     key = ref.model_copy(update={"row": 0}).model_dump_json()
                     if key in seen:
                         continue
-                    seen.add(key)
                     result = saved.get(ref.row)
                     if not result or (payload.retry and result.verdict == "inconclusive" and (not payload.use_web or not result.web)):
                         state.active = ref.row
@@ -302,6 +301,7 @@ def register_verification_routes(
                                 return
                             state.failed.append(ref.row)
                             continue
+                    seen.add(key)
                     if payload.use_web and (needs_web(result) or (
                             (payload.retry or ref.row in resume) and result.verdict == "inconclusive" and result.web)):
                         targets.append(ref)

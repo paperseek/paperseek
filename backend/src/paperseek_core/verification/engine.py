@@ -50,13 +50,24 @@ class VerificationResult(CoreModel):
     batch_credits: int = 0
 
 
+CS_CONFERENCE_VENUES = re.compile(
+    r"\b(icml|pmlr|neurips|nips|iclr|cvpr|iccv|eccv|emnlp|naacl|acl|coling|aaai|ijcai|sigkdd|kdd|sigir)\b"
+    r"|neural inf(?:ormation|\.)?\s*process(?:ing|\.)?\s*syst"
+    r"|international conference on (?:machine learning|learning representations)"
+    r"|computer vision and pattern recognition",
+    re.I,
+)
+
+
 def title_sources(ref: Reference) -> tuple[str, ...]:
     if CJK.search(ref.title):
         return "nssd", "wanfang", "openalex"
     if re.search(r"dataset|software|data set|\[(DS|DB|CP)", ref.kind, re.I):
         return "datacite", "openalex", "crossref"
-    if ref.arxiv or re.search(r"\b(arxiv|preprint|icml|neurips|iclr|cvpr|emnlp|acl)\b", ref.venue, re.I):
+    if ref.arxiv or re.search(r"\b(arxiv|preprint)\b", ref.venue, re.I):
         return "arxiv", "crossref", "semanticscholar"
+    if CS_CONFERENCE_VENUES.search(ref.venue):
+        return "arxiv", "crossref", "openalex", "semanticscholar"
     if ref.pmid or re.search(r"\b(medical|medicine|clinical|lancet|jama|bmj|oncology|cancer)\b", ref.venue, re.I):
         return "pubmed", "crossref", "openalex"
     return "crossref", "openalex", "semanticscholar"

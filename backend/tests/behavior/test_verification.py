@@ -753,6 +753,10 @@ class VerificationTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_routing_and_empty_input(self):
         self.assertEqual(title_sources(parse_line(APA, 1)), ("crossref", "openalex", "semanticscholar"))
+        self.assertEqual(
+            title_sources(Reference(row=1, raw="x", venue="Adv. Neural Inf. Process. Syst.")),
+            ("arxiv", "crossref", "openalex", "semanticscholar"),
+        )
         for fields, provider in [({"kind": "dataset"}, "datacite"), ({"venue": "ICML"}, "arxiv"),
                                  ({"title": "中文期刊"}, "nssd"), ({"pmid": "123"}, "pubmed")]:
             self.assertEqual(title_sources(Reference(row=1, raw="x", **fields))[0], provider)
@@ -1028,3 +1032,23 @@ class ApiTests(unittest.TestCase):
                 self.assertEqual(result.json()["doi_checks"][0]["origin"], "candidate")
             self.assertEqual(client.post("/api/v1/verification/preview?format=xlsx", content=b"broken").status_code, 422)
             self.assertEqual(client.post("/api/v1/verification/preview", content=b"." * (MAX_BYTES + 1)).status_code, 413)
+
+    def test_duplicate_batch_row_is_not_stranded_when_primary_check_fails(self):
+        import time
+
+        async def failing(_ref, *_args, **_kwargs):
+            raise RuntimeError("transient check failure")
+
+        first = parse_line(APA, 1).model_dump()
+        duplicate = dict(first, row=2)
+        with TemporaryDirectory() as temp, TestClient(create_app(Path(temp) / "dup_fail.db"),
+                base_url="http://localhost") as client, patch("paperseek_community.api_routes.verification.verify", failing):
+            started = client.post("/api/v1/verification/jobs", json={"references": [first, duplicate]})
+            self.assertEqual(started.status_code, 202)
+            url = "/api/v1/verification/history/" + started.json()["id"]
+            for _ in range(50):
+                record = client.get(url).json()
+                if record["progress"] and not record["progress"]["running"]:
+                    break
+                time.sleep(0.02)
+            self.assertEqual(record["progress"]["failed"], [1, 2])

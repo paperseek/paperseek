@@ -27,22 +27,28 @@ SEARCH_ROUTES = {
     "custom": ("", ""),
 }
 SEARCH_PROTOCOLS = ("tavily", "brave", "searxng")
-DOMAINS = ("doi.org", "pubmed.ncbi.nlm.nih.gov", "pmc.ncbi.nlm.nih.gov", "eric.ed.gov", "jstor.org",
-           "arxiv.org", "dl.acm.org", "link.springer.com", "sciencedirect.com", "ieeexplore.ieee.org",
+DOMAINS = ("doi.org", "pubmed.ncbi.nlm.nih.gov", "pmc.ncbi.nlm.nih.gov", "europepmc.org", "eric.ed.gov", "jstor.org",
+           "arxiv.org", "acm.org", "link.springer.com", "sciencedirect.com", "ieeexplore.ieee.org",
            "journals.sagepub.com", "onlinelibrary.wiley.com", "nature.com", "science.org", "tandfonline.com",
-           "academic.oup.com", "cambridge.org", "acs.org", "bmj.com", "pnas.org", "cnki.net", "wanfangdata.com.cn",
+           "academic.oup.com", "cambridge.org", "acs.org", "aps.org", "aip.org", "iop.org", "rsc.org",
+           "bmj.com", "pnas.org", "plos.org", "frontiersin.org", "mdpi.com", "elifesciences.org",
+           "biorxiv.org", "medrxiv.org", "aclanthology.org", "proceedings.neurips.cc", "papers.nips.cc",
+           "proceedings.mlr.press", "openaccess.thecvf.com", "openreview.net", "aaai.org", "ijcai.org",
+           "sciengine.com", "cnki.net", "wanfangdata.com.cn",
            "dlyj.ac.cn", "geog.com.cn", "aisel.aisnet.org", "misq.umn.edu", "academax.com",
            "kygl.net.cn", "kxxyj.magtechjournal.com")
 CN_DOMAINS = ("cnki.net", "wanfangdata.com.cn", "castjournals.cast.org.cn", "kjjb.org", "kjjb.com", "cnki.com.cn",
               "cqvip.com", "sass.org.cn", "magtechjournal.com", "ijournals.cn", "academax.com", "dlyj.ac.cn", "geog.com.cn")
 DOMAINS = tuple(dict.fromkeys((*DOMAINS, *CN_DOMAINS)))
+PROCEEDINGS_HOSTS = frozenset({"proceedings.neurips.cc", "papers.nips.cc", "proceedings.mlr.press"})
 
 
 class SearchUnavailable(Exception):
     """No completed search. Never expose provider payloads or credentials."""
 
-    def __init__(self, code="web_unavailable"):
+    def __init__(self, code="web_unavailable", *, status: int | None = None):
         self.code = code
+        self.status = status
         super().__init__(code)
 
 
@@ -202,11 +208,15 @@ async def search(client: httpx.AsyncClient, route: dict, key: str, query: str, *
             raise SearchUnavailable()
         sources = {}
         for row in rows:
-            url = row.get("link" if provider in ("serper", "zhipu") else "url", "")
-            if not isinstance(url, str) or not safe_link(url) or restricted and not academic(url):
+            raw_url = row.get("link" if provider in ("serper", "zhipu") else "url", "")
+            if not isinstance(raw_url, str) or not safe_link(raw_url):
                 continue
-            sources[url] = WebSource(url=url, title=str(row.get("title") or urlsplit(url).hostname)[:120])
-            if provider == "tavily" and base == SEARCH_ROUTES["tavily"][1]:
+            url = urlsplit(raw_url)._replace(fragment="").geturl()
+            if not safe_link(url) or restricted and not academic(url):
+                continue
+            if url not in sources:
+                sources[url] = WebSource(url=url, title=str(row.get("title") or urlsplit(url).hostname)[:120])
+            if provider == "tavily" and base == SEARCH_ROUTES["tavily"][1] and not sources[url]._record:
                 sources[url]._record = published_citation(url, row.get("raw_content", ""), query)
             if len(sources) == 8:
                 break
@@ -220,7 +230,7 @@ async def search(client: httpx.AsyncClient, route: dict, key: str, query: str, *
         status = exc.response.status_code
         code = {401: "web_auth", 403: "web_auth", 429: "web_rate", 408: "web_timeout", 504: "web_timeout",
                 400: "web_request", 404: "web_request", 422: "web_request"}.get(status, "web_unavailable")
-        raise SearchUnavailable(code) from None
+        raise SearchUnavailable(code, status=status) from None
     except httpx.HTTPError:
         raise SearchUnavailable("web_network") from None
     except (ValueError, TypeError, AttributeError, KeyError):
@@ -282,17 +292,30 @@ async def page_record(client, url, ref, anchor, lookup):
     parts = urlsplit(url)
     if parts.hostname == "aisel.aisnet.org" and parts.path[-1:].isdigit():
         url = parts._replace(path=parts.path + "/").geturl()
+    elif parts.hostname in {"proceedings.neurips.cc", "papers.nips.cc"} and re.search(
+            r"/file/[0-9a-f]+-(?:Metadata\.json|Paper\.pdf)$", parts.path):
+        url = parts._replace(path=re.sub(
+            r"/file/([0-9a-f]+)-(?:Metadata\.json|Paper\.pdf)$", r"/hash/\1-Abstract.html", parts.path)).geturl()
     parser = CitationTags()
     try:
-        async with client.stream("GET", url, headers={"Accept": "text/html"}, follow_redirects=False, timeout=8) as r:
-            if r.status_code != 200 or "html" not in r.headers.get("content-type", "text/html"):
-                return None
-            buf = bytearray()
-            async for chunk in r.aiter_bytes(32768):
-                buf.extend(chunk)
-                if len(buf) >= 768 * 1024 or b"</head>" in buf[-40000:] and urlsplit(url).hostname != "eric.ed.gov":
-                    break
-            parser.feed(buf.decode("utf8", "replace"))
+        target = url
+        for _ in range(2):
+            async with client.stream("GET", target, headers={"Accept": "text/html"}, follow_redirects=False, timeout=8) as r:
+                if r.is_redirect:
+                    loc = r.headers.get("location", "")
+                    if target == url and safe_link(loc) and urlsplit(loc).hostname == parts.hostname:
+                        target = loc
+                        continue
+                    return None
+                if r.status_code != 200 or "html" not in r.headers.get("content-type", "text/html"):
+                    return None
+                buf = bytearray()
+                async for chunk in r.aiter_bytes(32768):
+                    buf.extend(chunk)
+                    if len(buf) >= 768 * 1024 or b"</head>" in buf[-40000:] and parts.hostname != "eric.ed.gov":
+                        break
+                parser.feed(buf.decode("utf8", "replace"))
+                break
     except (httpx.HTTPError, ValueError, AssertionError, UnicodeError):
         return None
     tags = parser.fields
@@ -301,10 +324,12 @@ async def page_record(client, url, ref, anchor, lookup):
     doi = doi_value(tags.get("doi", ""))
     title = tags.get("title", "")
     first, last = tags.get("firstpage", ""), tags.get("lastpage", "")
-    venue = tags.get("journal_title", "")
+    venue = tags.get("journal_title") or tags.get("conference_title") or tags.get("inbook_title", "")
     volume, issue = tags.get("volume", ""), tags.get("issue", "")
+    if not volume and parts.hostname == "proceedings.mlr.press" and (vol := re.match(r"/v(\d+)/", parts.path)):
+        volume = vol[1]
     year = year_of(tags.get("publication_date") or tags.get("date", ""))
-    if urlsplit(url).hostname == "eric.ed.gov" and anchor and not doi:
+    if parts.hostname == "eric.ed.gov" and anchor and not doi:
         # ERIC journal citations often use abbreviated end pages and have no DOI.
         text = " ".join(parser.text)
         m = re.search(r"\bv(\d+) n(\d+) p(\d+)-(\d+)\b[^.]{0,18}?\b(\d{4})\b", text, re.I)
@@ -315,10 +340,10 @@ async def page_record(client, url, ref, anchor, lookup):
                 and _author_match(ref.authors, parser.authors, ref.style) == "same"):
 
             return PaperRecord(uid=url, title=anchor.title, source=PaperSource(pages=_page_range(m[3] + "-" + m[4])))
-    if not title or not doi and urlsplit(url).hostname != "aisel.aisnet.org":
+    if not title or (not doi and parts.hostname not in {"aisel.aisnet.org", *PROCEEDINGS_HOSTS}):
         return None
     pages = first + ("-" + last if first and last else "")
-    if not pages and urlsplit(url).hostname == "www.bmj.com":
+    if not pages and parts.hostname == "www.bmj.com":
         locator = tags.get("id", "").split("/")[-1]
         if re.fullmatch(r"[a-z]+[0-9]+", locator) and doi.endswith("." + locator):
             pages = locator
@@ -494,14 +519,16 @@ async def supplement(previous, client, route, key, lookup, *, restricted=True, u
                     "matches": [*anchor.matches, "title"], "field_sources": {**anchor.field_sources, "title": "web"}})
                 candidates.append((source, anchor))
                 continue
-            if not item.doi and not (anchor and item.pages and urlsplit(source.url).hostname == "eric.ed.gov"):
+            official_proceedings = (not doi and not item.doi and urlsplit(source.url).hostname in PROCEEDINGS_HOSTS
+                                    and {"title", "authors", "year", "venue"} <= set(item.matches))
+            if not item.doi and not official_proceedings and not (anchor and item.pages and urlsplit(source.url).hostname == "eric.ed.gov"):
                 continue
             item = item.model_copy(update={"link": source.url, "has_issue_year": bool(
-                item.year and item.volume and (item.issue or item.has_issue_year) and "volume" not in item.differences
-                and "issue" not in item.differences)})
+                item.year and (official_proceedings or (item.volume and (item.issue or item.has_issue_year)
+                and "volume" not in item.differences and "issue" not in item.differences)))})
             candidates.append((source, item))
     # A DOI discovered in the search is only a lead until its registry metadata matches.
-    if not anchor and not any(identified(item) for _, item in candidates) and ref.title:
+    if not (anchor and anchor.doi) and not any(identified(item) for _, item in candidates) and ref.title:
         seen: set[str] = set()
         stop = min(deadline, asyncio.get_running_loop().time() + 8)
         for source in result.web.sources:
@@ -534,7 +561,9 @@ async def supplement(previous, client, route, key, lookup, *, restricted=True, u
     comparable = [item for _, item in candidates if item.doi and identified(item)]
     if anchor and anchor.doi:
         comparable = [anchor, *(item for item in comparable if item.doi == anchor.doi)]
-    if len({item.doi for item in comparable}) == 1:
+    elif not comparable and not doi:
+        comparable = [item for s, item in candidates if urlsplit(s.url).hostname in PROCEEDINGS_HOSTS and identified(item)]
+    if comparable and len({item.doi for item in comparable}) == 1:
         years = {item.year for item in comparable if item.has_issue_year and item.year}
         ranges = {_page_range(item.pages) for item in comparable if "-" in _page_range(item.pages)}
         if len(years) > 1 or len(ranges) > 1:
@@ -575,7 +604,10 @@ async def supplement(previous, client, route, key, lookup, *, restricted=True, u
                              if v == "web" or k not in anchor.field_sources}}})
     else:
         valid = [(source, item) for source, item in candidates if item.doi and identified(item)]
-        if not valid or len({item.doi for _, item in valid}) > 1 or "ambiguous" in previous.issues:
+        if not valid and not doi:
+            valid = [(source, item) for source, item in candidates
+                     if urlsplit(source.url).hostname in PROCEEDINGS_HOSTS and identified(item)]
+        if not valid or len({item.doi for _, item in valid if item.doi}) > 1 or "ambiguous" in previous.issues:
             return result
         source, best = min(valid, key=lambda pair: (
             "year" in pair[1].missing, not pair[1].has_issue_year, len(pair[1].missing), pair[0].url))
