@@ -375,6 +375,7 @@ def identified(item):
 
 
 async def supplement(previous, client, route, key, lookup, *, restricted=True, use_model=False, llm=None, doi_client=None):
+    deadline = asyncio.get_running_loop().time() + 80
     ref = previous.reference
     anchor = previous.candidates[0] if previous.candidates and strong_match(previous.candidates[0]) else None
     if previous.verdict == "identifier_conflict" or "ambiguous" in previous.issues:
@@ -438,24 +439,30 @@ async def supplement(previous, client, route, key, lookup, *, restricted=True, u
                         break
         except Exception:
             pass
-    if (doi and not anchor and not canonical and not any(d.doi == doi for d in previous.doi_checks)
+    checks = list(previous.doi_checks)
+    if (doi and not anchor and not canonical and not any(d.doi == doi and d.status != "unavailable" for d in checks)
             and not any(record and record.identifiers and record.identifiers.doi == doi for record in records)):
         try:
             async with asyncio.timeout(12):
-                _, url = await resolve_doi(doi_client or client, doi)
+                status, url = await resolve_doi(doi_client or client, doi)
+                recovered = False
                 if url and not any(item.url == url for item in evidence.sources[:4]):
                     page = await page_record(client, url, ref, anchor, lookup)
                     if page and page.identifiers and page.identifiers.doi == doi:
                         evidence.sources.insert(0, WebSource(url=url, title=page.title))
                         records.insert(0, page)
+                        recovered = True
+                if status != "unavailable":
+                    checks = [d.model_copy(update={"status": status, "publisher": recovered if url else None})
+                              if d.doi == doi else d for d in checks]
         except TimeoutError:
             pass
-    result = previous.model_copy(update={"web": evidence}, deep=True)
+    result = previous.model_copy(update={"web": evidence, "doi_checks": checks}, deep=True)
     if (previous.verdict == "identifier_conflict" or "different_records" in previous.issues
             or any(issue.startswith("invalid_") for issue in previous.issues)):
         return result
     candidates = []
-    review = ModelReview(use_model, llm)
+    review = ModelReview(use_model, llm, deadline=deadline)
     for source, record in zip(result.web.sources[:len(records)], records, strict=True):
         record = source._record or record
         if record:
@@ -495,27 +502,34 @@ async def supplement(previous, client, route, key, lookup, *, restricted=True, u
             candidates.append((source, item))
     # A DOI discovered in the search is only a lead until its registry metadata matches.
     if not anchor and not any(identified(item) for _, item in candidates) and ref.title:
+        seen: set[str] = set()
+        stop = min(deadline, asyncio.get_running_loop().time() + 8)
         for source in result.web.sources:
+            if len(seen) >= 4 or asyncio.get_running_loop().time() >= stop:
+                break
             token = doi_value(unquote(urlsplit(source.url).path))
-            if (not DOI.fullmatch(token) or (doi and token != doi)
+            if (token in seen or not DOI.fullmatch(token) or (doi and token != doi)
                     or {".", ".."}.intersection(token.split("/"))):
                 continue
             if (token == doi_value(ref.doi) and any(check.source == "crossref" and check.via == "doi"
                     and check.status in {"found", "no_match"} for check in previous.checks)):
                 continue
+            seen.add(token)
             try:
-                async with asyncio.timeout(8):
+                async with asyncio.timeout_at(stop):
                     hits = await lookup("crossref", "doi", token)
                     if hits:
                         comparison = compare(ref, hits[0], "crossref", "title")
                         item = await review.reconcile(ref, comparison)
                         if item.doi == token and identified(item):
                             candidates.append((source, item))
+                            break
             except Exception:
-                pass
-            break
+                continue
     if review.status != "off":
-        result = result.model_copy(update={"wording_model": review.status, "model": review.status})
+        wording = "assisted" if previous.wording_model == "assisted" else review.status
+        status = "assisted" if previous.model == "assisted" else wording
+        result = result.model_copy(update={"wording_model": wording, "model": status})
     # Equal-identity conflicts must be independent of the provider's result ordering.
     comparable = [item for _, item in candidates if item.doi and identified(item)]
     if anchor and anchor.doi:
@@ -524,9 +538,20 @@ async def supplement(previous, client, route, key, lookup, *, restricted=True, u
         years = {item.year for item in comparable if item.has_issue_year and item.year}
         ranges = {_page_range(item.pages) for item in comparable if "-" in _page_range(item.pages)}
         if len(years) > 1 or len(ranges) > 1:
-            issue = "web_year_conflict" if len(years) > 1 else "web_pages_conflict"
+            conflicts = []
+            if len(years) > 1:
+                conflicts.append("web_year_conflict")
+            if len(ranges) > 1:
+                conflicts.append("web_pages_conflict")
+            for source, item in candidates:
+                if item not in comparable:
+                    continue
+                if len(years) > 1 and item.has_issue_year and item.year and "year" not in source.fields:
+                    source.fields.append("year")
+                if len(ranges) > 1 and "-" in _page_range(item.pages) and "pages" not in source.fields:
+                    source.fields.append("pages")
             return result.model_copy(update={"verdict": "inconclusive",
-                "issues": list(dict.fromkeys([*previous.issues, issue]))})
+                "issues": list(dict.fromkeys([*previous.issues, *conflicts]))})
     if anchor and anchor.doi:
         if not doi or anchor.doi != doi or previous.verdict not in ("verified", "metadata_mismatch", "inconclusive"):
             return result
