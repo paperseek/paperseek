@@ -126,7 +126,7 @@ table{border-collapse:collapse}
 .radio{width:16px;height:16px;border-radius:999px;border:1px solid var(--input);display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;background:var(--background)}
 [aria-checked="true"] > .radio{border-color:var(--primary)}
 [aria-checked="true"] > .radio::after{content:"";width:8px;height:8px;border-radius:999px;background:var(--primary)}
-@media (max-width:640px){.page{padding:16px}.hdr{padding:0 16px}}
+@media (max-width:640px){.page,.page.create{padding:16px}.hdr{padding:0 16px}}
 
 /* separator */
 .sep{height:1px;width:100%;background:var(--border);flex-shrink:0}
