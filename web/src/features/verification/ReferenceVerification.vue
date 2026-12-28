@@ -413,7 +413,7 @@ function edit(row: Row) {
 .legend-pill.active { background: var(--muted); border-color: var(--border); color: var(--foreground); font-weight: 500; }
 .legend-pill:disabled { opacity: .55; cursor: default; }
 .legend i { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
-.verification .segments span, .verification .legend i { background: var(--tone); }
+.segments span, .legend i { background: var(--tone); }
 .entries { border: 1px solid var(--border); border-radius: var(--radius-lg); }
 .entry + .entry { border-top: 1px solid var(--border); }
 summary { cursor: pointer; display: grid; grid-template-columns: 4ch minmax(0, 1fr) auto auto; align-items: center; gap: 12px; padding: 16px; list-style: none; }
@@ -433,12 +433,17 @@ details[open] summary .diff-hint { display: none; }
 .fields .field:first-child { grid-column: 1 / -1; }
 .status { font-size: 12px; font-weight: 500; line-height: 16px; border-radius: 999px; padding: 4px 8px; white-space: nowrap; }
 .attempt { font-size: 12px; color: var(--muted-foreground); }
-.verified { --tone: #16a34a; color: #166534; background: #dcfce7; }
-.inconclusive { --tone: #eab308; color: #854d0e; background: #fef3c7; }
-.suspected_not_found { --tone: #dc2626; color: #991b1b; background: #fee2e2; }
-html.dark .verified { --tone: #22c55e; color: #86efac; background: rgb(34 197 94 / .16); }
-html.dark .inconclusive { --tone: #eab308; color: #fde047; background: rgb(234 179 8 / .16); }
-html.dark .suspected_not_found { --tone: #ef4444; color: #fca5a5; background: rgb(239 68 68 / .16); }
+.verified { --tone: #16a34a; }
+.inconclusive { --tone: #eab308; }
+.suspected_not_found { --tone: #dc2626; }
+html.dark .verified { --tone: #22c55e; }
+html.dark .suspected_not_found { --tone: #ef4444; }
+.status.verified { color: #166534; background: #dcfce7; }
+.status.inconclusive { color: #854d0e; background: #fef3c7; }
+.status.suspected_not_found { color: #991b1b; background: #fee2e2; }
+html.dark .status.verified { color: #86efac; background: rgb(34 197 94 / .16); }
+html.dark .status.inconclusive { color: #fde047; background: rgb(234 179 8 / .16); }
+html.dark .status.suspected_not_found { color: #fca5a5; background: rgb(239 68 68 / .16); }
 .failure { color: var(--destructive); }
 .candidate { padding-top: 12px; border-top: 1px solid var(--border); }
 .candidate a, .attempt a { text-decoration: underline; overflow-wrap: anywhere; }
