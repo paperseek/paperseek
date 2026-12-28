@@ -15,8 +15,6 @@ from time import monotonic
 import json
 from zipfile import BadZipFile, ZipFile
 
-from liteparse import LiteParse
-from liteparse.types import ParseError, ParseTimeoutError
 from pydantic import Field
 
 from paperseek_core.models import CoreModel
@@ -358,73 +356,25 @@ def _convert_office_with_libreoffice(
         return pdfs[0].read_bytes()
 
 
-def _parse_with_liteparse(
-    data: bytes,
-    ext: str,
-    *,
-    max_pages: int = MAX_ATTACHMENT_PAGES,
-    timeout: float = PARSE_TIMEOUT_SECONDS,
-    tessdata_path: str | None = None,
-) -> tuple[str, int, int, list[str]]:
-    resolved_tessdata, ocr_lang = resolve_tessdata_config(tessdata_path)
-    if not resolved_tessdata and ext in IMAGE_EXTENSIONS:
-        raise AttachmentError("attachment_ocr_unavailable", "Image recognition needs local OCR language data.")
-    kwargs: dict[str, object] = {
-        "ocr_enabled": resolved_tessdata is not None,
-        "ocr_backend": "tesseract",
-        "ocr_language": ocr_lang,
-        "ocr_failure_fatal": False,
-        "continue_on_page_error": True,
-        "max_pages": max_pages,
-        "output_format": "text",
-        "extract_images": False,
-        "extract_screenshots": False,
-        "keep_headers_footers": False,
-        "quiet": True,
-        "num_workers": 1,
-        "pool_size": 1,
-        "parse_timeout": timeout,
-    }
-    if resolved_tessdata:
-        kwargs["tessdata_path"] = resolved_tessdata
-
+def _native_text(data: bytes, ext: str, max_pages: int, timeout: float, tessdata_path: str | None, max_chars: int):
     try:
-        with LiteParse(**kwargs) as parser:
-            if ext == "pdf":
-                result = parser.parse(data)
-            else:
-                with tempfile.TemporaryDirectory(prefix="paperseek-parse-") as temp_dir:
-                    staged = Path(temp_dir) / f"attachment.{ext}"
-                    staged.write_bytes(data)
-                    result = parser.parse(staged)
-    except ParseTimeoutError as exc:
-        raise AttachmentError("attachment_timeout", "Document parsing timed out.") from exc
-    except ParseError as exc:
-        detail = str(exc).lower()
-        if "password" in detail or "encrypted" in detail:
-            raise AttachmentError("attachment_encrypted", "Password-protected documents cannot be parsed.") from exc
-        raise AttachmentError("attachment_unreadable", "Document could not be parsed.") from exc
-
-    warnings: list[str] = []
-    total_pages = max(int(result.total_pages or 0), len(result.pages))
-    parsed_pages = len(result.pages)
-    if total_pages > parsed_pages > 0:
-        warnings.append("pages_truncated")
-    if not resolved_tessdata and any(not (page.text or "").strip() for page in result.pages):
-        warnings.append("ocr_unavailable")
-    if result.page_errors:
-        warnings.append("partial_page_errors")
-    text = result.text or "\n\n".join(page.text for page in result.pages if page.text)
-    if not sanitize_reference_text(text) and resolved_tessdata is None and (ext in IMAGE_EXTENSIONS or parsed_pages > 0):
-        raise AttachmentError(
-            "attachment_ocr_unavailable",
-            "No extractable text was found. Scanned pages and images require Tesseract OCR language data (tessdata).",
+        result = subprocess.run(
+            [sys.executable, "-I", "-m", "paperseek_core.native_attachment", ext, str(max_pages), str(timeout),
+             tessdata_path or "", str(max_chars)],
+            input=data, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=timeout, check=True,
         )
-    return text, parsed_pages, total_pages, warnings
+        output = json.loads(result.stdout)
+    except subprocess.TimeoutExpired as exc:
+        raise AttachmentError("attachment_timeout", "Document parsing timed out.") from exc
+    except (OSError, ValueError, subprocess.CalledProcessError) as exc:
+        raise AttachmentError("attachment_unreadable", "Document could not be parsed.") from exc
+    if isinstance(output, dict):
+        raise AttachmentError(output["code"], output["message"])
+    return output
 
 
 def _is_encrypted_legacy_office(data: bytes) -> bool:
-    """Detect OOXML EncryptedPackage and native Office 97-2003 OLE2 stream encryption flags."""
+    """Reject macro directories and detect encryption flags before starting LibreOffice."""
     if any(marker in data for marker in (
         b"EncryptedPackage", "EncryptedPackage".encode("utf-16-le"),
         b"CryptSession10Container", "CryptSession10Container".encode("utf-16-le"),
@@ -475,7 +425,7 @@ def _is_encrypted_legacy_office(data: bytes) -> bool:
                 sid = fat[sid] if sid < len(fat) else 0xFFFFFFFE
             return bytes(out[:limit_bytes])
 
-        dir_bytes = read_chain(first_dir_sid, 64 * 1024)
+        dir_bytes = read_chain(first_dir_sid, len(data))
         if len(dir_bytes) < 128:
             return False
         root_start_sid = struct.unpack_from("<I", dir_bytes, 116)[0]
@@ -502,9 +452,13 @@ def _is_encrypted_legacy_office(data: bytes) -> bool:
         for offset in range(128, len(dir_bytes) - 127, 128):
             entry = dir_bytes[offset:offset + 128]
             name_len, obj_type = struct.unpack_from("<HB", entry, 64)
-            if obj_type != 2 or not (2 <= name_len <= 64):
+            if obj_type not in (1, 2) or not (2 <= name_len <= 64):
                 continue
             name = entry[:name_len - 2].decode("utf-16-le", errors="ignore")
+            if name.casefold() in {"vba", "_vba_project", "_vba_project_cur", "macros"}:
+                raise AttachmentError("attachment_oversized_archive", "Office macros are not allowed.")
+            if obj_type != 2:
+                continue
             start_sid, size_low = struct.unpack_from("<II", entry, 116)
             if name in {"EncryptedPackage", "CryptSession10Container"}:
                 return True
@@ -532,6 +486,8 @@ def _is_encrypted_legacy_office(data: bytes) -> bool:
                     _, token = struct.unpack_from("<II", head, 8)
                     if rec_type == 0x0FF6 and token == 0xF3D1C4DF:
                         return True
+    except AttachmentError:
+        raise
     except Exception:
         return False
     return False
@@ -562,12 +518,8 @@ def parse_search_attachment(
     if fmt in TEXT_EXTENSIONS:
         raw_text = _decode_plain_text(data)
     elif fmt == "pdf" or fmt in IMAGE_EXTENSIONS:
-        raw_text, page_count, total_pages, parse_warnings = _parse_with_liteparse(
-            data,
-            fmt,
-            max_pages=max_pages,
-            timeout=timeout,
-            tessdata_path=tessdata_path,
+        condensed, page_count, total_pages, parse_warnings, text_truncated = _native_text(
+            data, fmt, max_pages, timeout, tessdata_path, max_chars,
         )
         warnings.extend(parse_warnings)
     else:
@@ -594,8 +546,8 @@ def parse_search_attachment(
             try:
                 reserve = min(3.0, timeout / 4) if fmt == "docx" else 0.0
                 pdf_bytes = _convert_office_with_libreoffice(data, fmt, soffice, timeout=max(.01, remaining() - reserve))
-                raw_text, page_count, total_pages, parse_warnings = _parse_with_liteparse(
-                    pdf_bytes, "pdf", max_pages=max_pages, timeout=remaining(), tessdata_path=tessdata_path,
+                condensed, page_count, total_pages, parse_warnings, text_truncated = _native_text(
+                    pdf_bytes, "pdf", max_pages, remaining(), tessdata_path, max_chars,
                 )
             except AttachmentError as exc:
                 if fmt != "docx" or exc.code in {"attachment_encrypted", "attachment_oversized_archive"}:
@@ -605,7 +557,8 @@ def parse_search_attachment(
             raw_text, parse_warnings = _office_text(data, fmt, max_pages, remaining())
         warnings.extend(parse_warnings)
 
-    condensed, text_truncated = condense_reference_text(raw_text, fmt=fmt, max_chars=max_chars)
+    if page_count is None:
+        condensed, text_truncated = condense_reference_text(raw_text, fmt=fmt, max_chars=max_chars)
     if not condensed:
         raise AttachmentError("attachment_empty", "No readable text could be extracted from the attachment.")
     truncated = text_truncated or bool({"pages_truncated", "table_truncated", "partial_page_errors", "ocr_unavailable"} & set(warnings))

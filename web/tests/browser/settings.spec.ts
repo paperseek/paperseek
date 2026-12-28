@@ -2,6 +2,18 @@ import { expect, test } from "@playwright/test";
 import { createState, ids, requestsTo } from "./mock-backend";
 import { open } from "./workspace-helpers";
 
+test("General reports a settings failure and retries without hiding appearance", async ({ page }) => {
+  await open(page, "/settings/general");
+  await page.route("**/api/v1/settings", route => route.fulfill({ status: 503, json: {} }));
+  await page.reload();
+  const error = page.getByRole("alert").filter({ hasText: "加载失败" });
+  await expect(error).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "界面语言" })).toBeVisible();
+  await page.unroute("**/api/v1/settings");
+  await error.getByRole("button", { name: "重试" }).click();
+  await expect(error).toHaveCount(0);
+});
+
 test("model service tab lists connections with use, connectivity and actions", async ({ page }) => {
   await open(page, "/settings/models");
   await expect(page.getByRole("tab", { name: /模型服务/ })).toHaveAttribute("aria-selected", "true");

@@ -65,6 +65,10 @@ class WorkspaceDataTest(unittest.TestCase):
         self.assertEqual(response.status_code, 422)
         store.delete_connection(child["id"])
         store.delete_connection(root["id"])
+        for action in ("test", "models"):
+            response = self.client.post("/api/v1/settings/connections/" + action, json=link.model_dump())
+            self.assertEqual(response.status_code, 404)
+            self.assertEqual(response.json()["error"]["code"], "connection_not_found")
 
     def test_search_reuses_a_native_llm_without_copying_its_key(self):
         store = WorkspaceSettingsStore(self.database, EncryptedRunCredentialStore(self.database))

@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import asyncio
 import io
+import subprocess
+import sys
 from pathlib import Path
 import tempfile
 from types import SimpleNamespace
@@ -207,21 +209,38 @@ class SearchAttachmentParsingTests(unittest.TestCase):
         self.assertTrue(result.truncated)
         self.assertIn("layout_unavailable", result.warnings)
 
+    def test_native_parser_is_not_imported_on_application_startup(self):
+        subprocess.run([sys.executable, "-I", "-c", "import sys, paperseek_app.submission; assert 'liteparse' not in sys.modules"],
+                       check=True, timeout=20)
+
+    def test_failed_parser_does_not_prevent_the_next_upload(self):
+        for error, code in [(subprocess.TimeoutExpired("parse", 1), "attachment_timeout"),
+                            (subprocess.CalledProcessError(1, "parse"), "attachment_unreadable")]:
+            with patch("paperseek_core.attachments.subprocess.run", side_effect=error), self.assertRaises(AttachmentError) as exc:
+                parse_search_attachment(b"%PDF-1.7", filename="test.pdf")
+            self.assertEqual(exc.exception.code, code)
+        self.assertEqual(parse_search_attachment(b"Recovered", filename="note.txt").text, "Recovered")
+
     def test_missing_language_data_disables_download_and_reports_unreadable_pages(self):
-        with (patch("paperseek_core.attachments.resolve_tessdata_config", return_value=(None, "eng")),
-              patch("paperseek_core.attachments.LiteParse") as parser):
+        from paperseek_core.native_attachment import _parse_with_liteparse
+        with (patch("paperseek_core.native_attachment.resolve_tessdata_config", return_value=(None, "eng")),
+              patch("paperseek_core.native_attachment.LiteParse") as parser):
             parser.return_value.__enter__.return_value.parse.return_value = SimpleNamespace(
                 total_pages=2, pages=[SimpleNamespace(text="Cover"), SimpleNamespace(text="")],
                 text="Cover", page_errors=[])
-            preview = parse_search_attachment(b"%PDF-1.7", filename="mixed.pdf")
+            text, _, _, warnings = _parse_with_liteparse(b"%PDF-1.7", "pdf")
+            self.assertEqual(text, "Cover")
             self.assertFalse(parser.call_args.kwargs["ocr_enabled"])
-            self.assertIn("ocr_unavailable", preview.warnings)
-            self.assertTrue(preview.truncated)
+            self.assertIn("ocr_unavailable", warnings)
 
     def test_libreoffice_conversion_pipeline_when_configured(self) -> None:
         converted_pdf = _minimal_pdf(["Converted Slide Deck: Vision-Language Navigation Benchmarks"])
 
+        real_run = subprocess.run
+
         def fake_run(cmd, **kwargs):
+            if "--outdir" not in cmd:
+                return real_run(cmd, **kwargs)
             outdir = Path(cmd[cmd.index("--outdir") + 1])
             (outdir / "attachment.pdf").write_bytes(converted_pdf)
             return SimpleNamespace(returncode=0, stdout=b"", stderr=b"")
@@ -238,7 +257,7 @@ class SearchAttachmentParsingTests(unittest.TestCase):
             self.assertEqual(preview.format, "rtf")
             self.assertEqual(preview.page_count, 1)
             self.assertIn("Vision-Language Navigation Benchmarks", preview.text)
-            invoked_cmd = mocked_run.call_args[0][0]
+            invoked_cmd = mocked_run.call_args_list[0].args[0]
             self.assertTrue(any(arg.startswith("-env:UserInstallation=") for arg in invoked_cmd))
         finally:
             soffice_path.unlink(missing_ok=True)
@@ -339,6 +358,10 @@ class SearchAttachmentParsingTests(unittest.TestCase):
                     parse_search_attachment(raw, filename=name)
                 self.assertEqual(error.exception.code, "attachment_encrypted")
             converter.assert_not_called()
+            for name in ("VBA", "_VBA_PROJECT", "Macros"):
+                with self.assertRaises(AttachmentError) as error:
+                    parse_search_attachment(build_ole2(name, bytes(32)), filename="macro.doc")
+                self.assertEqual(error.exception.code, "attachment_oversized_archive")
             # Unencrypted legacy binary Word reaches the LibreOffice check without false-positive encryption errors.
             with self.assertRaises(AttachmentError) as plain_err:
                 parse_search_attachment(build_ole2("WordDocument", doc_fib_plain), filename="plain.doc")

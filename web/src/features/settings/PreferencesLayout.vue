@@ -36,13 +36,13 @@ onMounted(() => void loadSettings(true));
         <span v-if="id === 'sources' && workspaceSettings.loaded" class="badge badge-secondary">{{ usable }} / {{ workspaceSettings.sources.length }}</span>
       </RouterLink>
     </nav>
-    <div v-if="workspaceSettings.error && (section === 'sources' || section === 'models')" class="alert" role="alert">
+    <div v-if="workspaceSettings.error" class="alert" role="alert">
       <Icon name="fail" /><p class="alert-title">{{ u("loadError") }}</p>
       <div class="alert-act"><button class="btn btn-outline btn-sm" type="button" @click="loadSettings(true)">{{ u("retry") }}</button></div>
     </div>
-    <slot v-else-if="section === 'models'" name="models" />
-    <SettingsSources v-else-if="section === 'sources'" />
-    <div v-else class="stack general-settings">
+    <slot v-if="section === 'models' && !workspaceSettings.error" name="models" />
+    <SettingsSources v-else-if="section === 'sources' && !workspaceSettings.error" />
+    <div v-else-if="section === 'general'" class="stack general-settings">
       <section class="card c preferences" :aria-label="u('tab_general')">
         <div class="card-content">
           <slot name="service" />
