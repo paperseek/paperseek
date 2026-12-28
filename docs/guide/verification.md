@@ -1,5 +1,7 @@
 # Reference Verification
 
+> **Beta** · Database and journal availability depends on your network. Retry later if NSSD or a publisher times out. A timeout alone cannot establish that a work is missing.
+
 Open **Reference Verification** in the left sidebar to paste a bibliography or upload a reference file, cross-check titles, authors, publication dates, venues, and identifiers (DOI / PMID / arXiv) against scholarly registries, and export auditable verification reports.
 
 ## 1. Import and preview references
@@ -61,10 +63,11 @@ Basic verification resolves both cited DOIs and DOIs discovered on unambiguous c
 ### Abbreviated author lists and optional AI assistance
 
 - **Abbreviated authors:** Citations using `et al.` or `等` match abbreviated author prefixes, whereas upstream records that mark their own author list as truncated leave the author field **Unconfirmed**.
-- **AI assistance (per-batch opt-in):** Checking **AI assistance** in the preview uses the model selected under **Settings → Model service → Verification** for two bounded tasks:
+- **AI assistance (per-batch opt-in):** Checking **AI assistance** in the preview uses the model selected under **Settings → Model service → Verification** as needed.
   1. Extracting structured fields from unconventional or difficult raw citation strings;
   2. Comparing author names or journal titles when a candidate's title matches but abbreviations, transliterations, or venue spellings differ — fields reconciled this way are explicitly badged **`Matched by AI`**, while reordered or omitted authors remain protected.
-- **No model-generated facts:** Candidate records always come from scholarly databases and publisher metadata, never from language-model memory or prose.
+  3. Comparing translated titles, transliterated names and journal names after checking the DOI, author list and either volume and issue or pages. The software checks dates, page numbers and identifiers separately.
+- **Evidence** comes from scholarly records, journal citation blocks, issue listings and PDF masthead text returned by the search service. Page dates and issue dates are distinct. Another paper’s bibliography alone cannot confirm a DOI.
 
 ## 4. Optional web verification
 

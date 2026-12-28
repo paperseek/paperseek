@@ -7,9 +7,10 @@ from typing import Literal
 
 from paperseek_core.models import CoreModel
 from paperseek_core.ports import LLMPort
+from paperseek_core.sources.contracts import SourceError, SourceFailureKind
 from .lookup import FieldName, Lookup, MissingKey
 from .match import CJK, Evidence, ambiguous, combine_doi, compare, distinctive, normalized, ModelReview, ModelStatus, strong_match
-from .web import DoiResolution, WebEvidence, journal_url, page_record, resolve_doi
+from .web import DoiResolution, PageCache, WebEvidence, batch_pages, journal_url, resolve_doi
 from .parse import ARXIV, DOI, Reference, assist, doi_value
 
 VERIFICATION_BUDGET = 35.0
@@ -101,6 +102,8 @@ async def verify(ref: Reference, lookup: Lookup, *, use_model: bool = False, llm
         else:
             parsing = "unavailable"
 
+    pages = batch_pages.get() or PageCache()
+    problems = set()
     doi_checks: list[DoiResolution] = []
     checks: list[Check] = []
     identifiers: list[Evidence] = []
@@ -132,6 +135,10 @@ async def verify(ref: Reference, lookup: Lookup, *, use_model: bool = False, llm
         model: ModelStatus = review.status if review.status != "off" else parsing
         if parsing == "assisted" or review.status == "assisted":
             model = "assisted"
+        if verdict in {"inconclusive", "suspected_not_found"} and problems:
+            verdict = "inconclusive"
+            issues.extend(sorted(problems))
+            reasons = tuple(reason for reason in reasons if reason not in {"incomplete", "no_evidence"})
         if verdict == "inconclusive" and any("authors" in item.missing for item in identifiers + ranked[:1]):
             issues.append("authors_unconfirmed")
         if any(item.assisted for item in shown):
@@ -151,7 +158,12 @@ async def verify(ref: Reference, lookup: Lookup, *, use_model: bool = False, llm
         except MissingKey:
             checks.append(Check(source=source, via=via, status="no_key", count=0))
             return []
-        except Exception:
+        except Exception as exc:
+            if isinstance(exc, TimeoutError) or isinstance(exc, SourceError) and exc.failure_kind in {
+                SourceFailureKind.CONNECT_TIMEOUT, SourceFailureKind.FIRST_BYTE_TIMEOUT,
+                SourceFailureKind.READ_IDLE_TIMEOUT, SourceFailureKind.STEP_DEADLINE,
+            }:
+                problems.add("nssd_timeout" if source == "nssd" else "source_timeout")
             checks.append(Check(source=source, via=via, count=0,
                                 status="budget_exhausted" if loop.time() >= deadline else "unavailable"))
             return []
@@ -178,14 +190,17 @@ async def verify(ref: Reference, lookup: Lookup, *, use_model: bool = False, llm
                 if not url:
                     return None
                 obtained = False
-                record = await page_record(publisher_client or doi_client, url, ref, existing, lookup)
+                record = await pages.read(publisher_client or doi_client, url, ref, existing, lookup, problems)
                 if not record or not record.identifiers or doi_value(record.identifiers.doi) != token:
                     return None
                 obtained = True
                 via = "doi" if origin == "citation" else "title"
                 compared = compare(ref, record, "publisher", via)
                 return await review.reconcile(ref, compared)
-        except (TimeoutError, ValueError):
+        except TimeoutError:
+            problems.add("publisher_timeout")
+            return None
+        except ValueError:
             return None
         finally:
             doi_checks.append(DoiResolution(doi=token, origin=origin, status=status, publisher=obtained))

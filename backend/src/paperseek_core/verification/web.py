@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+from contextvars import ContextVar
 from datetime import UTC, datetime
 from html.parser import HTMLParser
 import re
@@ -41,6 +42,7 @@ CN_DOMAINS = ("cnki.net", "wanfangdata.com.cn", "castjournals.cast.org.cn", "kjj
               "cqvip.com", "sass.org.cn", "magtechjournal.com", "ijournals.cn", "academax.com", "dlyj.ac.cn", "geog.com.cn")
 DOMAINS = tuple(dict.fromkeys((*DOMAINS, *CN_DOMAINS)))
 PROCEEDINGS_HOSTS = frozenset({"proceedings.neurips.cc", "papers.nips.cc", "proceedings.mlr.press"})
+ISSUE_PATH = re.compile(r"/(?:issue|current|archive|volumn)(?:[./_-]|$)", re.I)
 DOMAIN_ENGINES = {"search_std", "search_pro", "search_pro_sogou"}
 SITE_ENGINES = ("google", "bing", "brave", "duckduckgo")
 
@@ -102,8 +104,10 @@ def published_citation(url: str, raw: str, query: str) -> PaperRecord | None:
     host = urlsplit(url).hostname
     if not isinstance(raw, str) or not raw:
         return None
-    lines = [re.sub(r"\s+", "", line).replace("\\", "") for line in raw[:32000].splitlines() if line.strip()]
-    if host in ("www.dlyj.ac.cn", "www.geog.com.cn", "www.kjjb.org"):
+    lines = [re.sub(r"\s+", "", clean(line)).replace("\\", "") for line in raw[:32000].splitlines() if line.strip()]
+    path = urlsplit(url).path
+    listing = ISSUE_PATH.search(path)
+    if host in ("www.dlyj.ac.cn", "www.geog.com.cn", "www.kjjb.org", "www.academax.com"):
         for line in lines:
             m = re.fullmatch(r"([^.\[\]]{2,140})\.([^.\[\]]{4,260})\[J\]\.([^,]{2,60}),(\d{4}),(\d+)\((\d+)\):"
                              r"(\d+[-–]\d+)\.(?:DOI:(10\.\d{4,9}/\S+))?", line, re.I)
@@ -116,21 +120,32 @@ def published_citation(url: str, raw: str, query: str) -> PaperRecord | None:
                 if normalized(title) not in normalized(query):
                     continue
                 doi = ""
-            elif urlsplit(journal_url(doi)).hostname != host or not lines or lines[0] != title:
+            elif not DOI.fullmatch(doi) or urlsplit(journal_url(doi)).hostname != host:
+                continue
+            elif listing:
+                # Bind each entry to the journal and issue heading, not a bibliography in an article.
+                if (normalized(title) not in normalized(query) or lines[:2] != [venue, f"{year}年第{volume}卷第{issue}期"]
+                        or "参考文献" in lines):
+                    continue
+            elif lines[0] != title:
                 continue
             return PaperRecord(uid=url, title=title, identifiers=PaperIdentifiers(doi=doi),
                 names=PaperNames(authors=[PaperAuthor(display_name=a) for a in re.split("[,，、]", authors)]),
                 source=PaperSource(source_title=venue, publish_year=int(year), volume=volume, issue=issue, pages=pages))
     if host == "www.academax.com" and urlsplit(url).path.startswith("/doi/pdf/") and len(lines) >= 4:
-        header = re.fullmatch(r"Vol\.(\d{1,4}),No\.(\d{1,3}).+?(\d{4})年第(\d{1,3})期", lines[1])
+        # PDF text extraction can split the masthead across multiple lines.
+        end = next((i for i in range(1, min(6, len(lines) - 2)) if re.search(r"\d{4}年第\d{1,3}期$", lines[i])), 0)
+        header = re.fullmatch(r"Vol\.(\d{1,4}),No\.(\d{1,3}).+?(\d{4})年第(\d{1,3})期", "".join(lines[1:end + 1]))
+        if not header or "参考文献" in lines[:end + 3]:
+            return None
         text = "".join(lines[:40])
         article = re.search(r"文章编号[:：]\d{4}-\d{3}[\dX]\((\d{4})\)(\d{1,3})-(\d{1,6})-(\d{1,4})", text)
         token = next((doi_value(line) for line in lines[:40] if line.startswith("DOI:")), "")
-        if (header and article and DOI.fullmatch(token) and header[3] == article[1]
+        if (article and DOI.fullmatch(token) and header[3] == article[1]
                 and int(header[2]) == int(header[4]) == int(article[2]) and int(article[4]) > 0):
-            authors = re.split("[,，、]", re.sub(r"[\d∗*]+", "", lines[3]))
+            authors = re.split("[,，、]", re.sub(r"[\d∗*]+", "", lines[end + 2]))
             first, length = int(article[3]), int(article[4])
-            return PaperRecord(uid=url, title=lines[2], identifiers=PaperIdentifiers(doi=token),
+            return PaperRecord(uid=url, title=lines[end + 1], identifiers=PaperIdentifiers(doi=token),
                 names=PaperNames(authors=[PaperAuthor(display_name=a) for a in authors if a]),
                 source=PaperSource(source_title=lines[0], publish_year=int(header[3]), volume=header[1],
                                    issue=header[2], pages=f"{first}-{first + length - 1}"))
@@ -170,7 +185,17 @@ def _ranked(sources, ref: Reference, doi: str):
     unique = {}
     for source in sorted(sources, key=score, reverse=True):
         unique.setdefault(_source_key(source), source)
-    return list(unique.values())[:8]
+    # Keep identified articles first. Defer repeated low-confidence hits from the same origin.
+    hosts = set()
+    preferred, others = [], []
+    for source in unique.values():
+        host = _host(source.url)
+        if host in hosts and not source._record and not any(score(source)[3:6]):
+            others.append(source)
+        else:
+            preferred.append(source)
+        hosts.add(host)
+    return (preferred + others)[:8]
 
 
 async def search(client: httpx.AsyncClient, route: dict, key: str, query: str, *, restricted=True,
@@ -314,6 +339,49 @@ async def search(client: httpx.AsyncClient, route: dict, key: str, query: str, *
         raise SearchUnavailable("web_response") from None
 
 
+class PageCache:
+    """A short-lived batch cache. Recompare the source record for every citation."""
+
+    def __init__(self):
+        self.records = {}
+        self.limits = {}
+        self.retry_at = {}
+
+    async def read(self, client, url, ref, anchor, lookup, problems):
+        if not safe_link(url) or not publisher_allowed(url):
+            return None
+        parts = urlsplit(url)
+        host = parts.hostname
+        # ERIC's page range requires a separate anchor check for every citation.
+        key = (parts._replace(netloc=host, fragment="").geturl(),
+               normalized(ref.title) if ISSUE_PATH.search(parts.path) else "")
+        loop = asyncio.get_running_loop()
+        async with self.limits.setdefault(host, asyncio.Semaphore(2)):
+            if key in self.records:
+                return self.records[key]
+            if self.retry_at.get(host, 0) > loop.time():
+                problems.add("publisher_timeout")
+                return None
+            try:
+                async with asyncio.timeout(6):
+                    record = await page_record(client, parts._replace(fragment="").geturl(), ref, anchor, lookup)
+            except (TimeoutError, httpx.TimeoutException):
+                problems.add("publisher_timeout")
+                self.retry_at[host] = loop.time() + 20
+                return None
+            except httpx.HTTPError:
+                problems.add("publisher_unavailable")
+                return None
+            if not record:
+                problems.add("publisher_no_metadata")
+            elif host != "eric.ed.gov" and len(self.records) < 64:
+                self.records[key] = record
+            return record
+
+
+batch_pages: ContextVar[PageCache | None] = ContextVar("verification_pages", default=None)
+
+
 class CitationTags(HTMLParser):
     def __init__(self):
         super().__init__()
@@ -329,6 +397,8 @@ class CitationTags(HTMLParser):
             value = clean(values.get("content") or "")[:2048]
             if key == "citation_author":
                 self.authors.append(value)
+            elif key in ("prism.startingpage", "prism.endingpage") and value.isdecimal():
+                self.fields.setdefault("firstpage" if key == "prism.startingpage" else "lastpage", value)
             elif key == "dc.creator" and value:
                 self.creators.append(value)
             elif key.startswith("citation_") and value:
@@ -374,6 +444,7 @@ async def page_record(client, url, ref, anchor, lookup):
         url = parts._replace(path=re.sub(
             r"/file/([0-9a-f]+)-(?:Metadata\.json|Paper\.pdf)$", r"/hash/\1-Abstract.html", parts.path)).geturl()
     parser = CitationTags()
+    read_body = parts.hostname in {"www.dlyj.ac.cn", "www.geog.com.cn", "www.academax.com", "eric.ed.gov"}
     try:
         target = url
         for _ in range(2):
@@ -384,18 +455,23 @@ async def page_record(client, url, ref, anchor, lookup):
                         target = loc
                         continue
                     return None
+                r.raise_for_status()
                 if r.status_code != 200 or "html" not in r.headers.get("content-type", "text/html"):
                     return None
                 buf = bytearray()
                 async for chunk in r.aiter_bytes(32768):
                     buf.extend(chunk)
-                    if len(buf) >= 768 * 1024 or b"</head>" in buf[-40000:] and parts.hostname != "eric.ed.gov":
+                    if len(buf) >= 768 * 1024 or b"</head>" in buf[-40000:] and not read_body:
                         break
                 parser.feed(buf.decode("utf8", "replace"))
                 break
-    except (httpx.HTTPError, ValueError, AssertionError, UnicodeError):
+    except (ValueError, AssertionError, UnicodeError):
         return None
     tags = parser.fields
+    if read_body and parts.hostname != "eric.ed.gov":
+        citation = published_citation(url, "\n".join(parser.text), ref.title)
+        if citation and (not tags.get("doi") or doi_value(tags["doi"]) == citation.identifiers.doi):
+            return citation
     if not parser.authors:
         parser.authors = parser.creators or re.split(r"[;；、]|(?<=[\u4e00-\u9fff])[,，]\s*", tags.get("authors", ""))
     doi = doi_value(tags.get("doi", ""))
@@ -405,7 +481,7 @@ async def page_record(client, url, ref, anchor, lookup):
     volume, issue = tags.get("volume", ""), tags.get("issue", "")
     if not volume and parts.hostname == "proceedings.mlr.press" and (vol := re.match(r"/v(\d+)/", parts.path)):
         volume = vol[1]
-    year = year_of(tags.get("publication_date") or tags.get("date", ""))
+    year = year_of(tags.get("cover_date") or tags.get("publication_date") or tags.get("date", ""))
     if parts.hostname == "eric.ed.gov" and anchor and not doi:
         # ERIC journal citations often use abbreviated end pages and have no DOI.
         text = " ".join(parser.text)
@@ -424,7 +500,9 @@ async def page_record(client, url, ref, anchor, lookup):
         locator = tags.get("id", "").split("/")[-1]
         if re.fullmatch(r"[a-z]+[0-9]+", locator) and doi.endswith("." + locator):
             pages = locator
+    # The journal portal dates its web record, sometimes years after the assigned issue.
     return PaperRecord(uid=url, title=title, identifiers=PaperIdentifiers(doi=doi),
+                       raw={"page_date": parts.hostname == "www.academax.com" and not year_of(tags.get("cover_date", ""))},
                        names=PaperNames(authors=[PaperAuthor(display_name=a) for a in parser.authors if a]),
                        source=PaperSource(source_title=venue, publish_year=int(year) if year else None,
                                           volume=volume, issue=issue, pages=pages or None))
@@ -436,6 +514,8 @@ def journal_url(doi: str, ref=None) -> str:
         return "https://www.dlyj.ac.cn/CN/" + doi
     if re.fullmatch(r"10\.11821/dlxb\d+", doi):
         return "https://www.geog.com.cn/CN/" + doi
+    if re.fullmatch(r"10\.13587/j\.cnki\.jieem\.\d{4}\.\d{2}\.\d+", doi):
+        return "https://www.academax.com/GLGCXB/doi/" + doi
     if ref and ref.venue in {"科研管理", "科学学研究"}:
         first = _page_range(ref.pages).split("-")[0]
         if all(re.fullmatch(r"[0-9]{1,6}", n) for n in (ref.year, ref.volume, ref.issue, first)):
@@ -495,12 +575,12 @@ def _target_domain(route, evidence, doi, canonical):
     return publisher.get(doi.partition("/")[0], "")
 
 
-async def _read_candidates(client, evidence, route, key, ref, anchor, doi, lookup, target, stop):
+async def _read_candidates(client, evidence, route, key, ref, doi, read_page, target, stop):
     # Reserve one of the four reads for a directed search. No retries for an unknown engine.
     first = evidence.sources[:3 if target else 4]
 
     async def read(source):
-        return source._record or await page_record(client, source.url, ref, anchor, lookup)
+        return source._record or await read_page(source.url)
 
     records = await asyncio.gather(*(read(source) for source in first))
     if not target:
@@ -544,6 +624,15 @@ async def supplement(previous, client, route, key, lookup, *, restricted=True, u
     anchor = previous.candidates[0] if previous.candidates and strong_match(previous.candidates[0]) else None
     if previous.verdict == "identifier_conflict" or "ambiguous" in previous.issues:
         anchor = None
+    pages = batch_pages.get() or PageCache()
+    problems = set()
+    fetched = {}
+
+    async def read_page(url):
+        if url not in fetched:
+            fetched[url] = await pages.read(client, url, ref, anchor, lookup, problems)
+        return fetched[url]
+
     doi = doi_value(ref.doi) or (anchor.doi if anchor else "")
     query = " ".join(filter(None, (doi, ref.title[:240], ref.authors[:60], ref.venue[:60], ref.year)))
     domains = CN_DOMAINS if ".cnki." in doi else DOMAINS
@@ -568,19 +657,17 @@ async def supplement(previous, client, route, key, lookup, *, restricted=True, u
                 evidence.sources.insert(0, published)
                 records = [published._record]
             elif canonical:
-                page = await page_record(client, canonical, ref, anchor, lookup)
-                if not page and not any(s.url == canonical for s in evidence.sources[:4]):
-                    page = await page_record(client, canonical, ref, anchor, lookup)
-                if (page and (not doi or page.identifiers and page.identifiers.doi == doi) and page.source.publish_year
-                        and normalized(page.title) == normalized(ref.title)):
+                page = await read_page(canonical)
+                if page and (not doi or page.identifiers and page.identifiers.doi == doi):
                     evidence.sources[:] = [WebSource(url=canonical, title=page.title),
                                            *(s for s in evidence.sources if s.url != canonical)][:8]
-                    records = [page]
+                    if page.source.publish_year and normalized(page.title) == normalized(ref.title):
+                        records = [page]
             if not records:
                 target = _target_domain(route, evidence, doi, canonical) if restricted else ""
                 if target and not academic(target, domains):
                     target = ""
-                evidence, records = await _read_candidates(client, evidence, route, key, ref, anchor, doi, lookup, target, stop)
+                evidence, records = await _read_candidates(client, evidence, route, key, ref, doi, read_page, target, stop)
     except TimeoutError:
         raise SearchUnavailable("web_timeout") from None
     # Some publishers return a challenge page. Resolve a linked article identifier via
@@ -607,7 +694,7 @@ async def supplement(previous, client, route, key, lookup, *, restricted=True, u
                 status, url = await resolve_doi(doi_client or client, doi)
                 recovered = False
                 if url and not any(item.url == url for item in evidence.sources[:4]):
-                    page = await page_record(client, url, ref, anchor, lookup)
+                    page = await read_page(url)
                     if page and page.identifiers and page.identifiers.doi == doi:
                         evidence.sources.insert(0, WebSource(url=url, title=page.title))
                         records.insert(0, page)
@@ -622,6 +709,10 @@ async def supplement(previous, client, route, key, lookup, *, restricted=True, u
     if (previous.verdict == "identifier_conflict" or "different_records" in previous.issues
             or any(issue.startswith("invalid_") for issue in previous.issues)):
         return result
+    if problems and previous.verdict in {"suspected_not_found", "inconclusive"} and not any(records):
+        reason = next(key for key in ("publisher_timeout", "publisher_unavailable", "publisher_no_metadata") if key in problems)
+        result = result.model_copy(update={"verdict": "inconclusive",
+                                           "issues": list(dict.fromkeys([*result.issues, reason]))})
     candidates = []
     review = ModelReview(use_model, llm, deadline=deadline)
     for source, record in zip(result.web.sources[:len(records)], records, strict=True):
@@ -632,10 +723,8 @@ async def supplement(previous, client, route, key, lookup, *, restricted=True, u
             item = comparison.evidence
             if item.doi and doi and item.doi != doi:
                 continue
-            if "title" not in item.matches:
-                continue
             item = await review.reconcile(ref, comparison)
-            if "authors" in item.differences:
+            if "title" not in item.matches or "authors" in item.differences:
                 continue
             if not item.doi and source._record and not anchor and {"authors", "year", "venue"} <= set(item.matches):
                 # A secondary bibliography cannot prove identity. Keep the DOI explicitly unresolved.
@@ -660,7 +749,7 @@ async def supplement(previous, client, route, key, lookup, *, restricted=True, u
             if not item.doi and not official_proceedings and not (anchor and item.pages and urlsplit(source.url).hostname == "eric.ed.gov"):
                 continue
             item = item.model_copy(update={"link": source.url, "has_issue_year": bool(
-                item.year and (official_proceedings or (item.volume and (item.issue or item.has_issue_year)
+                item.year and not record.raw.get("page_date") and (official_proceedings or (item.volume and (item.issue or item.has_issue_year)
                 and "volume" not in item.differences and "issue" not in item.differences)))})
             candidates.append((source, item))
     # A DOI discovered in the search is only a lead until its registry metadata matches.
@@ -748,13 +837,18 @@ async def supplement(previous, client, route, key, lookup, *, restricted=True, u
         source, best = min(valid, key=lambda pair: (
             "year" in pair[1].missing, not pair[1].has_issue_year, len(pair[1].missing), pair[0].url))
         source.fields.extend(best.matches + best.differences)
-    if not identified(best) or any(f in best.missing for f in ("authors", "year", "doi", "arxiv", "pmid")):
+    if not identified(best) or any(f in best.missing for f in ("authors", "doi", "arxiv", "pmid")):
+        return result
+    if "year" in best.missing and previous.verdict != "inconclusive":
         return result
     issues = [issue for issue in previous.issues if issue not in {
         "last_page_unconfirmed", "fields_differ", "missing_metadata", "incomplete", "insufficient_fields",
-        "authors_unconfirmed", "no_evidence", "unresolved_doi", "secondary_citation"}]
+        "authors_unconfirmed", "no_evidence", "unresolved_doi", "secondary_citation", "nssd_timeout", "source_timeout",
+        "publisher_timeout", "publisher_unavailable", "publisher_no_metadata"}]
     if best.assisted and "model_matched" not in issues:
         issues.append("model_matched")
+    if "year" in best.missing:
+        return result.model_copy(update={"candidates": [best], "issues": [*issues, "missing_metadata"]})
     if "last_page" in best.missing:
         issues.append("last_page_unconfirmed")
     if best.differences:

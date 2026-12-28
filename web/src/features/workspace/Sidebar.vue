@@ -122,7 +122,7 @@ function current(record: HistoryRecord): boolean {
           :to="modulePaths[item.id]"
           :aria-current="!settings && module === item.id ? 'page' : undefined"
           @click="emit('navigate')"
-          ><Icon :name="item.icon" />{{ u(item.label) }}<span v-if="item.id === 'reviews'" class="sb-badge muted">{{ u("experimental") }}</span></RouterLink
+          ><Icon :name="item.icon" />{{ u(item.label) }}<span v-if="item.id === 'reviews' || item.id === 'verification'" class="sb-badge muted">{{ u("experimental") }}</span></RouterLink
         >
       </nav>
     </div>
