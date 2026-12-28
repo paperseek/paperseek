@@ -127,4 +127,3 @@ class VerificationEvidenceTests(unittest.IsolatedAsyncioTestCase):
         url = "https://www.academax.com/doi/pdf/page"
         self.assertEqual(published_citation(url, masthead, REF.title).source.pages, "1-7")
         self.assertIsNone(published_citation(url, "参考文献\n" + masthead, REF.title))
-
