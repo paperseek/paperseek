@@ -290,7 +290,7 @@ function errorText(code: string) {
 </script>
 
 <template>
-  <main class="page create">
+  <main class="page create search-create">
     <slot name="notice" />
     <!-- A deployment may supply its own first-use guide. -->
     <slot v-if="needsSetup" name="setup" :free-sources="freeSources">

@@ -52,6 +52,7 @@ Keep the same width and margins across tabs. Single-column forms for search, ana
 | Above 900px | Collapsible 288px sidebar | 901 and 1440px |
 | Up to 900px | Full panel, drawer up to `100vw - 48px`, 16px inputs | 900 and 390px |
 | Up to 640px | Reduce horizontal padding to 16px, stack general settings | 641 and 640px |
+| Height up to 760px | Reduce search form padding above and below from 48px to 16px while keeping both input areas intact | Expand More options at 1280 × 700px |
 | Settings container up to 800px | Reflow connections into two rows with actions on the right | Toggle the sidebar across 800px |
 
 Keep the header outside `.inset-main`. Give the sidebar history, wide tables, attachment previews, dialogs and graph their own scroll areas. Apply `min-width: 0` to flexible text containers and check a long DOI at phone width.
