@@ -140,7 +140,7 @@ test("unpaginated Word text is ready without opening the preview or confirming",
   });
   const chip = page.getByTestId("search-attachment-chip");
   await expect(chip).toContainText("部分页面读取失败");
-  await expect(chip).not.toContainText("分页");
+  await expect(chip).not.toContainText("原文分页");
   await expect(chip.getByRole("checkbox")).toHaveCount(0);
   await expect(page.getByTestId("search-attachment-preview")).toHaveCount(0);
   await expect(page.getByTestId("search-attachment-preview-toggle")).toBeVisible();
