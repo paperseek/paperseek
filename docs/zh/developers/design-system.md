@@ -77,7 +77,7 @@ import DesignSamples from '../../.vitepress/theme/DesignSamples.vue'
 
 ## 03 品牌、图标与主题 {#s03}
 
-外观提供**跟随系统（`system`，默认）、浅色（`light`）、深色（`dark`）**三个选项，底层渲染收敛为 `:root` 与 `html.dark` 两套变量。通过 `useTheme()` 分别读取用户选项 `theme` 与实际明暗态 `isDark`。
+默认 **跟随系统**（`system`），也可以选择 **浅色**（`light`）或 **深色**（`dark`）。界面使用 `:root` 与 `html.dark` 两套变量。通过 `useTheme()` 分别读取用户选项 `theme` 与实际明暗态 `isDark`。
 
 <DesignSamples kind="brand" />
 
@@ -339,7 +339,7 @@ import DesignSamples from '../../.vitepress/theme/DesignSamples.vue'
 
 导入表单（版心 `760px`，核验工作区 `920px`）支持**整串粘贴**多行引文、BibTeX、DOI / arXiv / PMID，或上传 `TXT / BIB / RIS / XLSX / CSV / TSV`（`≤ 5 MiB`。社区版单批 `500` 条，在线版 `100` 条）。表格支持本地切换工作表与引文列重预览。保留重复行与原行号，后台复用同次查询。
 
-新建批次的**“AI 辅助”**与**“联网核验”**默认均不勾选，联网核验旁写明仅对证据不足引文外发题名、作者、出处、年份与 DOI。首步主按钮为**“预览引文”**。
+新批次默认不勾选 **AI 辅助** 和 **联网核验**。联网核验旁写明仅对证据不足的引文外发题名、作者、出处、年份与 DOI。首步主按钮为 **预览引文**。
 
 <DesignFigure name="zh-verify" width="713" height="520" caption="导入后先预览引文。批次选项在开始核验前确定。" />
 
@@ -385,7 +385,7 @@ import DesignSamples from '../../.vitepress/theme/DesignSamples.vue'
 
 设置分**通用设置、模型服务、数据源设置**。“默认使用”按三个任务标签页同宽切换。删除正被默认项引用的连接时引导指定替代项。双站点服务商切换中国站/国际站时各自保留端点与草稿密钥。界面与报错永不回显明文密钥。
 
-- **模型连接抽屉中的“测试”**　测试当前未保存草稿，通过后仍需点击**“保存”**。
+- **模型连接抽屉中的“测试”**　测试当前未保存草稿，通过后仍需点击 **保存**。
 - **数据源配置中的“测试”**　先将密钥与选项**保存落库**，再执行测试。
 
 <DesignFigure name="defaults" width="1313" height="394" caption="按任务选择默认模型，图中检索使用本地融合。" />
