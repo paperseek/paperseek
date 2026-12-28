@@ -242,6 +242,8 @@ for (const enabled of [false, true]) {
     await expect(page.getByRole("link", { name: /Other result/ })).toBeVisible();
     await page.evaluate(() => document.documentElement.classList.add("dark"));
     await expect(page.locator(".entry .status").first()).toHaveCSS("color", "rgb(134, 239, 172)");
+    await expect(page.locator(".segments .verified")).toHaveCSS("background-color", "rgb(34, 197, 94)");
+    await expect(page.locator(".legend .inconclusive")).toHaveCSS("background-color", "rgb(234, 179, 8)");
     expect(calls).toEqual([true]);
   });
 }
