@@ -133,3 +133,51 @@ class BookVerification(unittest.IsolatedAsyncioTestCase):
                                   "Ostrom E. Governing the Commons[M]. Cambridge University Press, 1990.")
         self.assertEqual(result.verdict, "inconclusive")
         self.assertFalse(any(source.fields for source in result.web.sources))
+
+    async def test_multi_author_and_catalogue_edition_variants(self):
+        clrs_fields = {
+            "Title": "Introduction to Algorithms, third edition",
+            "Authors": "Thomas H. Cormen, Charles E. Leiserson, Ronald L. Rivest, Clifford Stein",
+            "Edition": "illustrated, reprint",
+            "Publisher": "MIT Press, 2009",
+            "ISBN": "0262033844, 9780262033848",
+        }
+        clrs_html = '<table id="metadata_content_table">' + "".join(
+            f"<tr><td>{k}</td><td>{v}</td></tr>" for k, v in clrs_fields.items()
+        ) + "</table>"
+        for cite, expected in (
+            ("Cormen T H, Leiserson C E, Rivest R L, Stein C. Introduction to Algorithms[M]. 3rd ed. Cambridge: The MIT Press, 2009. ISBN 978-0-262-03384-8.", "verified"),
+            ("CORMEN, T. H., LEISERSON, C. E., RIVEST, R. L., STEIN, C. Introduction to Algorithms[M]. 3rd ed. MIT Press, 2009.", "verified"),
+            ("Cormen, T. H., Leiserson, C. E., Rivest, R. L., & Stein, C. Introduction to Algorithms[M]. 3rd ed. MIT Press, 2009.", "verified"),
+            ("Cormen, T. H., Leiserson, C. E., Rivest, R. L., & Stein, C. (2009). Introduction to algorithms (3rd ed.). MIT Press. ISBN 978-0-262-03384-8.", "verified"),
+            ("Cormen T H, Leiserson C E, Rivest R L, Stein C. Introduction to Algorithms[M]. 2nd ed. MIT Press, 2009. ISBN 978-0-262-03384-8.", "inconclusive"),
+            ("Cormen T H, Leiserson C E, Rivest R L, Stein C. Introduction to Algorithms[M]. MIT Press, 2009.", "inconclusive"),
+        ):
+            self.assertEqual((await self.check({GOOGLE: clrs_html}, cite)).verdict, expected, cite)
+
+        gb_multisplit = parse_line("Cormen, T. H., C. E. Leiserson, and R. L. Rivest. Introduction to Algorithms. Part 1[M]. MIT Press, 2009.", 1)
+        self.assertEqual((gb_multisplit.authors, gb_multisplit.title),
+                         ("Cormen, T. H., C. E. Leiserson, and R. L. Rivest", "Introduction to Algorithms. Part 1"))
+
+        chicago_book = parse_line("Ostrom, Elinor. Governing the Commons. 2nd ed. Cambridge: Cambridge University Press, 1990. ISBN 978-0-521-40599-7.", 1)
+        self.assertTrue(chicago_book.is_book)
+        self.assertFalse(chicago_book.uncertain)
+        self.assertEqual((chicago_book.title, chicago_book.edition, chicago_book.publisher, chicago_book.year, chicago_book.isbn),
+                         ("Governing the Commons", "2nd ed", "Cambridge University Press", "1990", "978-0-521-40599-7"))
+
+        chapter = parse_line("Smith, J. (2020). Chapter title. In A. Editor (Ed.), Book title (pp. 15-30). Publisher. ISBN 978-0-521-40599-7.", 1)
+        self.assertFalse(chapter.is_book)
+        self.assertEqual(chapter.pages, "15-30")
+
+        ol_record = {
+            "title": "The Elements of Statistical Learning",
+            "subtitle": None,
+            "by_statement": "by Trevor Hastie, Robert Tibshirani, and Jerome Friedman ; foreword by Someone",
+            "publishers": ["Springer"],
+            "publish_date": 2009,
+            "edition_name": None,
+            "isbn_13": ["9780387848570"],
+        }
+        esl = "Hastie T, Tibshirani R, Friedman J. The Elements of Statistical Learning[M]. New York: Springer, 2009. ISBN 978-0-387-84857-0."
+        self.assertEqual((await self.check({"https://openlibrary.org/books/OL789M": json.dumps(ol_record)}, esl)).verdict, "verified")
+

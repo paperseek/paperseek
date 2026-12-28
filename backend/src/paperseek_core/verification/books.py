@@ -93,35 +93,81 @@ class CataloguePage(HTMLParser):
             self.script = False
 
 
+FORMAT_FLAGS = {"illustrated", "reprint", "unabridged", "abridged", "annotated", "large print"}
+TITLE_EDITION = re.compile(
+    r"^(?P<base>.+?)(?:,\s*|\s*[（(])(?P<ed>(?:first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|"
+    r"\d+(?:st|nd|rd|th)|revised)\s+ed(?:ition)?\.?|第\s*[\d一二三四五六七八九十]+\s*版)[)）]?$",
+    re.I,
+)
+AUTHOR_SPLIT = re.compile(r",\s*(?:(?:and|&)\s+)?(?!(?:Jr|Sr|II|III|IV)\b\.?(?:\s*,|$))|\s+(?:and|&)\s+", re.I)
+
+
+def _text(value) -> str:
+    if isinstance(value, int) and not isinstance(value, bool):
+        return str(value)
+    return clean(value) if isinstance(value, str) else ""
+
+
 def _names(value):
     items = value if isinstance(value, list) else [value]
     values = [item.get("name") if isinstance(item, dict) else item for item in items]
     return [clean(s) for s in values if isinstance(s, str) and s.strip()]
 
 
+def _split_authors(value: str, *, strip_by: bool = False) -> list[str]:
+    clause = clean(value)
+    if strip_by:
+        clause = clause.split(";", 1)[0].strip()
+        clause = re.sub(r"^by\s+", "", clause, flags=re.I).strip()
+    if not clause:
+        return []
+    return [part.strip(" .") for part in AUTHOR_SPLIT.split(clause) if part.strip(" .")]
+
+
+def _clean_edition(value: str) -> str:
+    parts = [p.strip() for p in _text(value).split(",") if p.strip() and p.strip().lower() not in FORMAT_FLAGS]
+    return ", ".join(parts)
+
+
+def _publisher(value: str) -> str:
+    return normalized(re.sub(r"^the\s+", "", clean(value), flags=re.I))
+
+
 def _record(url, text):
     if url.startswith("https://openlibrary.org/"):
         data = json.loads(text)
         title = ": ".join(_names([data.get("title"), data.get("subtitle")]))
-        return ("Open Library", title, _names(data.get("by_statement")), data.get("publish_date", ""),
-                ", ".join(_names(data.get("publishers"))), data.get("edition_name", ""),
+        statement = _text(data.get("by_statement"))
+        authors = _split_authors(statement, strip_by=True) if statement else _names(data.get("authors"))
+        return ("Open Library", title, authors, _text(data.get("publish_date")),
+                ", ".join(_names(data.get("publishers"))), _text(data.get("edition_name")),
                 _names(data.get("isbn_13")) + _names(data.get("isbn_10")))
     page = CataloguePage()
     page.feed(text)
     if url.startswith("https://books.google.com/"):
         fields = page.fields
-        imprint, _, date = fields.get("Publisher", "").rpartition(",")
-        return ("Google Books", fields.get("Title", ""), _names(fields.get("Author") or fields.get("Authors")),
-                date, imprint, fields.get("Edition", ""), fields.get("ISBN", "").split(","))
+        raw_publisher = fields.get("Publisher", "")
+        imprint, sep, tail = raw_publisher.rpartition(",")
+        if not sep or not year_of(tail):
+            imprint, date = raw_publisher, ""
+        else:
+            date = tail
+        authors = (_names(fields["Author"]) if fields.get("Author")
+                   else _split_authors(fields.get("Authors", "")))
+        return ("Google Books", fields.get("Title", ""), authors,
+                date, imprint, _clean_edition(fields.get("Edition", "")), fields.get("ISBN", "").split(","))
     books = []
     for script in page.scripts:
-        data = json.loads(script)
-        nodes = data if isinstance(data, list) else data.get("@graph", [data.get("mainEntity", data)])
+        try:
+            data = json.loads(script)
+        except ValueError:
+            continue
+        nodes = data if isinstance(data, list) else (data.get("@graph") or [data.get("mainEntity") or data])
         books.extend(n for n in nodes if isinstance(n, dict) and "Book" in _names(n.get("@type")))
     if len(books) == 1:
         book = books[0]
-        return ("WorldCat", book.get("name"), _names(book.get("author")), book.get("datePublished", ""),
-                ", ".join(_names(book.get("publisher"))), book.get("bookEdition", ""), _names(book.get("isbn")))
+        return ("WorldCat", _text(book.get("name")), _names(book.get("author")), _text(book.get("datePublished")),
+                ", ".join(_names(book.get("publisher"))), _text(book.get("bookEdition")), _names(book.get("isbn")))
 
 
 def _edition(value):
@@ -136,21 +182,28 @@ def _compare(ref: Reference, url, record):
     source, title, authors, date, publisher, edition, codes = record
     if not title or not all(isinstance(v, str) and len(v) <= 2048 for v in (title, date, publisher, edition, *authors)):
         return None
+    title_ed = TITLE_EDITION.match(title)
+    base_title = title_ed["base"].strip() if title_ed else title
+    if title_ed and not edition:
+        edition = title_ed["ed"]
     codes = sorted(set(filter(None, map(isbn13, codes))))
     isbn = isbn13(ref.isbn)
     exact = bool(isbn and isbn in codes)
+    edition_same = bool(ref.edition and edition and _edition(ref.edition) == _edition(edition))
+    full_same = normalized(title) == normalized(ref.title)
+    base_same = (exact or edition_same) and normalized(base_title) == normalized(ref.title)
     # A known ISBN can disambiguate a main title cited without its subtitle.
-    if not normalized(title) or (not exact and normalized(title) != normalized(ref.title)):
+    if not normalized(title) or (not exact and not (full_same or base_same)):
         return None
     item = Evidence(source=source, via="title", work_type="book", link=url, title=title, authors="; ".join(authors),
                     publisher=publisher.strip(), year=year_of(date), edition=edition,
                     isbn=isbn if exact else ", ".join(codes), venue="", pages="", volume="", issue="", doi="", arxiv="",
-                    pmid="", matches=[], differences=[], missing=[], similarity=float(normalized(title) == normalized(ref.title)))
+                    pmid="", matches=[], differences=[], missing=[], similarity=float(full_same or base_same))
     for key, same in {
-        "title": item.similarity or (exact and normalized(re.split("[:：]", title)[0]) == normalized(ref.title)),
+        "title": item.similarity or (exact and normalized(re.split("[:：]", base_title)[0]) == normalized(ref.title)),
         "authors": authors and _author_match(ref.authors, authors, ref.style) == "same",
         "year": ref.year == item.year,
-        "publisher": normalized(ref.publisher) == normalized(publisher),
+        "publisher": _publisher(ref.publisher) == _publisher(publisher),
         "edition": _edition(ref.edition) == _edition(edition),
         "isbn": exact,
     }.items():
@@ -222,7 +275,8 @@ async def check_editions(previous, evidence, client, pages):
         best = candidates[0]
         update["candidates"] = [*candidates, *previous.candidates][:3]
         tied = [item for item in candidates if "isbn" in item.matches]
-        if any(len({normalized(value) for item in tied if (value := getattr(item, field))}) > 1
+        if any(len({(_publisher(value) if field == "publisher" else normalized(value))
+                    for item in tied if (value := getattr(item, field))}) > 1
                for field in ("publisher", "year")):
             return previous.model_copy(update={**update, "verdict": "inconclusive", "issues": ["book_edition_conflict"]})
         if (not ref.uncertain and not best.differences and not best.missing and {"title", "authors"} <= set(best.matches)

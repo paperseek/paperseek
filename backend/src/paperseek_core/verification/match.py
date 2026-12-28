@@ -141,11 +141,15 @@ def _author_match(cited: str, authors: list[str], style: str) -> Literal["same",
     shortened = bool(OMITTED_AUTHORS.search(cited))
     cited = OMITTED_AUTHORS.sub("", clean(cited)).strip(" ,;")
     names = re.split(r";|&|、|\band\b|(?<=\.),\s+|(?<=[\u3400-\u9fff]),", cited, flags=re.I)
-    if style == "gb" and not all(
-        re.fullmatch(r"[^,;、]+,\s*(?:(?:[A-Z]\.[\s-]*)+|[A-Z][a-z]+(?:-[A-Z][a-z]+)*)\.?", part.strip())
-        for part in names
-    ):
-        names = re.split(r"[,;、]", cited)
+    trimmed = [part.strip(" .,") for part in names if part.strip(" .,")]
+    if style == "gb":
+        if trimmed and all(
+            re.fullmatch(r"[^,;、]+(?<!\s[A-Z]),\s*(?:(?:[A-Z]\.[\s-]*)*[A-Z]\.?|[A-Z][a-z]+(?:-[A-Z][a-z]+)*)", part)
+            for part in trimmed
+        ):
+            names = trimmed
+        else:
+            names = [sub for part in trimmed for sub in re.split(r"[,;、]", part)]
     elif style in {"vancouver", "ama"}:
         names = [re.sub(r"\s+([A-Z]{1,4})$", r", \1", part.strip()) for part in cited.split(",")]
     elif re.match(r"(?:[^\W\d_]\.[\s-]*)+[^\W\d_]{2,}", names[0].strip()):
