@@ -38,9 +38,17 @@ class Reference(CoreModel):
     volume: Text = ""
     issue: Text = ""
     pages: Text = ""
+    publisher: Text = ""
+    edition: Text = ""
+    isbn: Text = ""
     kind: Text = ""
     key: Text = ""
     uncertain: bool = False
+
+    @property
+    def is_book(self) -> bool:
+        return (self.kind.lower() in {"book", "monograph", "专著", "图书", "[m]", "[m/ol]"}
+                and not self.venue.startswith("//")) or bool(self.isbn and not self.kind)
 
 
 def clean(value: str) -> str:
@@ -141,6 +149,22 @@ def parse_line(raw: str, row: int, style: Style = "auto") -> Reference:
         uncertain = True
     tail = tail.strip(" .。,:;")
     tail = re.sub(r"\.\s+Advance online publication$", "", tail, flags=re.I)
+    if kind.upper() in {"[M]", "[M/OL]"} and not tail.startswith("//"):
+        isbn = re.search(r"\bISBN(?:-1[03])?[: ]+([\dXx][\dXx -]*)", tail, re.I)
+        if isbn:
+            tail = (tail[:isbn.start()] + tail[isbn.end():]).strip(" .。,;")
+        edition = re.match(r"(第?\s*[\d一二三四五六七八九十]+\s*版|修订版|增订版|"
+                           r"(?:[\d\w-]+(?:\s+and\s+\w+)?)\s+ed(?:ition)?\b)", tail, re.I)
+        if edition:
+            tail = tail[edition.end():].strip(" .。,;")
+        date = YEAR.search(tail)
+        imprint = tail[:date.start()] if date else tail
+        pages = re.search(r":\s*(\d+(?:\s*[-–—]\s*\d+)?)", tail[date.end():]) if date else None
+        return Reference(row=row, raw=raw, style=style, kind=kind, title=title.strip(' ."“”。,;'),
+                         authors=authors.strip(" .,;。()"), publisher=imprint.rsplit(":", 1)[-1].strip(" .。,;"),
+                         year=date[1] if date else (year if dated and dated.end() < marker.start() else ""),
+                         pages=pages[1] if pages else "", edition=edition[1] if edition else "",
+                         isbn=isbn[1].strip() if isbn else "", uncertain=not title, **identifiers)
     venue = re.split(r",|。|\s+\d|\s+\(\d", tail, maxsplit=1)[0].strip(" .") if tail else ""
     if kind.upper().startswith(("[C]", "[C/", "[A]", "[A/")) and tail.startswith("//"):
         # A proceedings title can begin with a year and contain ordinals, commas and an acronym.

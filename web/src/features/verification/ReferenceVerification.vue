@@ -7,7 +7,7 @@ import Icon from "../../components/Icon.vue";
 import UiMenu from "../../components/UiMenu.vue";
 import UiSelect from "../../components/UiSelect.vue";
 import VerificationSources from "./VerificationSources.vue";
-import { download, fields, rowOutcome, visibleCandidates, useBatch, type Row } from "./batch";
+import { download, editFields, fields, rowOutcome, visibleCandidates, useBatch, type Row } from "./batch";
 import { useVerificationMessages, useVerificationSource } from "./messages";
 
 const props = withDefaults(defineProps<{ maxRows?: number; metered?: boolean; fixedParallel?: boolean }>(), { maxRows: 500 });
@@ -376,7 +376,7 @@ function edit(row: Row) {
               </article>
             </template>
             <div v-else class="fields">
-              <label v-for="field in fields" :key="field" class="field">{{ message(field) }}
+              <label v-for="field in editFields(row.citation)" :key="field" class="field">{{ message(field) }}
                 <input v-model="row.citation[field]" class="input input-sm" :disabled="running || importing" @input="edit(row)" />
               </label>
             </div>

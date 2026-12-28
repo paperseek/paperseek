@@ -243,10 +243,12 @@ export interface components {
         "authors" : string;
         "differences" : Array<string>;
         "doi" : string;
+        "edition"?: string;
         "field_sources"?: {
         [key: string]: string;
       };
         "has_issue_year"?: boolean;
+        "isbn"?: string;
         "issue" : string;
         "link" : string;
         "matches" : Array<string>;
@@ -254,6 +256,7 @@ export interface components {
         "online_year"?: string;
         "pages" : string;
         "pmid" : string;
+        "publisher"?: string;
         "similarity" : number;
         "source" : string;
         "sources"?: Array<string>;
@@ -477,11 +480,14 @@ export interface components {
         "arxiv"?: string;
         "authors"?: string;
         "doi"?: string;
+        "edition"?: string;
+        "isbn"?: string;
         "issue"?: string;
         "key"?: string;
         "kind"?: string;
         "pages"?: string;
         "pmid"?: string;
+        "publisher"?: string;
         "raw" : string;
         "row" : number;
         "style"?: "auto" | "apa" | "mla" | "chicago" | "gb" | "vancouver" | "ama" | "structured" | "identifier";

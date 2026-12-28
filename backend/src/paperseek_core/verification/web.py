@@ -13,6 +13,7 @@ import httpx
 from pydantic import PrivateAttr
 
 from paperseek_core.models import CoreModel, PaperAuthor, PaperIdentifiers, PaperNames, PaperRecord, PaperSource
+from .books import BOOK_DOMAINS, catalogue_url, check_editions, isbn13
 from .match import ModelReview, _author_match, _page_range, combine_doi, compare, normalized, strong_match
 from .parse import DOI, Reference, clean, doi_value, year_of
 
@@ -179,18 +180,20 @@ def _ranked(sources, ref: Reference, doi: str):
         index = not path.strip("/") and not pubmed_id(source.url) or "/references/" in path or "/list/" in path
         hints = sum(bool(value and value in text) for value in (author, venue, ref.year))
         html = not path.endswith(".pdf") and "/pdf/" not in path
-        return (academic(source.url), not (doi and token and token != doi), not index,
+        trusted = bool(catalogue_url(source.url)) if ref.is_book else academic(source.url)
+        return (trusted, not (doi and token and token != doi), not index,
                 bool(doi and token == doi), exact, related, bool(record), parts.hostname == "aisel.aisnet.org", hints, html)
 
     unique = {}
     for source in sorted(sources, key=score, reverse=True):
-        unique.setdefault(_source_key(source), source)
+        record_url = catalogue_url(source.url) if ref.is_book else ""
+        unique.setdefault(record_url or _source_key(source), source)
     # Keep identified articles first. Defer repeated low-confidence hits from the same origin.
     hosts = set()
     preferred, others = [], []
     for source in unique.values():
-        host = _host(source.url)
-        if host in hosts and not source._record and not any(score(source)[3:6]):
+        host = _host(catalogue_url(source.url) or source.url) if ref.is_book else _host(source.url)
+        if host in hosts and (ref.is_book or (not source._record and not any(score(source)[3:6]))):
             others.append(source)
         else:
             preferred.append(source)
@@ -223,7 +226,7 @@ async def search(client: httpx.AsyncClient, route: dict, key: str, query: str, *
             rows = data.get("web", {}).get("results", [])
         elif protocol == "tavily":
             body = dict(query=query, max_results=8, search_depth="basic", include_answer=False, include_usage=True)
-            if provider == "tavily" and re.search(r"[\u3400-\u9fff]", query):
+            if provider == "tavily" and not (ref and ref.is_book) and re.search(r"[\u3400-\u9fff]", query):
                 body["include_raw_content"] = "text"
             if restricted:
                 body["include_domains"] = list(domains)
@@ -642,7 +645,10 @@ async def supplement(previous, client, route, key, lookup, *, restricted=True, u
     doi = doi_value(ref.doi) or (anchor.doi if anchor else "")
     query = " ".join(filter(None, (doi, ref.title[:240], ref.authors[:60], ref.venue[:60], ref.year)))
     domains = CN_DOMAINS if ".cnki." in doi else DOMAINS
-    if route["provider"] == "tavily" and ".cnki." in doi and ref.title:
+    if ref.is_book:
+        domains = BOOK_DOMAINS
+        query = " ".join(filter(None, (isbn13(ref.isbn), ref.title[:240], ref.authors[:60], ref.publisher[:60], ref.year)))
+    elif route["provider"] == "tavily" and ".cnki." in doi and ref.title:
         title = ref.title.replace(":", '" "').replace("：", '" "')
         query = f'"{title}" {ref.authors.split(",")[0]} {ref.year}'
     elif anchor and "title" in anchor.differences and ref.title:
@@ -653,6 +659,12 @@ async def supplement(previous, client, route, key, lookup, *, restricted=True, u
         stop = asyncio.get_running_loop().time() + 45
         async with asyncio.timeout_at(stop):
             evidence = await search(client, route, key, query[:390], restricted=restricted, domains=domains, ref=ref, doi=doi)
+            if ref.is_book:
+                if isbn := isbn13(ref.isbn):
+                    url = f"https://books.google.com/books?vid=ISBN{isbn}&hl=en&redir_esc=y"
+                    evidence.sources.insert(0, WebSource(url=url, title=f"Google Books · ISBN {isbn}"))
+                    del evidence.sources[8:]
+                return await check_editions(previous, evidence, client)
             # Prefer the official issue over multiple abstract, translation and navigation pages.
             records = []
             canonical = journal_url(doi, ref)

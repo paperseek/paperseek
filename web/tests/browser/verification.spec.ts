@@ -517,6 +517,30 @@ test("legend pills filter rows, expand review items, and export verified-only vs
   expect(allBib).toContain("note = {PaperSeek: No match}");
 });
 
+test("a single edition retains its ISBN and publisher in the verified BibTeX export", async ({ page }) => {
+  await open(page, "/verification");
+  const citation = { row: 1, raw: "Example publication", title: "Example publication", kind: "[M]", isbn: "0521405998", edition: "2" };
+  await page.route("**/verification/preview?*", route => route.fulfill({
+    json: { references: [citation], columns: [], sheets: [] },
+  }));
+  await mockJob(page, () => ({ rows: [{ citation, result: {
+    reference: citation, verdict: "verified", model: "off", issues: [], checks: [],
+    candidates: [{ title: citation.title, authors: "Elinor Ostrom", year: "2025",
+      publisher: "Cambridge University Press", source: "Google Books", via: "doi", differences: [] }],
+  } }] }));
+  await page.locator("textarea").fill(citation.raw);
+  await page.getByRole("button", { name: "预览引文" }).click();
+  await page.getByRole("button", { name: "开始核验" }).click();
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "导出" }).click();
+  await page.getByRole("menuitem", { name: /BibTeX（仅已核实）/ }).click();
+  const bib = await readFile(await (await download).path(), "utf8");
+  expect(bib).toContain("@book{");
+  expect(bib).toContain("publisher = {Cambridge University Press}");
+  expect(bib).toContain("isbn = {0521405998}");
+  expect(bib).toContain("edition = {2}");
+});
+
 test("long journal author lists survive the verified BibTeX export", async ({ page }) => {
   await open(page, "/verification");
   const citation = { row: 1, raw: "Example publication", title: "Example publication" };

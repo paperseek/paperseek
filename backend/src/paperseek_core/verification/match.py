@@ -27,6 +27,9 @@ class Evidence(CoreModel):
     authors: str
     year: str
     work_type: str = ""
+    publisher: str = ""
+    edition: str = ""
+    isbn: str = ""
     online_year: str = ""
     has_issue_year: bool = False
     sources: list[str] = []

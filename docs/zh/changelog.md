@@ -12,6 +12,7 @@ outline: 2
 - 内置 `LiteParse`（`PDFium` + `Tesseract` 绑定）与纯 Python `.docx` / `.xlsx` 回退解析，在独立限时子进程中按需解析带文字层的 PDF、DOCX、XLSX、TXT、Markdown、TeX、BibTeX、RIS 与 CSV/TSV，空闲时零额外内存占用。
 - 社区版支持按需配置可选的 [LibreOffice 与 Tesseract 语言包](self-hosting/index.md#attachment-tools)（`PAPERSEEK_LIBREOFFICE_PATH`、`PAPERSEEK_TESSDATA_PATH`）以扩展 `.doc`、`.pptx`、ODF/RTF 转换与扫描件 OCR；在线版服务端已预置上述组件。
 - 社区版文献核验每批支持最多 500 条（在线版 100 条），任务在服务端后台持久化运行，离开页面后继续执行。支持拖拽文件导入、点击三色统计胶囊（**已核实** / **需人工核对** / **无法匹配**）快捷筛选、一键展开待核对项、暂停期间编辑待核验条目，并新增 **BibTeX（仅已核实）** 与 **BibTeX（全部条目）** 导出。
+- 图书联网核验支持 Google Books、WorldCat 与 Open Library 的单册记录，按版次、出版社、出版年和 ISBN 核对，并保留图书字段导出 BibTeX。
 - 合并相同 DOI 的跨源证据，引文含卷期页码时优先核对正式卷期年（区分 Online First 在线发表年）；数据库仅登记起始页且一致时，将尾页标注为未确认。基础核验自动解析引文与高置信候选中的 DOI。
 - 支持按批勾选 AI 辅助和联网核验；重试默认沿用原搜索服务与范围，切换服务需二次确认。在线版文献综述调整为每篇 **3 积分**（原为 5 积分），文献核验按基础 / AI 辅助 / 联网补查分档计 **1 / 2 / 3 积分**（同批升级只补差额）。
 - 在统一的五标签连接面板（`LLM`、`Embedding`、`Rerank`、`Decision`、`Search`）上方按检索、核验、综述分别指定默认模型；月之暗面（Kimi）、阿里云百炼（千问）、智谱 AI（GLM）、硅基流动与火山方舟（豆包）新增**中国站 / 国际站**切换与独立密钥隔离，换用统一单色官方矢量图标，支持复用兼容的 OpenAI 与 DeepSeek 连接执行联网搜索，并完整兼容旧版已保存的中国科技云与火山引擎向量连接。

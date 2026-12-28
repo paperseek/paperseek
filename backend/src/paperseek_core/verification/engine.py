@@ -126,6 +126,10 @@ async def verify(ref: Reference, lookup: Lookup, *, use_model: bool = False, llm
         return separate + [combine_doi(group, ref) for group in groups.values()]
 
     def finish(verdict: Verdict, *reasons: str) -> VerificationResult:
+        # Paper indexes alone cannot establish the cited edition.
+        if ref.is_book and verdict in {"verified", "suspected_not_found", "inconclusive"}:
+            verdict = "inconclusive"
+            issues.append("book_edition_unconfirmed")
         ranked = sorted(candidates, key=rank, reverse=True)
         shown = identifiers + ranked[:3]
         if verdict in {"verified", "metadata_mismatch"}:

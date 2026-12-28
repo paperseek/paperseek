@@ -7,7 +7,16 @@ import { loadSettings, settingsRevision } from "../settings/store";
 import { verificationApi } from "./api";
 import { invalidateHistory, verificationDraft } from "../workspace/state";
 
-export const fields = ["title", "authors", "year", "venue", "doi", "arxiv", "pmid", "volume", "issue", "pages"] as const;
+const articleFields = ["title", "authors", "year", "venue", "doi", "arxiv", "pmid", "volume", "issue", "pages"] as const;
+export const fields = [...articleFields, "publisher", "edition", "isbn"] as const;
+
+function isBook(ref: Reference) {
+  return Boolean((!ref.kind && ref.isbn) || (/^(?:book|monograph|专著|图书|\[m(?:\/ol)?\])$/i.test(ref.kind || "") && !ref.venue?.startsWith("//")));
+}
+
+export function editFields(ref: Reference) {
+  return isBook(ref) ? fields : articleFields;
+}
 
 export interface Row {
   citation: Reference;
@@ -27,7 +36,7 @@ export function visibleCandidates(result: NonNullable<Row["result"]>) {
 export function rowOutcome({ result }: Row): VerificationOutcome | "" {
   if (!result) return "";
   if (result.verdict === "verified" || result.verdict === "identifier_only") return "verified";
-  if (result.issues.some(issue => ["nssd_timeout", "source_timeout", "publisher_timeout", "publisher_unavailable", "publisher_no_metadata"].includes(issue))) return "inconclusive";
+  if (result.issues.some(issue => ["book_edition_unconfirmed", "book_edition_conflict", "nssd_timeout", "source_timeout", "publisher_timeout", "publisher_unavailable", "publisher_no_metadata"].includes(issue))) return "inconclusive";
   if (result.verdict === "suspected_not_found") return "suspected_not_found";
   // Saved inconclusive results can include unrelated title hits alongside a failed provider.
   if (
@@ -160,7 +169,8 @@ export function toBibtex(rows: Row[], verifiedOnly: boolean): string {
     const conference = kind === "proceedings-article" || (kind !== "journal-article"
       && !/^proceedings of (?:the )?(?:national academy of sciences|royal society)\b/i.test(venue)
       && CONF_PATTERN.test(venue));
-    const entryType = isPreprint ? "misc" : venue ? (conference ? "inproceedings" : "article") : "misc";
+    const book = isBook(ref);
+    const entryType = book ? "book" : isPreprint ? "misc" : venue ? (conference ? "inproceedings" : "article") : "misc";
     const venueField = entryType === "inproceedings" ? "booktitle" : entryType === "article" ? "journal" : "howpublished";
 
     let note = "";
@@ -178,7 +188,10 @@ export function toBibtex(rows: Row[], verifiedOnly: boolean): string {
       ["title", title],
       ["author", formatBibAuthors(authors)],
       ["year", year],
-      [venueField, isPreprint ? "" : venue],
+      [venueField, isPreprint || book ? "" : venue],
+      ["publisher", book ? pick("publisher") : ""],
+      ["edition", book ? ref.edition || "" : ""],
+      ["isbn", book ? ref.isbn || "" : ""],
       ["volume", volume],
       ["number", issue],
       ["pages", pages],

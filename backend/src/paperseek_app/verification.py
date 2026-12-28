@@ -305,6 +305,8 @@ def register_verification_routes(
                             continue
                         reference = result.reference.model_copy(update={"row": other.row})
                         copied = result.model_copy(update={"reference": reference})
+                        if saved.get(other.row) == copied:
+                            continue
                         if not await run_in_threadpool(worker.save, record.id, other, copied):
                             raise HTTPException(404)
                         if other.row in state.failed:

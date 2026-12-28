@@ -77,6 +77,12 @@ Basic verification resolves both cited DOIs and DOIs discovered on unambiguous c
 
 For regional journals, working papers, or recent articles whose full volume/issue/page details are not yet indexed in standard bibliographic APIs, enable **Web verification** to inspect live publisher pages.
 
+### Checking book editions
+
+Mark books with `[M]` or import a BibTeX or RIS book entry. Include the publisher, publication year, ISBN and edition when available.
+
+With web verification enabled, the search provider may also receive the publisher and ISBN. PaperSeek compares one edition at a time using Google Books, WorldCat or Open Library records. If the citation gives only a title and author, the edition is uncertain, or records for the same ISBN disagree, check the copyright page and update the citation.
+
 ### Setting up a search service
 
 Open **Settings → Model service**:

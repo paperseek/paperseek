@@ -1162,6 +1162,17 @@ class ApiTests(unittest.TestCase):
                 self.assertEqual(row["result"]["reference"]["row"], n)
                 self.assertEqual(row["result"]["verdict"], "verified")
 
+            from paperseek_community.persistence.sqlite_verification import SQLiteVerificationStore
+            with patch.object(SQLiteVerificationStore, "save", autospec=True) as save:
+                resumed = client.post("/api/v1/verification/jobs", json={"record_id": record["id"], "references": refs})
+                self.assertEqual(resumed.status_code, 202)
+                for _ in range(100):
+                    if not (client.get(url).json()["progress"] or {}).get("running"):
+                        break
+                    time.sleep(.02)
+                save.assert_not_called()
+                self.assertEqual(calls.await_count, 2)
+
     def test_duplicate_batch_row_is_not_stranded_when_primary_check_fails(self):
         import time
 
