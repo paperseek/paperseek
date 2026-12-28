@@ -1,0 +1,1 @@
+import{V as e,Y as t,at as n}from"./state-D3u8ulgk.js";import{t as r}from"./SavedRecordList-DZkDxXeA.js";var i=t({__name:`ReviewList`,setup(t){return(t,i)=>(n(),e(r,{module:`reviews`}))}});export{i as default};
