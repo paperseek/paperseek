@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import io
 from pathlib import Path
 import tempfile
@@ -9,10 +10,13 @@ from unittest.mock import patch
 from zipfile import ZipFile
 
 import docx
+from docx.enum.style import WD_STYLE_TYPE
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from openpyxl import Workbook
 
 from fixtures.query import FixtureLLM, RecordingObserver, SequenceSource, QUESTION, golden_records, read_text, source_result
+from paperseek_app.attachments import register_run_attachment_route
 from paperseek_app.submission import RunSubmission, prepare_run_submission
 from paperseek_community.api import create_app
 from paperseek_core.attachments import (
@@ -144,6 +148,12 @@ class SearchAttachmentParsingTests(unittest.TestCase):
         sheet.append([title, "hidden cell", "A" * 325 + " abstract end", 2026])
         sheet.column_dimensions["A"].width = 5
         sheet.column_dimensions["B"].hidden = True
+        sheet["E1"] = "hidden note"
+        sheet["E1"].number_format = ";;;"
+        sheet["F1"] = 987654
+        sheet["F1"].number_format = ";;;@"
+        sheet["G1"] = "visible text"
+        sheet["G1"].number_format = ";;;@"
         sheet.append(["hidden row"])
         sheet.row_dimensions[2].hidden = True
         for visibility in ("hidden", "veryHidden"):
@@ -159,9 +169,30 @@ class SearchAttachmentParsingTests(unittest.TestCase):
         self.assertIn(title, preview.text)
         self.assertIn("abstract end", preview.text)
         self.assertNotIn("hidden", preview.text)
+        self.assertNotIn("987654", preview.text)
+        self.assertIn("visible text", preview.text)
         self.assertNotIn("outside", preview.text)
         self.assertTrue(preview.truncated)
         self.assertIn("table_truncated", preview.warnings)
+
+    def test_word_fallback_omits_hidden_character_and_paragraph_styles(self):
+        document = docx.Document()
+        hidden = document.styles.add_style("Internal", WD_STYLE_TYPE.CHARACTER)
+        hidden.font.hidden = True
+        child = document.styles.add_style("Internal citation", WD_STYLE_TYPE.CHARACTER)
+        child.base_style = hidden
+        para = document.add_paragraph("Public abstract")
+        para.add_run("private", style=child)
+        para.add_run("draft").font.hidden = True
+        para.add_run(" end").font.hidden = False
+        notes = document.styles.add_style("Notes", WD_STYLE_TYPE.PARAGRAPH)
+        notes.font.hidden = True
+        document.add_paragraph("private paragraph", style=notes)
+        buf = io.BytesIO()
+        document.save(buf)
+        with patch("paperseek_core.attachments.resolve_libreoffice_executable", return_value=None):
+            preview = parse_search_attachment(buf.getvalue(), filename="draft.docx")
+        self.assertEqual(preview.text, "Public abstract end")
 
     def test_word_fallback_stops_at_manual_page_limit_and_reports_layout(self):
         buf = io.BytesIO()
@@ -414,6 +445,39 @@ class SearchAttachmentIntentAndApiTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("reference_filename", event.payload)
         self.assertGreater(event.payload["warning_count"], 0)
 
+    async def test_busy_attachment_route_rejects_before_reading_body(self):
+        app = FastAPI()
+        register_run_attachment_route(app)
+        endpoint = app.routes[-1].endpoint
+        release = asyncio.Event()
+        started = []
+
+        async def stream():
+            started.append(True)
+            await release.wait()
+            yield b""
+
+        request = SimpleNamespace(stream=stream)
+        tasks = [asyncio.create_task(endpoint(request, "a.txt")) for _ in range(2)]
+        try:
+            await asyncio.sleep(0)
+            self.assertEqual(len(started), 2)
+            busy = await asyncio.wait_for(endpoint(request, "b.txt"), timeout=1)
+            self.assertEqual(busy.status_code, 429)
+            self.assertEqual(len(started), 2)
+        finally:
+            release.set()
+            for task in tasks:
+                task.cancel()
+            await asyncio.gather(*tasks, return_exceptions=True)
+        async def stalled():
+            raise TimeoutError
+            yield
+
+        for _ in range(3):
+            retry = await endpoint(SimpleNamespace(stream=stalled), "retry.txt")
+            self.assertEqual(retry.status_code, 408)
+
     def test_http_attachment_preview_endpoint_validates_and_extracts(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
             app = create_app(Path(temp) / "test.db")
@@ -441,6 +505,10 @@ class SearchAttachmentIntentAndApiTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(bad.json()["error"]["code"], "attachment_unsupported_format")
                 self.assertTrue(bad.json()["error"]["request_id"])
                 path = "/api/v1/runs/attachment"
+                long_name = client.post(path, params={"filename": "a" * 246 + ".markdown"}, content=b"abstract")
+                self.assertEqual(long_name.status_code, 200, long_name.text)
+                self.assertEqual(long_name.json()["format"], "md")
+                self.assertEqual(long_name.json()["filename"], "a" * 191 + ".markdown")
                 self.assertIn("413", app.openapi()["paths"][path]["post"]["responses"])
                 large = client.post(path, params={"filename": "big.txt"}, content=b"x" * (10 * 1024 * 1024 + 1))
                 self.assertEqual(large.status_code, 413)

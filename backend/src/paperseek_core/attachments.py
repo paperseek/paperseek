@@ -82,6 +82,9 @@ def sanitize_attachment_filename(filename: str) -> str:
     cleaned = _CONTROL_RE.sub("", raw).strip()
     if not cleaned or cleaned in {".", ".."}:
         return "attachment"
+    suffix = Path(cleaned).suffix
+    if len(cleaned) > 200 and suffix[1:].lower() in SUPPORTED_EXTENSIONS:
+        return cleaned[:200 - len(suffix)] + suffix
     return cleaned[:200]
 
 

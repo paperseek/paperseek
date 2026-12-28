@@ -39,7 +39,8 @@ def register_run_attachment_route(
     @app.post(
         "/api/v1/runs/attachment",
         response_model=AttachmentPreview,
-        responses={413: {"model": ErrorResponse}, 422: {"model": ErrorResponse}},
+        responses={408: {"model": ErrorResponse}, 413: {"model": ErrorResponse},
+                   422: {"model": ErrorResponse}, 429: {"model": ErrorResponse}},
         openapi_extra={
             "requestBody": {
                 "required": True,
@@ -56,12 +57,18 @@ def register_run_attachment_route(
         filename: str = Query(default="", max_length=255),
         _account: Any = Depends(context),
     ):
-        data = bytearray()
-        async for chunk in request.stream():
-            if len(data) + len(chunk) > max_bytes:
-                return failure("attachment_too_large", "Attachment exceeds the 10 MB limit.", 413)
-            data.extend(chunk)
+        if parses.locked():
+            return failure("attachment_busy", "Attachment processing is busy. Please retry shortly.", 429)
         async with parses:
+            data = bytearray()
+            try:
+                async with asyncio.timeout(60):
+                    async for chunk in request.stream():
+                        if len(data) + len(chunk) > max_bytes:
+                            return failure("attachment_too_large", "Attachment exceeds the 10 MB limit.", 413)
+                        data.extend(chunk)
+            except TimeoutError:
+                return failure("attachment_timeout", "Attachment upload timed out.", 408)
             if await request.is_disconnected():
                 return failure("attachment_cancelled", "Attachment upload cancelled.", 499)
             try:
