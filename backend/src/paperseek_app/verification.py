@@ -196,7 +196,7 @@ def register_verification_routes(
         except SearchUnavailable as exc:
             return JSONResponse({"error": {"code": exc.code}}, status_code=409 if exc.code == "web_changed" else 503)
 
-    async def checked(payload, account, store, *, retry=False, selection=None):
+    async def checked(payload, account, store, *, retry=False, selection=None, previous=None):
         async with lookups:
             if payload.record_id is None:
                 if payload.supplement:
@@ -216,6 +216,9 @@ def register_verification_routes(
                 result = await check(account, payload, saved)
             else:
                 result = await check(account, payload)
+                if previous and previous.web:
+                    # A database-only retry has no new search evidence to replace the old one.
+                    result = result.model_copy(update={"web": previous.web, "web_selection": previous.web_selection})
             if selection:
                 result = result.model_copy(update={"web_selection": selection})
             if save_result:
@@ -248,6 +251,8 @@ def register_verification_routes(
                 if row.citation.row != ref.row or row.citation.raw != ref.raw:
                     raise HTTPException(409, "citation_changed")
                 if row.result:
+                    if ref != row.citation:
+                        raise HTTPException(409, "citation_changed")
                     saved[ref.row] = row.result
                 elif ref != row.citation:
                     edits.append(ref)
@@ -288,6 +293,22 @@ def register_verification_routes(
                     key = ref.model_copy(update={"row": 0}).model_dump_json()
                     groups.setdefault(key, []).append(ref)
 
+                for group in groups.values():
+                    group.sort(key=lambda r: 0 if r.row in saved and saved[r.row].web else 1 if r.row in saved else 2)
+                by_row = {r.row: group for group in groups.values() for r in group}
+
+                async def copy_result(ref, result):
+                    # Only the original check settles credits. Copies keep their own row numbers.
+                    for other in by_row[ref.row]:
+                        if other.row == ref.row:
+                            continue
+                        reference = result.reference.model_copy(update={"row": other.row})
+                        copied = result.model_copy(update={"reference": reference})
+                        if not await run_in_threadpool(worker.save, record.id, other, copied):
+                            raise HTTPException(404)
+                        if other.row in state.failed:
+                            state.failed.remove(other.row)
+
                 async def phase(items, process):
                     # A worker takes the next item only after its previous row is saved.
                     queue = iter(items)
@@ -298,7 +319,9 @@ def register_verification_routes(
                                 state.active_rows.append(ref.row)
                                 state.active = state.active_rows[0]
                                 try:
-                                    if await process(ref):
+                                    result = await process(ref)
+                                    if result:
+                                        await copy_result(ref, result)
                                         break
                                 finally:
                                     state.active_rows.remove(ref.row)
@@ -315,8 +338,7 @@ def register_verification_routes(
                     if not result or (payload.retry and result.verdict == "inconclusive" and (not payload.use_web or not result.web)):
                         item = VerificationRequest(record_id=record.id, reference=ref, use_model=payload.use_model)
                         try:
-                            result = await checked(item, account, worker, selection=selection or (
-                                result.web_selection if result else None))
+                            result = await checked(item, account, worker, selection=selection, previous=result)
                         except HTTPException:
                             raise
                         except Exception as exc:
@@ -328,7 +350,7 @@ def register_verification_routes(
                     if payload.use_web and (needs_web(result) or (
                             (payload.retry or ref.row in resume) and result.verdict == "inconclusive" and result.web)):
                         targets.append(ref)
-                    return True
+                    return result
 
                 await phase(groups.values(), base)
                 targets.sort(key=lambda ref: ref.row)
@@ -340,16 +362,18 @@ def register_verification_routes(
                 async def web(ref):
                     item = VerificationRequest(record_id=record.id, reference=ref, use_model=payload.use_model, supplement=True)
                     try:
-                        await checked(item, account, worker, retry=payload.retry or ref.row in resume, selection=selection)
+                        result = await checked(item, account, worker, retry=payload.retry or ref.row in resume, selection=selection)
                     except SearchUnavailable as exc:
                         state.error = exc.code
                         if exc.code not in {"web_no_call", "web_timeout", "web_response"}:
                             raise
+                        state.web_current += 1
+                        return
                     except Exception as exc:
                         state.error = "quota_exhausted" if getattr(exc, "code", "") == "quota_exhausted" else "web_unavailable"
                         raise
                     state.web_current += 1
-                    return True
+                    return result
 
                 await phase([[ref] for ref in targets], web)
 

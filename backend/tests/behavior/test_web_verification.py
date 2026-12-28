@@ -81,6 +81,23 @@ class SearchTests(unittest.IsolatedAsyncioTestCase):
             await search(client, dict(provider="deepseek", model="search", base_url=SEARCH_ROUTES["deepseek"][1]),
                          "key", TITLE + " site:example.org", domains=["jstor.org", "nature.com"])
 
+    async def test_deepseek_large_scope_keeps_late_domains_in_one_search(self):
+        import json
+        requests = []
+        urls = ["https://proceedings.neurips.cc/paper/abc", "https://www.dlyj.ac.cn/article"]
+
+        def handler(request):
+            requests.append(json.loads(request.content))
+            rows = [{"url": "https://example.org/other"}] * 45 + [{"url": url} for url in urls]
+            return httpx.Response(200, json={"results": rows})
+
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            hit = await search(client, dict(provider="deepseek", model="search", base_url=SEARCH_ROUTES["deepseek"][1]),
+                               "key", TITLE + " site:example.org")
+        self.assertEqual(requests, [{"query": TITLE, "count": 50}])
+        self.assertEqual(hit.calls, 1)
+        self.assertCountEqual([s.url for s in hit.sources], urls)
+
     async def test_rank_all_candidates_before_truncating_or_fetching(self):
         from unittest.mock import AsyncMock, patch
         ref = REF.model_copy(update={"doi": DOI})

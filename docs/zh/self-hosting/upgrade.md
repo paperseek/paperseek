@@ -99,19 +99,3 @@ paperseek serve --database /data/paperseek/paperseek.db
 ## 版本回退说明
 
 如需回退至旧版本，请先停止所有 `1.1.4` 进程，随后将**升级前备份的完整数据目录**与**对应的旧版运行环境/镜像标签**一并恢复。请勿使用旧版程序直接打开已向前迁移的 SQLite 数据库文件。
-
-### 临时用 1.1.2 读取核验历史
-
-若需在 `1.1.2` 与 `1.1.3` 之间临时使用旧版程序只读核对核验记录，请在停止所有写入进程并**完整备份数据目录**后，使用 **`1.1.3` 的 Python 环境**针对数据库独立副本执行转换（省略 `--apply` 可先执行只读预演）：
-
-```sh
-# 1. 生成供 1.1.2 只读查看的兼容投影（原始 1.1.3 数据保留在同一行的 result_v113 列）
-python -m paperseek_community.verification_rollback prepare /path/to/copy.db --apply
-
-# 2. 切回 1.1.3 前，先停止 1.1.2 进程并恢复完整 1.1.3 字段
-python -m paperseek_community.verification_rollback restore /path/to/copy.db --apply
-```
-
-::: warning 只读副本注意事项
-在 `1.1.2` 打开该副本期间**仅限只读查看**，请勿编辑、删除或重试核验批次。若旧版兼容列被改写，`restore` 会自动中止并回滚事务以保护数据，需对照备份人工核查。该工具仅处理引文核验结果表，不涉及模型连接或其他历史数据。
-:::

@@ -358,6 +358,29 @@ class VerificationTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((result.verdict, result.wording_model), ("verified", "assisted"))
         self.assertEqual(llm.chat_json.await_count, 2)
 
+    async def test_explicit_names_initials_and_editions_cannot_be_waived(self):
+        venue = "Proceedings of the 34th ACM International Conference on Information and Knowledge Management"
+        ref = parse_line(f"Xu H. {TITLE}[C]//{venue}. New York: ACM, 2020: 19-24.", 1)
+        record = paper(author="Henry Robert Xu")
+        record = record.model_copy(update={"source": record.source.model_copy(update={"source_title": venue})})
+        for author, cited, field in (
+            ("Xu H", venue, ""), ("Xu H R", venue, ""), ("Xu HR", venue, ""),
+            ("Helen Xu", venue, "authors"), ("Xu Helen", venue, "authors"),
+            ("Xu H J", venue, "authors"), ("Xu HJ", venue, "authors"),
+            ("Xu H", venue.replace("34th", "33rd"), "venue"),
+        ):
+            for enabled in (False, True):
+                llm = AsyncMock()
+                llm.chat_json.return_value = json.dumps({field: True})
+                result = await verify(ref.model_copy(update={"authors": author, "venue": cited}),
+                                      AsyncMock(return_value=[record]), use_model=enabled, llm=llm)
+                if not field:
+                    self.assertEqual(result.verdict, "verified", (author, cited))
+                else:
+                    self.assertIn(result.verdict, {"metadata_mismatch", "inconclusive"})
+                    self.assertIn(field, result.candidates[0].differences)
+                    self.assertEqual(llm.chat_json.await_count, int(enabled))
+
     async def test_order_takes_precedence_over_matching_initials(self):
         ref = parse_line(APA + " " + DOI, 1).model_copy(update={"authors": "Jane Smith; John Smith"})
         names = PaperNames(authors=[PaperAuthor(display_name=n) for n in ["John Smith", "Jane Smith"]])
@@ -816,27 +839,6 @@ class VerificationTests(unittest.IsolatedAsyncioTestCase):
 
 
 class ApiTests(unittest.TestCase):
-    def test_history_rollback_retains_full_rows_and_refuses_overwrites(self):
-        import sqlite3
-        from paperseek_community.verification_rollback import convert
-        item = asyncio.run(verify(parse_line(APA, 1), AsyncMock(return_value=[paper()])))
-        with sqlite3.connect(":memory:") as db:
-            db.execute("CREATE TABLE verification_rows(batch TEXT, number INTEGER, result TEXT)")
-            db.executemany("INSERT INTO verification_rows VALUES ('a',?,?)",
-                           [(i, item.model_dump_json()) for i in range(101)])
-            self.assertEqual(convert(db, False), 101)
-            projected = json.loads(db.execute("SELECT result FROM verification_rows LIMIT 1").fetchone()[0])
-            self.assertNotIn("web", projected)
-            self.assertNotIn("field_sources", projected["candidates"][0])
-            db.execute("SAVEPOINT trial")
-            db.execute("UPDATE verification_rows SET result='{}' WHERE number=100")
-            with self.assertRaises(ValueError):
-                convert(db, True)
-            db.execute("ROLLBACK TO trial")
-            self.assertEqual(convert(db, True), 101)
-            self.assertEqual(db.execute("SELECT DISTINCT result FROM verification_rows").fetchall(),
-                             [(item.model_dump_json(),)])
-
     def test_first_pause_persists_consent_and_queued_edits_across_restart(self):
         from threading import Event
         from paperseek_core.verification.web import SearchUnavailable
@@ -882,13 +884,14 @@ class ApiTests(unittest.TestCase):
 
     def test_web_retry_pins_connection_and_scope_and_never_searches_without_consent(self):
         from datetime import UTC, datetime
-        from paperseek_core.verification.web import WebEvidence
+        from paperseek_core.verification.web import WebEvidence, WebSource
         module = "paperseek_community.api_routes.verification."
         ref = parse_line(APA, 1)
         item = asyncio.run(verify(ref, AsyncMock(return_value=[]))).model_copy(update={"verdict": "inconclusive"})
         defaults = {"search": "original", "web_scope": "academic"}
         route = dict(provider="tavily", model="search", base_url="https://example.org/v1")
-        evidence = WebEvidence(provider="tavily", model="search", checked_at=datetime.now(UTC), sources=[], calls=1)
+        evidence = WebEvidence(provider="tavily", model="search", checked_at=datetime.now(UTC), sources=[
+            WebSource(url="https://example.org/article", title=TITLE)], calls=1)
         calls = []
 
         async def search(before, client, selected, key, lookup, **kwargs):
@@ -912,14 +915,15 @@ class ApiTests(unittest.TestCase):
                     if not batch["progress"] or not batch["progress"]["running"]:
                         self.assertIsNone(batch["progress"])
                         self.assertNotIn("fake-private-key", str(batch))
-                        return
+                        return batch["rows"][0]["result"]["web"]
                     time.sleep(.02)
                 self.fail("Job did not finish")
 
-            run()
+            original = run()
+            self.assertTrue(original["sources"])
             job.update(retry=True, use_web=False)
-            run()
-            run()
+            self.assertEqual(run(), original)
+            self.assertEqual(run(), original)
             self.assertEqual(calls, [("original", True)])
             defaults.update(search="another", web_scope="all")
             job["use_web"] = True
@@ -1000,7 +1004,7 @@ class ApiTests(unittest.TestCase):
             self.assertIsNone(record["progress"])
             self.assertEqual(sorted(calls[0]), list(range(1, 7)))
             self.assertEqual(sorted(calls[1][4:]), list(range(1, 7)))
-            self.assertTrue(all(row["result"]["web"] for row in record["rows"][:6]))
+            self.assertTrue(all(row["result"]["web"] for row in record["rows"]))
 
     def test_job_finishes_without_polling_and_pause_only_stops_pending_work(self):
         import asyncio
@@ -1119,6 +1123,29 @@ class ApiTests(unittest.TestCase):
                 self.assertEqual(result.json()["doi_checks"][0]["origin"], "candidate")
             self.assertEqual(client.post("/api/v1/verification/preview?format=xlsx", content=b"broken").status_code, 422)
             self.assertEqual(client.post("/api/v1/verification/preview", content=b"." * (MAX_BYTES + 1)).status_code, 413)
+
+    def test_successful_duplicate_fills_earlier_and_later_rows(self):
+        async def check(ref, *_args, **_kwargs):
+            if ref.row == 1:
+                raise RuntimeError("temporary failure")
+            return await verify(ref, AsyncMock(return_value=[paper()]))
+
+        refs = [parse_line(APA, n).model_dump() for n in (1, 2, 3)]
+        with (TemporaryDirectory() as temp, TestClient(create_app(Path(temp) / "dup.db"),
+              base_url="http://localhost") as client,
+              patch("paperseek_community.api_routes.verification.verify", side_effect=check) as calls):
+            started = client.post("/api/v1/verification/jobs", json={"references": refs})
+            url = "/api/v1/verification/history/" + started.json()["id"]
+            for _ in range(100):
+                record = client.get(url).json()
+                if not (record["progress"] or {}).get("running"):
+                    break
+                time.sleep(.02)
+            self.assertIsNone(record["progress"])
+            self.assertEqual(calls.await_count, 2)
+            for n, row in enumerate(record["rows"], 1):
+                self.assertEqual(row["result"]["reference"]["row"], n)
+                self.assertEqual(row["result"]["verdict"], "verified")
 
     def test_duplicate_batch_row_is_not_stranded_when_primary_check_fails(self):
         import time

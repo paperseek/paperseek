@@ -382,6 +382,21 @@ test("leaving a running batch detaches without pausing, and reload only observes
   expect(requests).toEqual(["start", "pause"]);
 });
 
+test("old batches reuse a later successful duplicate for an earlier failed row", async ({ page }) => {
+  const citation = { row: 2, raw: "Duplicate" };
+  const result = { reference: citation, model: "off", verdict: "verified", issues: [], checks: [], candidates: [] };
+  const rows = [{ citation: { ...citation, row: 1 } }, { citation, result }];
+  await open(page, "/verification");
+  await page.route("**/verification/history/duplicates", route => route.fulfill({
+    json: { id: "duplicates", use_model: false, rows, progress: { running: false, failed: [1] } },
+  }));
+  await page.goto("/verification/duplicates");
+  await expect(page.locator(".entry .verified")).toHaveCount(2);
+  await page.locator("summary").first().click();
+  await expect(page.getByText("与第 2 行重复")).toBeVisible();
+  await expect(page.getByText("重试未完成项")).toHaveCount(0);
+});
+
 test("reopening a finished batch requires web consent and confirms a changed service", async ({ page }) => {
   const state = createState();
   Object.assign(state.defaults, { search: "active" });

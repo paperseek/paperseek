@@ -154,7 +154,7 @@ def published_citation(url: str, raw: str, query: str) -> PaperRecord | None:
 
 def _site_query(query, domains):
     text = re.sub(r"(?i)(?<!\w)-?site:\S+", "", query).strip()
-    return text + " " + " OR ".join("site:" + host for host in domains)
+    return " ".join([text, " OR ".join("site:" + host for host in domains)]).strip()
 
 
 def _source_key(source):
@@ -239,10 +239,16 @@ async def search(client: httpx.AsyncClient, route: dict, key: str, query: str, *
             data = response.raise_for_status().json()
             rows = data["results"]
         elif provider == "deepseek" and not route.get("native_search"):
+            body = {"query": query}
             if restricted:
-                query = _site_query(query, domains)
+                # Long OR chains can silently lose the last sites. Keep one request and
+                # apply the full scope locally before ranking the expanded candidate pool.
+                if len(domains) > 30:
+                    body = {"query": _site_query(query, ()), "count": 50}
+                else:
+                    body["query"] = _site_query(query, domains)
             response = await client.post(base.removesuffix("/v1") + "/v1/tools/search",
-                                         headers=headers, json={"query": query}, timeout=25)
+                                         headers=headers, json=body, timeout=25)
             data = response.raise_for_status().json()
             rows = data["results"]
         elif provider == "exa":

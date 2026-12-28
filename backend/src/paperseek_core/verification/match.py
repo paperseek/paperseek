@@ -85,31 +85,41 @@ def _partial_authors(record: PaperRecord, authors: list[str]) -> bool:
     return False
 
 
-def _name_agrees(supplied: str, actual: str) -> bool:
+def _given_names(value: str) -> list[str]:
+    # Vancouver initials can be packed into one word ("Smith JR").
+    parts = re.findall(r"[^\W_]+", value)
+    if len(parts) == 1 and re.fullmatch(r"[A-Z]{2,4}", parts[0]):
+        parts = list(parts[0])
+    return [normalized(part) for part in parts]
+
+
+def _name_match(supplied: str, actual: str) -> Literal["same", "conflict", "wording"]:
     if normalized(supplied) == normalized(actual):
-        return True
+        return "same"
     if CJK.search(actual):
-        return False
+        return "wording"
     family = actual.split(",")[0] if "," in actual else actual.split()[-1]
     given = actual.split(",", 1)[1].strip() if "," in actual else actual.rsplit(" ", 1)[0]
-    tokens = re.findall(r"[^\W_]+", supplied.casefold())
+    tokens = re.findall(r"[^\W_]+", supplied)
     if not tokens:
-        return False
+        return "wording"
     if "," in supplied:
-        surname, initials = supplied.split(",", 1)
+        surname, names = supplied.split(",", 1)
     elif normalized(tokens[0]) == normalized(family):
-        surname, initials = tokens[0], "".join(tokens[1:])
+        surname, names = tokens[0], " ".join(tokens[1:])
     else:
-        surname, initials = tokens[-1], "".join(tokens[:-1])
+        surname, names = tokens[-1], " ".join(tokens[:-1])
     size = len(surname.split())
     if "," not in actual and 1 < size < len(actual.split()):
         # A family name can have several words: "van der Maaten, L." is "Laurens van der Maaten".
         family, given = " ".join(actual.split()[-size:]), " ".join(actual.split()[:-size])
     if normalized(surname) != normalized(family):
-        return False
-    if given != actual and normalized(initials) and normalized(given)[:1] != normalized(initials)[:1]:
-        return False
-    return True
+        return "wording"
+    if given != actual:
+        for left, right in zip(_given_names(names), _given_names(given)):
+            if left != right and not (min(len(left), len(right)) == 1 and left[:1] == right[:1]):
+                return "conflict"
+    return "same"
 
 
 def _name_parts(value: str) -> list[str]:
@@ -140,11 +150,14 @@ def _author_match(cited: str, authors: list[str], style: str) -> Literal["same",
         # An exact name elsewhere takes precedence over an initials-only match here.
         if normalized(supplied) in exact and normalized(supplied) != normalized(actual):
             return "conflict"
-        if _name_agrees(supplied, actual):
+        match = _name_match(supplied, actual)
+        if match == "same":
             continue
+        if match == "conflict":
+            return "conflict"
         # AI reviews the discrepancy, but cannot waive a displaced author or replace a
         # complete, different Chinese name with another name in the same script.
-        if any(_name_agrees(supplied, other) for other in authors):
+        if any(_name_match(supplied, other) == "same" for other in authors):
             return "conflict"
         if CJK.fullmatch(supplied[:1]) and CJK.fullmatch(actual[:1]) and _name_parts(supplied) != _name_parts(actual):
             return "conflict"
@@ -159,7 +172,18 @@ def _author_match(cited: str, authors: list[str], style: str) -> Literal["same",
     return "wording" if wording else "same"
 
 
+def _edition_conflict(cited: str, venue: str) -> bool:
+    # Omitted editions are common. Explicit, conflicting numbers are not aliases.
+    for pattern in (r"\b(\d+)(?:st|nd|rd|th)\b|第\s*(\d+)\s*届", r"(?<!\d)((?:19|20)\d{2})(?!\d)"):
+        left, right = (re.search(pattern, text, re.I) for text in (cited, venue))
+        if left and right and left.group(left.lastindex) != right.group(right.lastindex):
+            return True
+    return False
+
+
 def _venue_agrees(cited: str, venue: str) -> bool:
+    if _edition_conflict(cited, venue):
+        return False
     minor = {"of", "the", "and", "in", "on", "for"}
 
     def proceedings_title(value: str) -> str:
@@ -418,7 +442,8 @@ class ModelReview:
                 self.status = "assisted"
             self.wording.update({(name, pair[1]): same is not None and name in same for name, pair in new.items()})
         agreed = [name for name, pair in asked.items() if self.wording.get((name, pair[1]))
-                  and (name != "authors" or comparison.author_wording)]
+                  and (name != "authors" or comparison.author_wording)
+                  and (name != "venue" or not _edition_conflict(ref.venue, item.venue))]
         if bilingual and "title" not in agreed:
             return item
         return item.model_copy(update={

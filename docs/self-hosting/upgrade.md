@@ -99,19 +99,3 @@ Open `http://127.0.0.1:8765`, confirm migrated history records open and export a
 ## Rollback procedure
 
 To revert to an earlier release, stop all `1.1.4` processes first and restore **both** the pre-upgrade data directory backup and the previous Python environment or container image tag. Never point an older PaperSeek runtime at a SQLite database that has already been migrated forward.
-
-### Read verification history temporarily with 1.1.2
-
-To inspect `1.1.3` verification records temporarily with a `1.1.2` reader, stop all writers, back up the full data directory, and run the rollback utility on a **separate database copy** using the **`1.1.3` Python environment** (omit `--apply` for a dry run):
-
-```sh
-# 1. Project 1.1.2-compatible fields (preserving full 1.1.3 data in result_v113)
-python -m paperseek_community.verification_rollback prepare /path/to/copy.db --apply
-
-# 2. Stop the 1.1.2 process and restore full 1.1.3 records before restarting 1.1.3
-python -m paperseek_community.verification_rollback restore /path/to/copy.db --apply
-```
-
-::: warning Read-only copy restriction
-Treat the projected copy as **strictly read-only** while opened under `1.1.2` — do not edit, delete, or retry batches. If a projected row is modified, `restore` aborts and rolls back the transaction so differences can be reconciled against your backup. Model settings and other tables are outside this utility.
-:::

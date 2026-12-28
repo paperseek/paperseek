@@ -242,19 +242,20 @@ function citationKey(citation: Reference) {
   return JSON.stringify({ ...citation, row: 0 });
 }
 
-function reuse(row: Row, result: VerificationResult) {
-  row.duplicate = result.reference.row;
-  row.result = { ...result, reference: { ...result.reference, row: row.citation.row } };
-}
-
 export function restoreRows(record: VerificationDetail): Row[] {
+  // Older batches only saved the successful row, which could follow an earlier failure.
   const checked = new Map<string, VerificationResult>();
+  for (const { citation, result } of record.rows) {
+    const key = citationKey(citation);
+    if (result && !checked.has(key)) checked.set(key, result);
+  }
   return record.rows.map(({ citation, result }) => {
     const row: Row = { citation, result: result ?? undefined };
-    const key = citationKey(citation);
-    const saved = checked.get(key);
-    if (result) checked.set(key, result);
-    else if (saved) reuse(row, saved);
+    const saved = checked.get(citationKey(citation));
+    if (saved && saved.reference.row !== citation.row) {
+      row.duplicate = saved.reference.row;
+      row.result ??= { ...saved, reference: { ...saved.reference, row: citation.row } };
+    }
     return row;
   });
 }
@@ -329,7 +330,7 @@ export function useBatch(fixedParallel = false) {
       useWeb.value = Boolean(progress?.use_web);
       rows.value = restoreRows(record);
       for (const row of rows.value) {
-        if (progress?.failed?.includes(row.citation.row)) row.error = "failedCheck";
+        if (!row.result && progress?.failed?.includes(row.citation.row)) row.error = "failedCheck";
       }
       running.value = Boolean(progress?.running);
       activeRows.value = progress?.active_rows ?? (progress?.active ? [progress.active] : []);
