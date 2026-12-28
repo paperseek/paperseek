@@ -27,6 +27,7 @@ test("saved verification resumes pending rows and the black new button always st
   } }));
   await page.route("**/verification/jobs", route => {
     const job = route.request().postDataJSON();
+    expect(job.serial).toBe(true);
     calls.push(job.record_id);
     expect(job.references).toEqual(rows);
     return route.fulfill({ json: saved });
@@ -37,6 +38,12 @@ test("saved verification resumes pending rows and the black new button always st
   await page.locator(".sb-scroll").getByText(saved.title).click();
   await page.reload();
   await expect(page.locator(".entry .verified")).toHaveCount(1);
+  const mode = page.getByRole("combobox", { name: "核验方式" });
+  await expect(mode).toContainText("并发（4 条）");
+  await mode.click();
+  await page.getByRole("option", { name: "串行（1 条）" }).click();
+  await page.reload();
+  await expect(mode).toContainText("串行（1 条）");
   await page.getByRole("button", { name: "继续核验" }).click();
   await expect(page.locator(".entry .verified")).toHaveCount(2);
   expect(calls).toEqual([saved.id]);
@@ -62,6 +69,7 @@ test("preview keeps duplicates, verifies each unique citation once, and exports 
     calls++;
     expect(job.use_model).toBe(false);
     expect(job.references).toHaveLength(2);
+    expect(job.serial).toBeUndefined();
     const result = {
       reference, model: "off", verdict: "identifier_only", issues: ["identifier_only"],
       checks: [{ source: "crossref", via: "doi", status: "found", count: 1 }],
@@ -351,7 +359,8 @@ test("leaving a running batch detaches without pausing, and reload only observes
     return route.fulfill({ status: 202, json: { id: "running" } });
   });
   await page.route("**/verification/history/running", route => route.fulfill({ json: {
-    rows: [{ citation }], progress: { running, active: 1 }, use_model: false,
+    rows: [1, 2].map(row => ({ citation: { raw: "Paper " + row, row } })),
+    progress: { running, active: 1, active_rows: running ? [1, 2] : [] }, use_model: false,
   } }));
   await page.route("**/verification/history/running/pause", route => {
     requests.push("pause");
@@ -366,6 +375,7 @@ test("leaving a running batch detaches without pausing, and reload only observes
   await page.goto("/verification/running");
   await page.reload();
   await expect(page.getByRole("button", { name: "暂停" })).toBeVisible();
+  await expect(page.getByText("核验中", { exact: true })).toHaveCount(2);
   expect(requests).toEqual(["start"]);
   await page.getByRole("button", { name: "暂停" }).click();
   await expect(page.getByRole("button", { name: "继续核验" })).toBeVisible();

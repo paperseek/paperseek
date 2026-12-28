@@ -235,6 +235,24 @@ class VerificationTests(unittest.IsolatedAsyncioTestCase):
         result = await verify(unread, AsyncMock(return_value=[record(["LeCun Y"], pmid="26017442")]))
         self.assertEqual((unread.uncertain, result.verdict), (True, "inconclusive"))
 
+    async def test_proceedings_keep_the_edition_and_exclude_publication_details(self):
+        for citation, indexed in [
+            ("Proceedings of the 34th ACM International Conference on Information and Knowledge Management (CIKM '25)",
+             "Proceedings of the 34th ACM International Conference on Information and Knowledge Management"),
+            ("Proceedings of the 37th IEEE/ACM International Conference on Software Engineering (ICSE)",
+             "2015 IEEE/ACM 37th IEEE International Conference on Software Engineering"),
+            ("第12届全国计算机会议论文集", "第12届全国计算机会议论文集"),
+        ]:
+            ref = parse_line(f"Smith J. {TITLE}[C]//{citation}. New York: ACM, 2020: 19-24.", 1)
+            self.assertEqual((ref.venue, ref.year, ref.pages), (citation, "2020", "19-24"))
+            for source, same in [(indexed, True), ("IEEE/ACM International Conference on Software Testing", False)]:
+                found = paper()
+                record = found.model_copy(update={"source": found.source.model_copy(update={"source_title": source})})
+                result = await verify(ref, AsyncMock(return_value=[record]))
+                self.assertEqual("venue" in result.candidates[0].differences, not same, result)
+        ref = parse_line("Smith J. Example title[C/OL] // 2024 Conference on Data, Systems and AI, 2025: 1-7.", 1)
+        self.assertEqual((ref.venue, ref.year), ("2024 Conference on Data, Systems and AI", "2025"))
+
     async def test_conference_acronym(self):
         ref = parse_line(APA.replace("Science", "Proceedings of NAACL-HLT") + " " + DOI, 1)
         venue = "Proceedings of the North American Chapter of the Association for Computational Linguistics: Human Language Technologies"
@@ -915,6 +933,75 @@ class ApiTests(unittest.TestCase):
             self.assertEqual(calls[-1], ("another", False))
 
 
+    def test_four_rows_at_a_time_in_both_phases_and_pause_resumes_only_unfinished_rows(self):
+        from threading import Event
+        from datetime import UTC, datetime
+        from paperseek_core.verification.web import WebEvidence
+
+        module = "paperseek_community.api_routes.verification."
+        path = "/api/v1/verification/"
+        references = [parse_line(f"{n} {APA}", n).model_dump() for n in range(1, 7)]
+        references.append(dict(references[0], row=7))
+        defaults = {"search": "connection", "web_scope": "academic", "verification_llm": ""}
+        route = dict(provider="tavily", model="search", base_url="https://example.org/v1")
+        evidence = WebEvidence(provider="tavily", model="search", checked_at=datetime.now(UTC), sources=[], calls=1)
+        reached = [Event(), Event()]
+        release = [Event(), Event()]
+        calls = [[], []]
+        cancelled = []
+
+        async def gate(phase, n, use_model):
+            if use_model:
+                calls[phase].append(n)
+            if len(calls[phase]) == 4:
+                reached[phase].set()
+            try:
+                while not release[phase].is_set():
+                    await asyncio.sleep(.01)
+            except asyncio.CancelledError:
+                cancelled.append(n)
+                raise
+
+        async def base(ref, *args, **kwargs):
+            await gate(0, ref.row, kwargs["use_model"])
+            return await verify(ref, AsyncMock(return_value=[]))
+
+        async def web(result, *args, **kwargs):
+            await gate(1, result.reference.row, kwargs["use_model"])
+            return result.model_copy(update={"web": evidence})
+
+        with (TemporaryDirectory() as temp, TestClient(create_app(Path(temp) / "batch.db"),
+              base_url="http://localhost") as client,
+              patch(module + "WorkspaceSettingsStore.defaults", return_value=defaults),
+              patch(module + "WorkspaceSettingsStore.connection_secret", return_value=(route, "dummy")),
+              patch(module + "verify", base), patch(module + "supplement", web)):
+            payload = dict(references=references, use_web=True, use_model=True)
+            started = client.post(path + "jobs", json=payload)
+            payload["record_id"] = started.json()["id"]
+            url = path + "history/" + payload["record_id"]
+            for phase in (0, 1):
+                self.assertTrue(reached[phase].wait(4), calls)
+                state = client.get(url).json()["progress"]
+                self.assertEqual(sorted(state["active_rows"]), [1, 2, 3, 4])
+                self.assertEqual(len(calls[phase]), 4)
+                self.assertEqual(state["web_current"], 0)
+                if phase == 0:
+                    release[0].set()
+            self.assertEqual(client.post(url + "/pause").status_code, 204)
+            self.assertEqual(sorted(cancelled), [1, 2, 3, 4])
+            self.assertEqual(client.get(url).json()["progress"]["active_rows"], [])
+            release[1].set()
+            self.assertEqual(client.post(path + "jobs", json=payload).status_code, 202)
+            for _ in range(100):
+                record = client.get(url).json()
+                if not record["progress"]:
+                    break
+                time.sleep(.03)
+            self.assertIsNone(record["progress"])
+            self.assertEqual(sorted(calls[0]), list(range(1, 7)))
+            self.assertEqual(sorted(calls[1][4:]), list(range(1, 7)))
+            self.assertTrue(all(row["result"]["web"] for row in record["rows"][:6]))
+
     def test_job_finishes_without_polling_and_pause_only_stops_pending_work(self):
         import asyncio
         import threading
@@ -938,7 +1025,7 @@ class ApiTests(unittest.TestCase):
         references.append(dict(references[0], row=4))
         with TemporaryDirectory() as temp, TestClient(create_app(Path(temp) / "jobs.db"),
                 base_url="http://localhost") as client, patch("paperseek_community.api_routes.verification.verify", checking):
-            payload = {"references": references}
+            payload = {"references": references, "serial": True}
             started = client.post(path + "/jobs", json=payload)
             self.assertEqual(started.status_code, 202, started.text)
             payload["record_id"] = started.json()["id"]

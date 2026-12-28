@@ -33,6 +33,7 @@ class VerificationJob(VerificationCreate):
     use_web: bool = False
     retry: bool = False
     confirm_web_change: bool = False
+    serial: bool = False
 
 
 def web_selection(mode, connection, route, scope, original=None):
@@ -87,8 +88,10 @@ class VerificationJobs:
             self.tasks.pop(identity, None)
             state.running = False
             state.active = None
+            state.active_rows.clear()
+            state.failed.sort()
             if not task.cancelled() and task.exception():
-                state.error = "failedCheck"
+                state.error = state.error or "failedCheck"
             if task.cancelled() or state.error or state.failed:
                 def expire():
                     if self.states.get(identity) is state:
@@ -117,6 +120,7 @@ def register_verification_routes(
     app: FastAPI, context: Callable, check: Callable[[Any, VerificationRequest], Awaitable[VerificationResult]],
     history: Callable, *, max_rows: int = MAX_ROWS, job_store: Callable = nullcontext,
     resolve_web: Callable | None = None, save_result: Callable | None = None,
+    fixed_parallel: bool = False,
 ) -> None:
     jobs = app.state.verification_jobs = VerificationJobs()
     register_verification_history(app, history, max_rows)
@@ -182,11 +186,7 @@ def register_verification_routes(
                 jobs.tasks[identity] = task
                 jobs.owners[identity] = getattr(store, "user_id", "")
             try:
-                result = await task
-                if payload.supplement:
-                    await run_in_threadpool(store.prepare, identity, plan.model_copy(update={
-                        "pending": [n for n in plan.pending if n != payload.reference.row]}))
-                return result
+                return await task
             except asyncio.CancelledError:
                 raise HTTPException(409, "verification_cancelled") from None
             finally:
@@ -282,15 +282,37 @@ def register_verification_routes(
             batch_pages.set(PageCache())
             # A request-scoped SQLite store is closed when the response is sent.
             with job_store(store) as worker:
-                seen = set()
-                targets = []
+                width = 1 if payload.serial and not fixed_parallel else 4
+                groups = {}
                 for ref in sorted(payload.references, key=lambda ref: ref.row):
                     key = ref.model_copy(update={"row": 0}).model_dump_json()
-                    if key in seen:
-                        continue
+                    groups.setdefault(key, []).append(ref)
+
+                async def phase(items, process):
+                    # A worker takes the next item only after its previous row is saved.
+                    queue = iter(items)
+
+                    async def consume():
+                        while group := next(queue, None):
+                            for ref in group:
+                                state.active_rows.append(ref.row)
+                                state.active = state.active_rows[0]
+                                try:
+                                    if await process(ref):
+                                        break
+                                finally:
+                                    state.active_rows.remove(ref.row)
+                                    state.active = state.active_rows[0] if state.active_rows else None
+
+                    async with asyncio.TaskGroup() as tasks:
+                        for _ in range(min(width, len(items))):
+                            tasks.create_task(consume())
+
+                targets = []
+
+                async def base(ref):
                     result = saved.get(ref.row)
                     if not result or (payload.retry and result.verdict == "inconclusive" and (not payload.use_web or not result.web)):
-                        state.active = ref.row
                         item = VerificationRequest(record_id=record.id, reference=ref, use_model=payload.use_model)
                         try:
                             result = await checked(item, account, worker, selection=selection or (
@@ -300,33 +322,36 @@ def register_verification_routes(
                         except Exception as exc:
                             if getattr(exc, "code", "") == "quota_exhausted":
                                 state.error = "quota_exhausted"
-                                return
+                                raise
                             state.failed.append(ref.row)
-                            continue
-                    seen.add(key)
+                            return False  # A duplicate can still succeed after a transient failure.
                     if payload.use_web and (needs_web(result) or (
                             (payload.retry or ref.row in resume) and result.verdict == "inconclusive" and result.web)):
                         targets.append(ref)
-                async def checkpoint():
-                    await run_in_threadpool(worker.prepare, record.id, plan.model_copy(update={"pending": sorted(pending)}))
+                    return True
 
+                await phase(groups.values(), base)
+                targets.sort(key=lambda ref: ref.row)
                 pending.intersection_update(ref.row for ref in targets)
-                await checkpoint()
                 state.web_total = len(targets)
-                for i, ref in enumerate(targets, 1):
-                    state.active, state.web_current = ref.row, i
+                # Each store removes a pending row in the transaction that saves its web evidence.
+                await run_in_threadpool(worker.prepare, record.id, plan.model_copy(update={"pending": sorted(pending)}))
+
+                async def web(ref):
                     item = VerificationRequest(record_id=record.id, reference=ref, use_model=payload.use_model, supplement=True)
                     try:
                         await checked(item, account, worker, retry=payload.retry or ref.row in resume, selection=selection)
-                        pending.discard(ref.row)
-                        await checkpoint()
                     except SearchUnavailable as exc:
                         state.error = exc.code
                         if exc.code not in {"web_no_call", "web_timeout", "web_response"}:
-                            return
+                            raise
                     except Exception as exc:
                         state.error = "quota_exhausted" if getattr(exc, "code", "") == "quota_exhausted" else "web_unavailable"
-                        return
+                        raise
+                    state.web_current += 1
+                    return True
+
+                await phase([[ref] for ref in targets], web)
 
         jobs.start(record.id, payload, run, getattr(store, "user_id", ""))
         return record

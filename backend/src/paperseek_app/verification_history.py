@@ -45,6 +45,7 @@ class VerificationRow(CoreModel):
 class VerificationProgress(BaseModel):
     running: bool = True
     active: int | None = None
+    active_rows: list[int] = Field(default_factory=list)
     use_web: bool = False
     web_current: int = 0
     web_total: int = 0
@@ -57,6 +58,9 @@ class VerificationPlan(CoreModel):
     selection: WebSelection | None = None
     use_web: bool = False
     pending: list[int] = []
+
+    def completed(self, row: int) -> Self:
+        return self.model_copy(update={"pending": [n for n in self.pending if n != row]})
 
 
 class VerificationDetail(VerificationSummary):
@@ -103,7 +107,7 @@ def register_verification_history(app: FastAPI, history: Callable, max_rows: int
         if record is None:
             raise HTTPException(404)
         if not progress and record._plan.use_web and record._plan.pending:
-            progress = VerificationProgress(running=False, use_web=True, web_current=1, web_total=len(record._plan.pending))
+            progress = VerificationProgress(running=False, use_web=True, web_total=len(record._plan.pending))
         return record.model_copy(update={"progress": progress})
 
     @app.post(path + "/{identity}/assist", status_code=204)
