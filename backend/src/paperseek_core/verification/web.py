@@ -13,7 +13,7 @@ from pydantic import PrivateAttr
 
 from paperseek_core.models import CoreModel, PaperAuthor, PaperIdentifiers, PaperNames, PaperRecord, PaperSource
 from .match import ModelReview, _author_match, _page_range, combine_doi, compare, normalized, strong_match
-from .parse import DOI, clean, doi_value, year_of
+from .parse import DOI, Reference, clean, doi_value, year_of
 
 SEARCH_ROUTES = {
     "tavily": ("search", "https://api.tavily.com"),
@@ -36,11 +36,13 @@ DOMAINS = ("doi.org", "pubmed.ncbi.nlm.nih.gov", "pmc.ncbi.nlm.nih.gov", "europe
            "proceedings.mlr.press", "openaccess.thecvf.com", "openreview.net", "aaai.org", "ijcai.org",
            "sciengine.com", "cnki.net", "wanfangdata.com.cn",
            "dlyj.ac.cn", "geog.com.cn", "aisel.aisnet.org", "misq.umn.edu", "academax.com",
-           "kygl.net.cn", "kxxyj.magtechjournal.com")
+           "kygl.net.cn", "kxxyj.magtechjournal.com", "pubsonline.informs.org")
 CN_DOMAINS = ("cnki.net", "wanfangdata.com.cn", "castjournals.cast.org.cn", "kjjb.org", "kjjb.com", "cnki.com.cn",
               "cqvip.com", "sass.org.cn", "magtechjournal.com", "ijournals.cn", "academax.com", "dlyj.ac.cn", "geog.com.cn")
 DOMAINS = tuple(dict.fromkeys((*DOMAINS, *CN_DOMAINS)))
 PROCEEDINGS_HOSTS = frozenset({"proceedings.neurips.cc", "papers.nips.cc", "proceedings.mlr.press"})
+DOMAIN_ENGINES = {"search_std", "search_pro", "search_pro_sogou"}
+SITE_ENGINES = ("google", "bing", "brave", "duckduckgo")
 
 
 class SearchUnavailable(Exception):
@@ -68,11 +70,21 @@ class WebEvidence(CoreModel):
     input_tokens: int | None = None
     output_tokens: int | None = None
     cost_usd: float | None = None
+    _site_engine: str = PrivateAttr(default="")
 
 
-def academic(url: str) -> bool:
-    host = urlsplit(url).hostname
-    return bool(host and any(host == domain or host.endswith("." + domain) for domain in DOMAINS))
+def _host(value: str) -> str:
+    try:
+        parsed = urlsplit(value if "://" in value else "//" + value)
+        host = (parsed.hostname or "").rstrip(".").encode("idna").decode("ascii").lower()
+    except (UnicodeError, ValueError):
+        return ""
+    return host if re.fullmatch(r"(?:[a-z0-9-]+\.)+[a-z0-9-]+", host) else ""
+
+
+def academic(url: str, domains=DOMAINS) -> bool:
+    host = _host(url)
+    return any(host == domain or host.endswith("." + domain) for domain in domains)
 
 
 def safe_link(url: str) -> bool:
@@ -125,17 +137,60 @@ def published_citation(url: str, raw: str, query: str) -> PaperRecord | None:
     return None
 
 
-async def search(client: httpx.AsyncClient, route: dict, key: str, query: str, *, restricted=True, domains=DOMAINS) -> WebEvidence:
+def _site_query(query, domains):
+    text = re.sub(r"(?i)(?<!\w)-?site:\S+", "", query).strip()
+    return text + " " + " OR ".join("site:" + host for host in domains)
+
+
+def _source_key(source):
+    return pubmed_id(source.url) or source.url
+
+
+def _ranked(sources, ref: Reference, doi: str):
+    """Prioritize discovery links only. Fields still require independent metadata."""
+    title, venue = normalized(ref.title), normalized(ref.venue)
+    author = normalized(re.split(r"[,，;；、]", ref.authors)[0].split(" ")[0])
+
+    def score(source):
+        parts = urlsplit(source.url)
+        path = unquote(parts.path).lower()
+        text = normalized(source.title)
+        record = source._record
+        token = doi_value(path.removesuffix(".pdf"))
+        if record and record.identifiers and record.identifiers.doi:
+            token = record.identifiers.doi
+        exact = bool(title and (title == text or record and normalized(record.title) == title))
+        related = bool(title and (title in text or title in normalized(path)))
+        index = not path.strip("/") and not pubmed_id(source.url) or "/references/" in path or "/list/" in path
+        hints = sum(bool(value and value in text) for value in (author, venue, ref.year))
+        html = not path.endswith(".pdf") and "/pdf/" not in path
+        return (academic(source.url), not (doi and token and token != doi), not index,
+                bool(doi and token == doi), exact, related, bool(record), parts.hostname == "aisel.aisnet.org", hints, html)
+
+    unique = {}
+    for source in sorted(sources, key=score, reverse=True):
+        unique.setdefault(_source_key(source), source)
+    return list(unique.values())[:8]
+
+
+async def search(client: httpx.AsyncClient, route: dict, key: str, query: str, *, restricted=True,
+                 domains=DOMAINS, ref=None, doi="", site_engine="") -> WebEvidence:
     provider, model = route["provider"], route["model"]
     base = route["base_url"].rstrip("/")
     protocol = model if provider == "custom" and model in SEARCH_PROTOCOLS else provider
     if provider == "deepseek" and not route.get("native_search"):
         model = "search"
     headers = {"Authorization": "Bearer " + key} if key else {}
+    domains = tuple(dict.fromkeys(filter(None, map(_host, domains)))) if restricted else ()
+    if restricted and not domains:
+        return WebEvidence(provider=provider, model=model, checked_at=datetime.now(UTC), calls=0, sources=[])
     calls = 1
     try:
         if protocol == "brave":
-            response = await client.get(base + "/web/search", params={"q": query, "count": 10},
+            params = {"q": query, "count": 20}
+            if restricted and provider == "brave":
+                params["goggles"] = "$discard\n" + "\n".join("$site=" + domain for domain in domains)
+            response = await client.get(base + "/web/search", params=params,
                                         headers={"X-Subscription-Token": key}, timeout=25)
             data = response.raise_for_status().json()
             if "web" not in data and "query" not in data:
@@ -151,26 +206,40 @@ async def search(client: httpx.AsyncClient, route: dict, key: str, query: str, *
             data = response.raise_for_status().json()
             rows = data["results"]
         elif protocol == "searxng":
-            response = await client.get(base + "/search", params={"q": query, "format": "json"},
+            params = {"q": query, "format": "json"}
+            if restricted and site_engine in SITE_ENGINES:
+                params.update(q=_site_query(query, domains), engines=site_engine)
+            response = await client.get(base + "/search", params=params,
                                         headers=headers, timeout=25)
             data = response.raise_for_status().json()
             rows = data["results"]
         elif provider == "deepseek" and not route.get("native_search"):
+            if restricted:
+                query = _site_query(query, domains)
             response = await client.post(base.removesuffix("/v1") + "/v1/tools/search",
                                          headers=headers, json={"query": query}, timeout=25)
             data = response.raise_for_status().json()
             rows = data["results"]
         elif provider == "exa":
+            body = {"query": query, "type": "auto", "numResults": 20}
+            if restricted:
+                body["includeDomains"] = [item for domain in domains for item in (domain, "*." + domain)]
             response = await client.post(base + "/search", headers={"x-api-key": key},
-                                         json={"query": query, "type": "auto", "numResults": 10}, timeout=25)
+                                         json=body, timeout=25)
             data = response.raise_for_status().json()
             rows = data["results"]
         elif provider == "zhipu":
-            response = await client.post(base + "/web_search", headers=headers,
-                                         json={"search_query": query, "search_engine": model, "count": 10}, timeout=25)
+            body = {"search_query": query, "search_engine": model, "count": 10}
+            if model in DOMAIN_ENGINES:
+                body["count"] = 50
+                if len(domains) == 1:
+                    body["search_domain_filter"] = domains[0]
+            response = await client.post(base + "/web_search", headers=headers, json=body, timeout=25)
             data = response.raise_for_status().json()
             rows = data["search_result"]
         elif provider == "serper":
+            if len(domains) == 1:
+                query = _site_query(query, domains)
             response = await client.post(base + "/search", headers={"X-API-KEY": key},
                                          json={"q": query, "num": 10}, timeout=25)
             data = response.raise_for_status().json()
@@ -184,7 +253,7 @@ async def search(client: httpx.AsyncClient, route: dict, key: str, query: str, *
             else:
                 tool = {"type": "web_search"}
                 if restricted:
-                    tool["filters"] = {"allowed_domains": list(DOMAINS)}
+                    tool["filters"] = {"allowed_domains": list(domains)}
                 body.update(tools=[tool], tool_choice="required", include=["web_search_call.action.sources"],
                             max_tool_calls=1, store=False)
             response = await client.post(base + "/responses", headers=headers, json=body, timeout=35)
@@ -206,24 +275,32 @@ async def search(client: httpx.AsyncClient, route: dict, key: str, query: str, *
             raise SearchUnavailable()
         if not isinstance(rows, list):
             raise SearchUnavailable()
-        sources = {}
+        sources = []
+        engines = set()
         for row in rows:
+            if not isinstance(row, dict):
+                continue
+            if provider == "searxng":
+                engines.update(name for name in (row.get("engines") or [row.get("engine")]) if name in SITE_ENGINES)
             raw_url = row.get("link" if provider in ("serper", "zhipu") else "url", "")
             if not isinstance(raw_url, str) or not safe_link(raw_url):
                 continue
-            url = urlsplit(raw_url)._replace(fragment="").geturl()
-            if not safe_link(url) or restricted and not academic(url):
+            parts = urlsplit(raw_url)
+            path = re.sub(r";jsessionid=[^/;]*", "", parts.path, flags=re.I)
+            url = parts._replace(path=path, fragment="").geturl()
+            if not safe_link(url) or restricted and not academic(url, domains):
                 continue
-            if url not in sources:
-                sources[url] = WebSource(url=url, title=str(row.get("title") or urlsplit(url).hostname)[:120])
-            if provider == "tavily" and base == SEARCH_ROUTES["tavily"][1] and not sources[url]._record:
-                sources[url]._record = published_citation(url, row.get("raw_content", ""), query)
-            if len(sources) == 8:
-                break
+            source = WebSource(url=url, title=str(row.get("title") or urlsplit(url).hostname)[:320])
+            if provider == "tavily" and base == SEARCH_ROUTES["tavily"][1]:
+                source._record = published_citation(url, row.get("raw_content", ""), query)
+            sources.append(source)
         usage = data.get("usage") or {}
-        return WebEvidence(provider=provider, model=model, checked_at=datetime.now(UTC), calls=calls,
-                           input_tokens=usage.get("input_tokens"), output_tokens=usage.get("output_tokens"),
-                           cost_usd=usage.get("cost_usd"), sources=list(sources.values()))
+        evidence = WebEvidence(provider=provider, model=model, checked_at=datetime.now(UTC), calls=calls,
+                               input_tokens=usage.get("input_tokens"), output_tokens=usage.get("output_tokens"),
+                               cost_usd=usage.get("cost_usd"),
+                               sources=_ranked(sources, ref or Reference(row=1, raw=query, title=query), doi or doi_value(query)))
+        evidence._site_engine = next((name for name in SITE_ENGINES if name in engines), "")
+        return evidence
     except httpx.TimeoutException:
         raise SearchUnavailable("web_timeout") from None
     except httpx.HTTPStatusError as exc:
@@ -271,7 +348,7 @@ def pubmed_id(url: str) -> str:
 
 
 def publisher_allowed(url: str) -> bool:
-    return academic(url) or urlsplit(url).hostname in {"www.chndoi.org", "pubsonline.informs.org"}
+    return academic(url) or urlsplit(url).hostname == "www.chndoi.org"
 
 
 async def page_record(client, url, ref, anchor, lookup):
@@ -399,6 +476,68 @@ def identified(item):
     return strong_match(item) or {"doi", "title", "authors", "venue"} <= set(item.matches)
 
 
+def _target_domain(route, evidence, doi, canonical):
+    provider = route["provider"]
+    if not (provider == "serper" or provider == "zhipu" and route["model"] in DOMAIN_ENGINES
+            or provider == "searxng" and evidence._site_engine):
+        return ""
+    if canonical:
+        return _host(canonical)
+    if not doi:
+        return ""
+    if ".cnki." in doi:
+        return "cnki.net"
+    if doi.startswith("10.25300/misq/"):
+        return "aisel.aisnet.org"
+    publisher = {"10.2307": "jstor.org", "10.1287": "pubsonline.informs.org", "10.1145": "acm.org",
+                 "10.1109": "ieeexplore.ieee.org", "10.1177": "journals.sagepub.com",
+                 "10.1002": "onlinelibrary.wiley.com", "10.3389": "frontiersin.org"}
+    return publisher.get(doi.partition("/")[0], "")
+
+
+async def _read_candidates(client, evidence, route, key, ref, anchor, doi, lookup, target, stop):
+    # Reserve one of the four reads for a directed search. No retries for an unknown engine.
+    first = evidence.sources[:3 if target else 4]
+
+    async def read(source):
+        return source._record or await page_record(client, source.url, ref, anchor, lookup)
+
+    records = await asyncio.gather(*(read(source) for source in first))
+    if not target:
+        return evidence, records
+    for source, record in zip(first, records, strict=True):
+        if record:
+            item = compare(ref, record, "pubmed" if pubmed_id(source.url) else "web", "title").evidence
+            if (identified(item) and (not doi or item.doi == doi)
+                    and not set(item.missing).intersection({"authors", "year", "venue", "pages", "last_page", "volume", "issue"})):
+                break
+    else:
+        remaining = stop - asyncio.get_running_loop().time()
+        if remaining > 10 and ref.title:
+            query = " ".join(filter(None, (ref.title[:240], doi)))
+            try:
+                async with asyncio.timeout(min(12, remaining - 9)):
+                    extra = await search(client, route, key, query, domains=(target,), ref=ref, doi=doi,
+                                         site_engine=evidence._site_engine)
+            except (SearchUnavailable, TimeoutError):
+                # A failed paid request must not discard the first response.
+                evidence = evidence.model_copy(update={"calls": evidence.calls + 1, "cost_usd": None})
+            else:
+                cost = (evidence.cost_usd + extra.cost_usd
+                        if evidence.cost_usd is not None and extra.cost_usd is not None else None)
+                merged = _ranked([*evidence.sources, *extra.sources], ref, doi)
+                evidence = evidence.model_copy(update={"calls": evidence.calls + extra.calls, "cost_usd": cost, "sources": merged})
+    # Keep each record paired with its URL when a follow-up moves a source to the front.
+    fetched = {_source_key(s): record for s, record in zip(first, records, strict=True)}
+    for source in evidence.sources:
+        token = _source_key(source)
+        if token not in fetched:
+            fetched[token] = await read(source)
+            break
+    evidence.sources.sort(key=lambda s: _source_key(s) not in fetched)
+    return evidence, [fetched[_source_key(s)] for s in evidence.sources if _source_key(s) in fetched]
+
+
 async def supplement(previous, client, route, key, lookup, *, restricted=True, use_model=False, llm=None, doi_client=None):
     deadline = asyncio.get_running_loop().time() + 80
     ref = previous.reference
@@ -407,9 +546,8 @@ async def supplement(previous, client, route, key, lookup, *, restricted=True, u
         anchor = None
     doi = doi_value(ref.doi) or (anchor.doi if anchor else "")
     query = " ".join(filter(None, (doi, ref.title[:240], ref.authors[:60], ref.venue[:60], ref.year)))
-    domains = DOMAINS
+    domains = CN_DOMAINS if ".cnki." in doi else DOMAINS
     if route["provider"] == "tavily" and ".cnki." in doi and ref.title:
-        domains = CN_DOMAINS
         title = ref.title.replace(":", '" "').replace("：", '" "')
         query = f'"{title}" {ref.authors.split(",")[0]} {ref.year}'
     elif anchor and "title" in anchor.differences and ref.title:
@@ -417,8 +555,9 @@ async def supplement(previous, client, route, key, lookup, *, restricted=True, u
     if not query:
         raise SearchUnavailable("web_no_call")
     try:
-        async with asyncio.timeout(45):
-            evidence = await search(client, route, key, query[:390], restricted=restricted, domains=domains)
+        stop = asyncio.get_running_loop().time() + 45
+        async with asyncio.timeout_at(stop):
+            evidence = await search(client, route, key, query[:390], restricted=restricted, domains=domains, ref=ref, doi=doi)
             # Prefer the official issue over multiple abstract, translation and navigation pages.
             records = []
             canonical = journal_url(doi, ref)
@@ -435,17 +574,13 @@ async def supplement(previous, client, route, key, lookup, *, restricted=True, u
                 if (page and (not doi or page.identifiers and page.identifiers.doi == doi) and page.source.publish_year
                         and normalized(page.title) == normalized(ref.title)):
                     evidence.sources[:] = [WebSource(url=canonical, title=page.title),
-                                           *(s for s in evidence.sources if s.url != canonical)]
+                                           *(s for s in evidence.sources if s.url != canonical)][:8]
                     records = [page]
             if not records:
-                # Search results often link to several views of the same PubMed record.
-                unique = {}
-                for source in evidence.sources:
-                    unique.setdefault(pubmed_id(source.url) or source.url, source)
-                evidence.sources[:] = unique.values()
-                evidence.sources.sort(key=lambda s: not (s._record or urlsplit(s.url).hostname == "aisel.aisnet.org"))
-                records = await asyncio.gather(*(page_record(client, s.url, ref, anchor, lookup)
-                                                 for s in evidence.sources[:4]))
+                target = _target_domain(route, evidence, doi, canonical) if restricted else ""
+                if target and not academic(target, domains):
+                    target = ""
+                evidence, records = await _read_candidates(client, evidence, route, key, ref, anchor, doi, lookup, target, stop)
     except TimeoutError:
         raise SearchUnavailable("web_timeout") from None
     # Some publishers return a challenge page. Resolve a linked article identifier via
@@ -482,6 +617,7 @@ async def supplement(previous, client, route, key, lookup, *, restricted=True, u
                               if d.doi == doi else d for d in checks]
         except TimeoutError:
             pass
+    del evidence.sources[8:]
     result = previous.model_copy(update={"web": evidence, "doi_checks": checks}, deep=True)
     if (previous.verdict == "identifier_conflict" or "different_records" in previous.issues
             or any(issue.startswith("invalid_") for issue in previous.issues)):

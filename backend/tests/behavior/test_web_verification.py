@@ -23,6 +23,183 @@ async def lookup(*args):
 
 
 class SearchTests(unittest.IsolatedAsyncioTestCase):
+    async def test_restricted_search_uses_the_same_scope_in_requests_and_results(self):
+        import json
+        for provider in ("exa", "brave", "tavily", "openai", "deepseek", "zhipu", "serper", "searxng"):
+            model, base = SEARCH_ROUTES[provider]
+            route = dict(provider=provider, model=model, base_url=base or "https://example.org")
+            urls = [URL, "https://jstor.org.invalid/a", "https://notjstor.org/a", "https://www.nature.com/a"]
+            rows = [{"url": url, "link": url} for url in urls]
+            requests = []
+
+            def handler(request):
+                requests.append(request)
+                return httpx.Response(200, json={
+                    "web": {"results": rows}, "results": rows, "organic": rows, "search_result": rows,
+                    "output": [{"type": "web_search_call", "status": "completed",
+                                "action": {"type": "search", "sources": rows}}],
+                })
+
+            async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+                domains = ["https://JSTOR.ORG./path", "jstor.org"]
+                hit = await search(client, route, "key", TITLE, domains=domains)
+                self.assertEqual([s.url for s in hit.sources], [URL], provider)
+                request, = requests
+                body = json.loads(request.content) if request.content else dict(request.url.params)
+                if provider == "exa":
+                    self.assertEqual(body["includeDomains"], ["jstor.org", "*.jstor.org"])
+                elif provider == "brave":
+                    self.assertEqual(body["count"], "20")
+                    self.assertEqual(body["goggles"], "$discard\n$site=jstor.org")
+                elif provider == "openai":
+                    self.assertEqual(body["tools"][0]["filters"]["allowed_domains"], ["jstor.org"])
+                elif provider == "tavily":
+                    self.assertEqual(body["include_domains"], ["jstor.org"])
+                elif provider == "deepseek":
+                    self.assertIn("site:jstor.org", body["query"])
+                elif provider == "zhipu":
+                    self.assertEqual(body["count"], 50)
+                    self.assertEqual(body["search_domain_filter"], "jstor.org")
+                empty = await search(client, route, "key", TITLE, domains=[])
+                self.assertEqual((empty.sources, empty.calls, len(requests)), ([], 0, 1))
+                broad = await search(client, route, "key", TITLE, restricted=False, domains=[])
+                self.assertEqual(len(broad.sources), 4)
+                wire = str(requests[-1].url) + requests[-1].content.decode()
+                for param in ("includeDomains", "goggles", "allowed_domains", "include_domains", "site:", "search_domain_filter"):
+                    self.assertNotIn(param, wire)
+
+    async def test_deepseek_uses_site_operators_only_from_the_allowed_list(self):
+        import json
+
+        def handler(request):
+            query = json.loads(request.content)["query"]
+            self.assertIn("site:jstor.org OR site:nature.com", query)
+            self.assertNotIn("site:example.org", query)
+            return httpx.Response(200, json={"results": []})
+
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            await search(client, dict(provider="deepseek", model="search", base_url=SEARCH_ROUTES["deepseek"][1]),
+                         "key", TITLE + " site:example.org", domains=["jstor.org", "nature.com"])
+
+    async def test_rank_all_candidates_before_truncating_or_fetching(self):
+        from unittest.mock import AsyncMock, patch
+        ref = REF.model_copy(update={"doi": DOI})
+        previous = await verify(ref, AsyncMock(return_value=[]))
+        record, = await lookup()
+        for provider, count in (("brave", 20), ("zhipu", 50), ("exa", 12)):
+            urls = ["https://www.jstor.org/stable/" + str(i) for i in range(count - 1)] + [URL]
+            rows = [{"url": url, "link": url, "title": TITLE if url == URL else "Other title"} for url in urls]
+            rows[0]["title"] = TITLE + " cited by"
+            rows[0]["url"] = rows[0]["link"] = "https://www.jstor.org/"
+            requests = []
+
+            def handler(request):
+                requests.append(request)
+                return httpx.Response(200, json={"web": {"results": rows}, "search_result": rows, "results": rows})
+
+            model, base = SEARCH_ROUTES[provider]
+            async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+                with patch("paperseek_core.verification.web.page_record",
+                           side_effect=lambda _, url, *args: record if url == URL else None) as read:
+                    result = await supplement(previous, client, dict(provider=provider, model=model, base_url=base),
+                                              "key", lookup)
+            self.assertLessEqual(read.await_count, 4)
+            self.assertEqual(len(result.web.sources), 8)
+            self.assertEqual(result.web.sources[0].url, URL)
+            self.assertIn("title", result.web.sources[0].fields)
+            self.assertEqual(result.web.calls, len(requests))
+
+    async def test_targeted_second_search_is_bounded_and_preserves_first_leads(self):
+        import json
+        from unittest.mock import AsyncMock, patch
+        ref = REF.model_copy(update={"doi": DOI})
+        previous = await verify(ref, AsyncMock(return_value=[]))
+        record, = await lookup()
+        for provider in ("serper", "zhipu", "searxng"):
+            model, base = SEARCH_ROUTES[provider]
+            route = dict(provider=provider, model=model, base_url=base or "https://example.org")
+            for status in (200, 429):
+                requests = []
+
+                def handler(request):
+                    if request.url.host == "doi.org":
+                        return httpx.Response(404)
+                    body = json.loads(request.content) if request.content else dict(request.url.params)
+                    requests.append(body)
+                    if len(requests) == 2:
+                        if provider == "zhipu":
+                            self.assertEqual(body["search_domain_filter"], "jstor.org")
+                        else:
+                            self.assertIn("site:jstor.org", body["q"])
+                        if provider == "searxng":
+                            self.assertEqual(body["engines"], "google")
+                        if status != 200:
+                            return httpx.Response(status)
+                    url = URL if len(requests) == 2 else "https://www.nature.com/unrelated"
+                    rows = [{"url": url, "link": url, "engine": "google", "title": TITLE if url == URL else "Other"}]
+                    return httpx.Response(200, json={"organic": rows, "search_result": rows, "results": rows,
+                                                     "usage": {"cost_usd": 0.01}})
+
+                async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+                    with patch("paperseek_core.verification.web.page_record",
+                               side_effect=lambda _, url, *args: record if url == URL else None) as read:
+                        result = await supplement(previous, client, route, "key", lookup)
+                self.assertEqual((len(requests), result.web.calls), (2, 2))
+                self.assertLessEqual(read.await_count, 4)
+                self.assertIn("https://www.nature.com/unrelated", [s.url for s in result.web.sources])
+                self.assertEqual(any(s.fields for s in result.web.sources), status == 200)
+                if status == 200:
+                    self.assertEqual(result.web.cost_usd, 0.02)
+                    self.assertEqual(result.web.sources[0].url, URL)
+                    self.assertIn("title", result.web.sources[0].fields)
+
+    async def test_complete_metadata_needs_no_second_search_and_session_urls_are_deduplicated(self):
+        from unittest.mock import AsyncMock
+        ref = REF.model_copy(update={"doi": DOI})
+        previous = await verify(ref, AsyncMock(return_value=[]))
+        requests = []
+        url = "https://www.jstor.org/doi/" + DOI
+
+        def handler(request):
+            requests.append(request)
+            if request.method == "POST":
+                return httpx.Response(200, json={"organic": [{"link": url + ";JSESSIONID=temp"}, {"link": url}]})
+            self.assertEqual(str(request.url), url)
+            tags = dict(doi=DOI, title=TITLE, journal_title=ref.venue, volume="35", issue="1",
+                        publication_date="1990", firstpage="128", lastpage="152")
+            html = "".join(f'<meta name="citation_{k}" content="{v}">' for k, v in tags.items())
+            html += '<meta name="citation_author" content="Wesley M. Cohen"><meta name="citation_author" content="Daniel A. Levinthal">'
+            return httpx.Response(200, text=html, headers={"content-type": "text/html"})
+
+        model, base = SEARCH_ROUTES["serper"]
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            result = await supplement(previous, client, dict(provider="serper", model=model, base_url=base), "key", lookup)
+        self.assertEqual([s.url for s in result.web.sources], [url])
+        self.assertEqual((result.verdict, result.web.calls, len(requests)), ("verified", 1, 2))
+
+    async def test_no_paid_followup_on_error_unknown_engine_or_unrestricted_search(self):
+        from unittest.mock import AsyncMock
+        previous = await verify(REF.model_copy(update={"doi": DOI}), AsyncMock(return_value=[]))
+        for provider, status, restricted in (("serper", 401, True), ("zhipu", 429, True), ("serper", 504, True),
+                                             ("searxng", 200, True), ("serper", 200, False)):
+            requests = []
+
+            def handler(request):
+                if request.url.host == "doi.org":
+                    return httpx.Response(404)
+                requests.append(request)
+                return httpx.Response(status, json={"results": [], "organic": []})
+
+            model, base = SEARCH_ROUTES[provider]
+            route = dict(provider=provider, model=model, base_url=base or "https://example.org")
+            async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+                if status != 200:
+                    with self.assertRaises(SearchUnavailable):
+                        await supplement(previous, client, route, "key", lookup)
+                else:
+                    await supplement(previous, client, route, "key", lookup, restricted=restricted)
+            self.assertEqual(len(requests), 1)
+
     async def test_unanchored_evidence_conflicts_are_order_independent(self):
         from datetime import UTC, datetime
         from unittest.mock import AsyncMock, patch
@@ -179,8 +356,9 @@ class SearchTests(unittest.IsolatedAsyncioTestCase):
             return httpx.Response(200, text=html, headers={"content-type": "text/html"})
 
         async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
-            for pages, verdict in [("2470-2489", "verified"), ("2470-2488", "metadata_mismatch")]:
-                original = await verify(ref.model_copy(update={"pages": pages}), missing)
+            for change, verdict in [({}, "verified"), ({"pages": "2470-2488"}, "metadata_mismatch"),
+                                    ({"year": "2024"}, "metadata_mismatch")]:
+                original = await verify(ref.model_copy(update=change), missing)
                 result = await supplement(original, client, dict(provider="tavily", model="search",
                                           base_url="https://api.tavily.com"), "test", missing)
                 self.assertEqual(result.verdict, verdict)
