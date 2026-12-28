@@ -1,0 +1,1 @@
+import{V as e,Y as t,at as n}from"./state-CgEdvCQ8.js";import{t as r}from"./SavedRecordList-CZhQsB7A.js";var i=t({__name:`AnalysisList`,setup(t){return(t,i)=>(n(),e(r,{module:`bibliometrics`}))}});export{i as default};

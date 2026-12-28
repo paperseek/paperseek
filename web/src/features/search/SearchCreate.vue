@@ -415,7 +415,6 @@ function errorText(code: string) {
             <div v-if="form.referenceWarnings.includes('ocr_unavailable')" role="alert" class="sm">{{ u("referenceMissingOcr") }}</div>
             <div v-if="form.referenceWarnings.includes('partial_page_errors')" role="alert" class="sm">{{ u("referencePartial") }}</div>
             <div v-if="form.referenceWarnings.includes('table_truncated')" role="alert" class="sm">{{ u("referenceShortTable") }}</div>
-            <div v-if="form.referenceWarnings.includes('layout_unavailable')" class="sm muted">{{ u("referenceLayoutHint") }}</div>
             <pre
               v-if="previewOpen"
               class="code xs"
