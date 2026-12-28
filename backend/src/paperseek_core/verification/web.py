@@ -232,7 +232,7 @@ async def search(client: httpx.AsyncClient, route: dict, key: str, query: str, *
             rows = data["results"]
         elif protocol == "searxng":
             params = {"q": query, "format": "json"}
-            if restricted and site_engine in SITE_ENGINES:
+            if restricted and site_engine in SITE_ENGINES and len(domains) <= 30:
                 params.update(q=_site_query(query, domains), engines=site_engine)
             response = await client.get(base + "/search", params=params,
                                         headers=headers, timeout=25)

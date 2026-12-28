@@ -35,7 +35,7 @@ PaperSeek 使用**语言模型（LLM）**执行检索式规划、相关性评分
 | **NVIDIA NIM** | `LLM`、`Embedding`、`Rerank`、`Decision` | — | `https://integrate.api.nvidia.com/v1` *（Rerank 走专用检索端点）* |
 | **腾讯混元 / 百度千帆 / 魔搭社区** | `LLM` *（魔搭另支持 `Embedding`）* | `tokenhub.tencentmaas.com/v1` / `qianfan.baidubce.com/v2` / `api-inference.modelscope.cn/v1` | — |
 | **Cohere / Voyage AI / Jina AI** | `Embedding`、`Rerank` | — | `api.cohere.com/v2` / `api.voyageai.com/v1` / `api.jina.ai/v1` |
-| **Tavily / Brave / Exa / Serper / SearXNG** | `Search` | — | 各搜索服务商官方接口（SearXNG 填写自建实例地址，免密钥） |
+| **Tavily（推荐）/ Brave / Exa / Serper / SearXNG** | `Search` | — | 各搜索服务商官方接口（SearXNG 填写自建实例地址，免密钥） |
 | **Ollama** | `LLM`、`Embedding`、`Decision` | — | `http://127.0.0.1:11434/v1`（本机或局域网服务，默认免密钥） |
 
 ### 同站点跨类型密钥复用

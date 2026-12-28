@@ -116,8 +116,16 @@ def _name_match(supplied: str, actual: str) -> Literal["same", "conflict", "word
     if normalized(surname) != normalized(family):
         return "wording"
     if given != actual:
-        for left, right in zip(_given_names(names), _given_names(given), strict=False):
-            if left != right and not (min(len(left), len(right)) == 1 and left[:1] == right[:1]):
+        left, right = _given_names(names), _given_names(given)
+        i = j = 0
+        while i < len(left) and j < len(right):
+            if left[i] == right[j] or (min(len(left[i]), len(right[j])) == 1 and left[i][:1] == right[j][:1]):
+                i, j = i + 1, j + 1
+            elif i + 1 < len(left) and len(left[i]) > 1 and len(left[i + 1]) > 1 and left[i] + left[i + 1] == right[j]:
+                i, j = i + 2, j + 1
+            elif j + 1 < len(right) and len(right[j]) > 1 and len(right[j + 1]) > 1 and left[i] == right[j] + right[j + 1]:
+                i, j = i + 1, j + 2
+            else:
                 return "conflict"
     return "same"
 
@@ -130,7 +138,10 @@ def _author_match(cited: str, authors: list[str], style: str) -> Literal["same",
     shortened = bool(OMITTED_AUTHORS.search(cited))
     cited = OMITTED_AUTHORS.sub("", clean(cited)).strip(" ,;")
     names = re.split(r";|&|、|\band\b|(?<=\.),\s+|(?<=[\u3400-\u9fff]),", cited, flags=re.I)
-    if style == "gb":
+    if style == "gb" and not all(
+        re.fullmatch(r"[^,;、]+,\s*(?:(?:[A-Z]\.[\s-]*)+|[A-Z][a-z]+(?:-[A-Z][a-z]+)*)\.?", part.strip())
+        for part in names
+    ):
         names = re.split(r"[,;、]", cited)
     elif style in {"vancouver", "ama"}:
         names = [re.sub(r"\s+([A-Z]{1,4})$", r", \1", part.strip()) for part in cited.split(",")]

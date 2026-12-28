@@ -35,7 +35,7 @@ In Community (or online under **Your own key**), open **Settings → Model servi
 | **NVIDIA NIM** | `LLM`, `Embedding`, `Rerank`, `Decision` | — | `https://integrate.api.nvidia.com/v1` *(dedicated retrieval URL for Rerank)* |
 | **Tencent Hunyuan / Baidu Qianfan / ModelScope** | `LLM` *(ModelScope also supports `Embedding`)* | `tokenhub.tencentmaas.com/v1` / `qianfan.baidubce.com/v2` / `api-inference.modelscope.cn/v1` | — |
 | **Cohere / Voyage AI / Jina AI** | `Embedding`, `Rerank` | — | `api.cohere.com/v2` / `api.voyageai.com/v1` / `api.jina.ai/v1` |
-| **Tavily / Brave / Exa / Serper / SearXNG** | `Search` | — | Official provider endpoints (self-hosted instance URL for SearXNG, no key required) |
+| **Tavily (Recommended) / Brave / Exa / Serper / SearXNG** | `Search` | — | Official provider endpoints (self-hosted instance URL for SearXNG, no key required) |
 | **Ollama** | `LLM`, `Embedding`, `Decision` | — | `http://127.0.0.1:11434/v1` (local or LAN server, key optional) |
 
 ### Same-site key reuse across connection types

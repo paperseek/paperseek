@@ -380,6 +380,21 @@ class VerificationTests(unittest.IsolatedAsyncioTestCase):
                     self.assertIn(result.verdict, {"metadata_mismatch", "inconclusive"})
                     self.assertIn(field, result.candidates[0].differences)
                     self.assertEqual(llm.chat_json.await_count, int(enabled))
+        for actual_name, cited_name, verified_ok in (
+            ("Mingfeng Hong", "Ming-Feng Hong", True),
+            ("Ming-Feng Hong", "Hong, Mingfeng", True),
+            ("Mingfeng Hong", "Hong, M.-F.", True),
+            ("Mingfeng Hong", "Ming-Hao Hong", False),
+        ):
+            rec = paper(author=actual_name).model_copy(
+                update={"source": record.source.model_copy(update={"source_title": venue})}
+            )
+            res = await verify(ref.model_copy(update={"authors": cited_name, "venue": venue}), AsyncMock(return_value=[rec]))
+            if verified_ok:
+                self.assertEqual(res.verdict, "verified", (actual_name, cited_name))
+            else:
+                self.assertIn(res.verdict, {"metadata_mismatch", "inconclusive"})
+                self.assertIn("authors", res.candidates[0].differences)
 
     async def test_order_takes_precedence_over_matching_initials(self):
         ref = parse_line(APA + " " + DOI, 1).model_copy(update={"authors": "Jane Smith; John Smith"})

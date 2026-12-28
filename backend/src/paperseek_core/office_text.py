@@ -58,7 +58,7 @@ def document_text(data: bytes, max_pages: int) -> tuple[str, list[str]]:
 def _blank_format(value, number_format: str) -> bool:
     # Excel custom sections are positive;negative;zero;text. Quoted and escaped
     # semicolons are literals. A missing text section still displays strings.
-    if ";" not in number_format:
+    if not number_format or ";" not in number_format:
         return False
     sections = re.sub(r'"[^"]*"|\\.', "x", number_format).split(";")
     if len(sections) == 4 and not any(sections):
