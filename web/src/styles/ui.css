@@ -30,7 +30,8 @@ html.dark{
   --secondary:#262626;--secondary-foreground:#fafafa;
   --muted:#1c1c1c;--muted-foreground:#a1a1aa;
   --accent:#262626;--accent-foreground:#fafafa;
-  --destructive:#ef4444;
+  --destructive:#f87171;
+  --destructive-fill:#c81e2a;
   --border:#262626;--input:#2e2e2e;--ring:#737373;
   --sidebar:#141414;--sidebar-foreground:#fafafa;--sidebar-accent:#222222;--sidebar-border:#262626;
   --shadow-xs:0 1px 2px 0 rgb(0 0 0 / .35);
@@ -139,7 +140,7 @@ table{border-collapse:collapse}
 .btn-outline:hover{background:var(--accent)}
 .btn-ghost{background:transparent;color:var(--foreground)}
 .btn-ghost:hover{background:var(--accent)}
-.btn-destructive{background:var(--destructive);color:#fff}
+.btn-destructive{background:var(--destructive-fill,var(--destructive));color:#fff}
 .btn-destructive:hover{background:#c10007}
 .btn-outline.danger,.btn-ghost.danger{color:var(--destructive)}
 .btn-sm{height:32px;padding:0 12px;gap:6px}
@@ -258,7 +259,7 @@ table{border-collapse:collapse}
 .table td:first-child,.table td.wrap{white-space:normal;min-width:240px}
 .table th:first-child,.table td:first-child{padding-left:16px}
 .table th:last-child,.table td:last-child{padding-right:12px}
-.table tbody tr:hover{background:var(--hover-subtle)}
+.table tbody tr:is(:hover,:focus-within){background:var(--hover-subtle)}
 .table .r{text-align:right}
 .table .shrink{width:1%;white-space:nowrap}
 .th-sort{display:inline-flex;align-items:center;gap:6px;margin-left:-8px;height:32px;padding:0 8px;border-radius:8px;font-weight:500}

@@ -139,7 +139,7 @@ onBeforeUnmount(() => {
       <div class="row end" style="gap: 8px">
         <button class="btn btn-ghost btn-icon btn-sm" type="button" :aria-label="u('refresh')" :title="u('refresh')" :disabled="refreshing" @click="refresh(true)"><Icon :name="refreshing ? 'loader' : 'refresh'" /></button>
         <button class="btn btn-outline btn-sm danger" type="button" :disabled="pageState !== 'loaded' || !canClear" @click="confirmClear = true"><Icon name="trash" />{{ u("clearFinished") }}</button>
-        <RouterLink class="btn btn-sm" to="/search"><Icon name="plus" />{{ u("newSearch") }}</RouterLink>
+        <RouterLink v-if="pageState !== 'loaded' || items.length || searchQuery" class="btn btn-sm" to="/search"><Icon name="plus" />{{ u("newSearch") }}</RouterLink>
       </div>
     </div>
 

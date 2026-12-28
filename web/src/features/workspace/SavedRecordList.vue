@@ -103,7 +103,7 @@ function analysisRecord(item: Analysis | VerificationSummary) {
       <span v-if="!loading && total !== null" class="sm muted">{{ u(module === "reviews" ? "totalReviews" : "totalAnalyses", { n: total.toLocaleString() }) }}</span>
       <div class="row end" style="gap: 8px">
         <button class="btn btn-ghost btn-icon btn-sm" type="button" :aria-label="u('refresh')" :title="u('refresh')" :disabled="loading" @click="load()"><Icon :name="loading ? 'loader' : 'refresh'" /></button>
-        <RouterLink class="btn btn-sm" :to="modulePaths[module]"><Icon name="plus" />{{ u(labels[0]) }}</RouterLink>
+        <RouterLink v-if="loading || error || count || query" class="btn btn-sm" :to="modulePaths[module]"><Icon name="plus" />{{ u(labels[0]) }}</RouterLink>
       </div>
     </div>
 

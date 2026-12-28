@@ -35,7 +35,10 @@ button:disabled{cursor:not-allowed}
 .sdot{display:inline-block;width:6px;height:6px;border-radius:999px;flex-shrink:0}
 .sdot.ok{background:var(--success)}.sdot.fail{background:var(--destructive)}.sdot.idle{background:#a3a3a3}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms !important;transition-duration:.01ms !important}}
-@media (max-width:900px){input,select,textarea{font-size:16px}}
+@media (max-width:900px){
+  /* A compact field can still receive the mobile keyboard. */
+  input,select,textarea{font-size:16px!important;scroll-margin-block:16px}
+}
 
 /* ---------- helpers from individual boards ---------- */
 .task{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 0}

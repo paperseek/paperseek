@@ -39,6 +39,10 @@ test("filters and sort reload page one from the server and live in the URL", asy
   await expect(page.getByRole("combobox", { name: "分数" })).toContainText("≥ 9 分");
   await page.getByRole("searchbox", { name: "在结果中搜索" }).fill("nothing matches");
   await expect(page.getByTestId("no-filtered-results")).toBeVisible();
+  await page.getByRole("button", { name: "移除筛选条件 ≥ 9 分" }).click();
+  await expect(page).not.toHaveURL(/score=9/);
+  await expect(page).toHaveURL(/sort=year/);
+  await expect(page.getByRole("searchbox", { name: "在结果中搜索" })).toHaveValue("nothing matches");
   await page.getByRole("button", { name: "清除筛选" }).click();
   await expect(page.getByTestId("result-card").first()).toBeVisible();
 });
