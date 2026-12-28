@@ -87,31 +87,7 @@ Open **Settings → Model service**:
 
 ### Choosing a verification setup {#verification-benchmarks}
 
-**Try Tavily basic first** if Chinese journal references often lack volume, page or publication evidence. In Community or hosted bring-your-own-key mode, add Tavily under **Model connections → Search**, save it, then choose it in **Defaults → Verification → Search service**. Enable **Web verification** for the batch and select **Academic sources only**. For surname prefixes, initials or journal aliases, try **AI assistance** alone first. Managed service options depend on the site.
-
-#### Five references with live sources
-
-On 28 December 2026 the preview environment checked the same three Chinese and two English references with GPT-6 Luna assistance off and on. Each run started with academic databases and DOI lookups. Only unresolved references went to web search. NSSD was unavailable and no Wanfang key was configured.
-
-| Method | AI off | AI on |
-| --- | ---: | ---: |
-| Baseline | 1/5 | 2/5 |
-| Baseline + OpenAI `web_search` | 1/5 | 2/5 |
-| Baseline + DeepSeek standalone search | 1/5 | 2/5 |
-| Baseline + Tavily `basic` | **3/5** | **4/5** |
-
-**Tavily recovered the most additional correct references in this batch**, two in each setting. A journal citation block supplied missing fields for the chip supply chain paper. A PDF masthead established the issue year for the digital economy paper. AI assistance also resolved the abbreviated names of von Hippel and von Krogh. The paper on innovation ecosystem management had only secondary citations and still needed review.
-
-The denominator includes all five inputs. One lacks independent ground truth, so 4/5 measures the share verified in this batch. Results can change with discipline, page availability and search ranking. The other services added no passes here.
-
-#### Precision and recall with fixed records
-
-**The verifier was conservative in this small check.** For each of the four confirmed records above, we paired the correct citation with a copy containing one altered field (end page, issue, volume or year). Each input was parsed against its fixed record with AI and web search off. Only `verified` counted as a positive.
-
-- **Precision was 3/3**. All three accepted citations were correct. All four altered citations were held back.
-- **Recall was 3/4**. One valid citation was missed because the surname prefixes and initials did not align.
-
-The [test inputs and individual outcomes (JSON)](/verification-cases.json) measure field matching given a known candidate. They exclude retrieval failures and are too small to estimate performance across disciplines. For a yellow result, check the unresolved fields against the original publication.
+We currently recommend **Tavily** for web verification. Add it under **Model connections → Search**, then select it under **Defaults → Verification → Search service**.
 
 ### Scope and evidentiary safeguards
 

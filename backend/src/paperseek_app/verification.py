@@ -293,8 +293,9 @@ def register_verification_routes(
                     key = ref.model_copy(update={"row": 0}).model_dump_json()
                     groups.setdefault(key, []).append(ref)
 
+                # Resume from an existing result, preferring a row with web evidence.
                 for group in groups.values():
-                    group.sort(key=lambda r: 0 if r.row in saved and saved[r.row].web else 1 if r.row in saved else 2)
+                    group.sort(key=lambda r: (r.row not in saved, not (r.row in saved and saved[r.row].web)))
                 by_row = {r.row: group for group in groups.values() for r in group}
 
                 async def copy_result(ref, result):
@@ -361,14 +362,13 @@ def register_verification_routes(
 
                 async def web(ref):
                     item = VerificationRequest(record_id=record.id, reference=ref, use_model=payload.use_model, supplement=True)
+                    result = None
                     try:
                         result = await checked(item, account, worker, retry=payload.retry or ref.row in resume, selection=selection)
                     except SearchUnavailable as exc:
                         state.error = exc.code
                         if exc.code not in {"web_no_call", "web_timeout", "web_response"}:
                             raise
-                        state.web_current += 1
-                        return
                     except Exception as exc:
                         state.error = "quota_exhausted" if getattr(exc, "code", "") == "quota_exhausted" else "web_unavailable"
                         raise

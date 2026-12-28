@@ -4,7 +4,7 @@ from paperseek_app.build_info import COMMUNITY_COMMIT
 
 
 DISTRIBUTION = "paperseek-mcp"
-VERSION = "1.1.4"
+VERSION = "1.2.0rc1"
 SERVER_NAME = "io.github.paperseek/paperseek"
 
 

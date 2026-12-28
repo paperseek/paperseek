@@ -116,7 +116,7 @@ def _name_match(supplied: str, actual: str) -> Literal["same", "conflict", "word
     if normalized(surname) != normalized(family):
         return "wording"
     if given != actual:
-        for left, right in zip(_given_names(names), _given_names(given)):
+        for left, right in zip(_given_names(names), _given_names(given), strict=False):
             if left != right and not (min(len(left), len(right)) == 1 and left[:1] == right[:1]):
                 return "conflict"
     return "same"
@@ -176,7 +176,7 @@ def _edition_conflict(cited: str, venue: str) -> bool:
     # Omitted editions are common. Explicit, conflicting numbers are not aliases.
     for pattern in (r"\b(\d+)(?:st|nd|rd|th)\b|第\s*(\d+)\s*届", r"(?<!\d)((?:19|20)\d{2})(?!\d)"):
         left, right = (re.search(pattern, text, re.I) for text in (cited, venue))
-        if left and right and left.group(left.lastindex) != right.group(right.lastindex):
+        if left and right and next(filter(None, left.groups())) != next(filter(None, right.groups())):
             return True
     return False
 

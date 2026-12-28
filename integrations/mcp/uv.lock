@@ -765,7 +765,7 @@ wheels = [
 
 [[package]]
 name = "paperseek"
-version = "1.1.4"
+version = "1.2.0rc1"
 source = { directory = "../../backend" }
 dependencies = [
     { name = "alembic" },
@@ -806,7 +806,7 @@ dev = [
 
 [[package]]
 name = "paperseek-mcp"
-version = "1.1.4"
+version = "1.2.0rc1"
 source = { editable = "." }
 dependencies = [
     { name = "mcp" },

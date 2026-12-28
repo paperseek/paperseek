@@ -9,7 +9,7 @@
 Requires **Python 3.12 or newer**. Installing `paperseek-mcp` installs the matching `paperseek` package automatically:
 
 ```sh
-python -m pip install "paperseek-mcp==1.1.4"
+python -m pip install "paperseek-mcp==1.2.0rc1"
 ```
 
 ## Client configuration (`stdio`)

@@ -9,7 +9,7 @@
   <p>Open-source literature search, reference verification, bibliometric analysis, and abstract-based reviews.</p>
   <p>
     <a href="https://github.com/paperseek/paperseek/blob/main/LICENSE"><img alt="License: Apache 2.0" src="https://img.shields.io/badge/license-Apache%202.0-171717?style=flat-square"></a>
-    <img alt="Version 1.1.4" src="https://img.shields.io/badge/version-1.1.4-171717?style=flat-square">
+    <img alt="Version 1.2.0-rc1" src="https://img.shields.io/badge/version-1.2.0--rc1-171717?style=flat-square">
     <img alt="Python 3.12+" src="https://img.shields.io/badge/python-3.12%2B-171717?style=flat-square">
     <img alt="Vue 3" src="https://img.shields.io/badge/frontend-Vue%203-171717?style=flat-square">
     <a href="https://modelscope.cn/studios/HongMingfeng/PaperSeek"><img alt="Try it on ModelScope" src="https://img.shields.io/endpoint?url=https%3A%2F%2Fapi.paperseek.app%2Fbadges%2Fmodelscope.json&style=flat-square"></a>
@@ -41,7 +41,7 @@ Deploy the Community edition locally or on your own server with your preferred L
 - [Bibliometrics and reviews](#bibliometrics-and-reviews)
 - [CLI, MCP, HTTP API, and Agent Skill](#cli-mcp-http-api-and-agent-skill)
 - [Community vs. online](#community-vs-online)
-- [What's new in 1.1.x](#whats-new-in-11x)
+- [What's new in 1.2.0-rc1](#whats-new-in-120-rc1)
 - [Documentation](#documentation)
 - [Architecture and contributing](#architecture-and-contributing)
 - [Acknowledgements and license](#acknowledgements-and-license)
@@ -63,7 +63,7 @@ Deploy the Community edition locally or on your own server with your preferred L
 Requires **Python 3.12 or newer**. The published wheel includes the prebuilt Web UI and does not require Node.js.
 
 ```sh
-python -m pip install "paperseek==1.1.4"
+python -m pip install "paperseek==1.2.0rc1"
 paperseek serve
 ```
 
@@ -77,14 +77,14 @@ paperseek serve
 git clone https://github.com/paperseek/paperseek.git
 cd paperseek
 cp .env.example .env
-PAPERSEEK_VERSION=1.1.4 docker compose up -d
+PAPERSEEK_VERSION=1.2.0-rc1 docker compose up -d
 ```
 
 On Windows PowerShell:
 
 ```powershell
 Copy-Item .env.example .env
-$env:PAPERSEEK_VERSION = "1.1.4"
+$env:PAPERSEEK_VERSION = "1.2.0-rc1"
 docker compose up -d
 ```
 
@@ -201,7 +201,7 @@ Available subcommands: `serve`, `worker`, `search`, `doctor`, `migrate`, and `ve
 Install the version-matched MCP package in the same Python environment to integrate with Claude Desktop, Cursor, VS Code, Windsurf, or other MCP clients:
 
 ```sh
-python -m pip install "paperseek-mcp==1.1.4"
+python -m pip install "paperseek-mcp==1.2.0rc1"
 paperseek-mcp --transport stdio
 ```
 
@@ -230,15 +230,14 @@ Both editions run the same search core and Vue workspace, differing in storage l
 
 [Online edition guide →](https://docs.paperseek.app/online/)
 
-## What's new in 1.1.x
+## What's new in 1.2.0-rc1
 
-- **Search reference attachments (`1.1.4`):** Click or drag and drop a reference document (up to 10 MB) into the search box to ground Stage 1 intent recognition with domain terminology, methods, and complementary query views while keeping your research question authoritative. Digital PDFs, DOCX, XLSX, TXT, Markdown, TeX, BibTeX, RIS, and CSV/TSV parse locally out of the box via `LiteParse` (`PDFium` + `Tesseract` bindings) with zero idle memory overhead, and optional LibreOffice / `tessdata` extends support to `.doc`, `.pptx`, ODF/RTF, and scanned-document OCR. [Read the guide](https://docs.paperseek.app/guide/search#reference-attachment).
-- **Reference Verification (`1.1.0`–`1.1.3`):** Server-side persistent batches (up to 500 entries in Community, 100 online) audit pasted citations, BibTeX, RIS, and spreadsheets across scholarly registries — merging same-DOI records, distinguishing issue years from Online First dates, supporting optional AI assistance and web verification, filtering by three-color status pills, and exporting **BibTeX (verified only / all entries)**, CSV, or JSON. [Read the guide](https://docs.paperseek.app/guide/verification).
-- **Dual-site model presets & per-task defaults (`1.1.3`):** Switch between **China** and **International** endpoints with isolated API keys for Moonshot AI (Kimi), Alibaba Cloud Model Studio (Qwen), Z.ai / Zhipu AI (GLM), SiliconFlow, and Volcengine Ark / BytePlus, and configure separate default models for Search, Reference Verification, and Reviews across a unified five-tab connection manager.
-- **Workspace appearance & interaction guards (`1.1.3`):** Switch between **Light**, **Dark**, and **System** themes, with accidental-close and unsaved-draft protection across modals and configuration drawers.
-- **DataCite & cross-script retrieval (`1.1.0`–`1.1.2`):** Search DataCite for datasets, software, reports, and papers with DOIs; cross-script title checks prevent Chinese questions from over-narrowing English paper retrieval while metadata enrichment prioritizes top-scoring candidates.
+- **Search reference attachments:** Click or drag and drop a reference document (up to 10 MB) into the search box to ground Stage 1 intent recognition with domain terminology, methods, and complementary query views while keeping your research question authoritative. Digital PDFs, DOCX, XLSX, TXT, Markdown, TeX, BibTeX, RIS, and CSV/TSV parse locally out of the box via `LiteParse` (`PDFium` + `Tesseract` bindings) with zero idle memory overhead, and optional LibreOffice / `tessdata` extends support to `.doc`, `.pptx`, ODF/RTF, and scanned-document OCR. [Read the guide](https://docs.paperseek.app/guide/search#reference-attachment).
+- **Reference Verification:** Server-side persistent batches (up to 500 entries in Community, 100 online) audit pasted citations, BibTeX, RIS, and spreadsheets across scholarly registries — merging same-DOI records, distinguishing issue years from Online First dates, supporting optional AI assistance and web verification, filtering by three-color status pills, and exporting **BibTeX (verified only / all entries)**, CSV, or JSON. [Read the guide](https://docs.paperseek.app/guide/verification).
+- **Dual-site model presets & per-task defaults:** Switch between **China** and **International** endpoints with isolated API keys for Moonshot AI (Kimi), Alibaba Cloud Model Studio (Qwen), Z.ai / Zhipu AI (GLM), SiliconFlow, and Volcengine Ark / BytePlus, and configure separate default models for Search, Reference Verification, and Reviews across a unified five-tab connection manager.
+- **Workspace appearance & interaction guards:** Switch between **Light**, **Dark**, and **System** themes, with accidental-close and unsaved-draft protection across modals and configuration drawers.
 
-Back up your data before upgrading from 1.0. If you use MCP, upgrade both packages together. See the [upgrade guide](https://docs.paperseek.app/self-hosting/upgrade) and [changelog](https://docs.paperseek.app/changelog).
+Back up your data before upgrading. If you use MCP, upgrade both packages together. See the [upgrade guide](https://docs.paperseek.app/self-hosting/upgrade) and [changelog](https://docs.paperseek.app/changelog).
 
 ## Documentation
 

@@ -266,7 +266,7 @@ Use the 760px import form and 920px comparison view. Accept pasted citations, Bi
 
 Start with **Preview references**. Leave AI assistance and web verification unchecked for each new batch. Explain which fields may go to search for unresolved entries. Mark verification and reviews as experimental. Allow four concurrent entries, with a sequential option in Community. Respect source limits.
 
-Try filtering this seven-row example. Keep counts and proportions tied to the full batch. See [verification results and configuration](../guide/verification.md#verification-benchmarks).
+Try filtering this seven-row example. Keep counts and proportions tied to the full batch. See [verification settings](../guide/verification.md#verification-benchmarks).
 
 <VerificationExample />
 

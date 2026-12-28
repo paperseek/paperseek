@@ -347,7 +347,7 @@ import DesignSamples from '../../.vitepress/theme/DesignSamples.vue'
 
 社区版默认同时核验 4 条，可切换为串行。在线版每批最多同时处理 4 条。进度按已处理条目计数，各数据源仍受各自限速约束。综述写作和文献核验在入口标记为“实验性”。
 
-点击下方图例可切换筛选。示例中共有 7 条，筛选后仍能看到整批的分布。实际效果和搜索配置见[文献核验实测](../guide/verification.md#verification-benchmarks)。
+点击下方图例可切换筛选。示例中共有 7 条，筛选后仍能看到整批的分布。搜索服务的选择见[文献核验配置](../guide/verification.md#verification-benchmarks)。
 
 <VerificationExample />
 
