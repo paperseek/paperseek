@@ -1,7 +1,8 @@
 [config]
 model = "openai/deepseek-v4-flash"
 fallback_models = ["openai/deepseek-v4-flash"]
-custom_model_max_tokens = 32000
+max_model_tokens = 1000000
+custom_model_max_tokens = 1000000
 
 [github_action_config]
 auto_describe = true
