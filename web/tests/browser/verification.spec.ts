@@ -200,7 +200,7 @@ test("field comparison is distinct from parsing and the time limit is distinct f
   await page.getByRole("button", { name: "开始核验" }).click();
   await expect(page.locator(".entry .inconclusive")).toHaveCount(1);
   await page.locator("summary").click();
-  await expect(page.locator(".entry")).toContainText("AI 已比对作者或出处的写法");
+  await expect(page.locator(".entry")).toContainText("AI 已比对题名、作者或出处的写法");
   await expect(page.locator(".entry")).not.toContainText("AI 辅助识别");
   await expect(page.locator(".attempt")).toContainText("已达核验时限");
 });
@@ -292,6 +292,8 @@ test("only completed searches with no plausible records show no match", async ({
   const unrelated = { source: "openalex", via: "title", title: "Unrelated", similarity: 0.2, matches: [], differences: ["title"] };
   const cases = [
     { checks: [miss] },
+    { checks: [miss, offline], issues: ["nssd_timeout"] },
+    { checks: [miss], issues: ["publisher_timeout"] },
     { checks: [{ ...miss, count: 1 }, offline], candidates: [unrelated] },
     { checks: [offline, { ...miss, status: "no_key" }] },
     { checks: [{ ...miss, via: "doi" }, offline] },
@@ -306,9 +308,9 @@ test("only completed searches with no plausible records show no match", async ({
   await page.getByRole("button", { name: "预览引文" }).click();
   await page.getByRole("button", { name: "开始核验" }).click();
   await expect(page.locator("summary .status")).toHaveText([
-    "无法匹配", "无法匹配", "需人工核对", "需人工核对", "需人工核对", "需人工核对",
+    "无法匹配", "需人工核对", "需人工核对", "无法匹配", "需人工核对", "需人工核对", "需人工核对", "需人工核对",
   ]);
-  await expect(page.getByRole("progressbar")).toHaveAttribute("aria-valuetext", "已核实 (0) · 需人工核对 (4) · 无法匹配 (2)");
+  await expect(page.getByRole("progressbar")).toHaveAttribute("aria-valuetext", "已核实 (0) · 需人工核对 (6) · 无法匹配 (2)");
 });
 
 test("retrying interrupted web verification preserves completed checks", async ({ page }) => {

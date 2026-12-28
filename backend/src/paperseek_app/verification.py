@@ -16,7 +16,7 @@ from paperseek_app.verification_history import (
 )
 from paperseek_core.models import CoreModel
 from paperseek_core.verification.engine import VerificationResult, WebSelection
-from paperseek_core.verification.web import SearchUnavailable
+from paperseek_core.verification.web import PageCache, SearchUnavailable, batch_pages
 from paperseek_core.verification.imports import MAX_BYTES, MAX_ROWS, VerificationPreview, preview
 from paperseek_core.verification.parse import Reference, Style
 
@@ -278,6 +278,8 @@ def register_verification_routes(
             raise HTTPException(404)
 
         async def run(state):
+            # Each job runs in a fresh asyncio task. Never share fetched pages with another user or retry.
+            batch_pages.set(PageCache())
             # A request-scoped SQLite store is closed when the response is sent.
             with job_store(store) as worker:
                 seen = set()

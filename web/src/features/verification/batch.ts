@@ -27,6 +27,7 @@ export function visibleCandidates(result: NonNullable<Row["result"]>) {
 export function rowOutcome({ result }: Row): VerificationOutcome | "" {
   if (!result) return "";
   if (result.verdict === "verified" || result.verdict === "identifier_only") return "verified";
+  if (result.issues.some(issue => ["nssd_timeout", "source_timeout", "publisher_timeout", "publisher_unavailable", "publisher_no_metadata"].includes(issue))) return "inconclusive";
   if (result.verdict === "suspected_not_found") return "suspected_not_found";
   // Saved inconclusive results can include unrelated title hits alongside a failed provider.
   if (

@@ -104,7 +104,7 @@ test("a long sidebar history scrolls instead of squeezing its rows", async ({ pa
 test("appearance menu toggles dark mode and sidebar docs link opens get-started in the active language", async ({ page }) => {
   await open(page, "/search");
   const nav = page.getByRole("navigation", { name: "模块" });
-  await expect(nav.getByRole("link")).toHaveText(["文献检索", "文献计量", "文献核验", /文献综述/]);
+  await expect(nav.getByRole("link")).toHaveText(["文献检索", "文献计量", "文献核验实验性", "文献综述实验性"]);
   const docs = page.getByRole("link", { name: "文档与帮助" });
   await expect(docs).toHaveAttribute("href", "https://docs.paperseek.app/zh/get-started/");
   await nav.getByRole("link", { name: "文献核验" }).click();
