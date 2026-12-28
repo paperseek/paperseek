@@ -9,6 +9,8 @@ from urllib.parse import parse_qs, urlsplit
 
 import httpx
 
+from paperseek_core.sources.contracts import SourceError
+from paperseek_core.sources.rate_limit import SourceRateLimit
 from .match import Evidence, _author_match, normalized
 from .parse import Reference, clean, year_of
 
@@ -163,10 +165,15 @@ def _compare(ref: Reference, url, record):
     return item
 
 
-async def _read(client, url, ref):
+async def _download(client, url):
+    library = url.startswith("https://openlibrary.org/")
+    target = url + ".json" if library else url
+    # Unauthenticated Open Library clients share a one-request-per-second allowance.
+    limiter = SourceRateLimit("book_catalogue", target, None, {}, interval=1.0 if library else 0.2)
     try:
-        target = url + ".json" if url.startswith("https://openlibrary.org/") else url
-        async with asyncio.timeout(8), client.stream("GET", target, follow_redirects=False, timeout=8) as response:
+        async with asyncio.timeout(10), limiter.sending(1, asyncio.sleep), client.stream(
+                "GET", target, follow_redirects=False, timeout=8) as response:
+            limiter.observe(response, 1)
             if response.status_code != 200:
                 return None
             body = bytearray()
@@ -174,21 +181,30 @@ async def _read(client, url, ref):
                 body.extend(chunk)
                 if len(body) > 1_000_000:
                     return None
-            record = _record(url, body.decode("utf-8", errors="replace"))
-            if record:
-                return _compare(ref, url, record)
-    except (httpx.HTTPError, TimeoutError, ValueError, TypeError, AttributeError, RecursionError):
+            return _record(url, body.decode("utf-8", errors="replace"))
+    except (httpx.HTTPError, SourceError, TimeoutError, ValueError, TypeError, AttributeError, RecursionError):
         return None
 
 
-async def check_editions(previous, evidence, client):
+async def _read(client, url, ref, pages):
+    # Share only the record, never a verdict or the raw page. Group aliases by canonical URL.
+    host = urlsplit(url).hostname
+    async with pages.limits.setdefault(url, asyncio.Lock()):
+        if url not in pages.records:
+            async with pages.limits.setdefault(host, asyncio.Semaphore(2)):
+                pages.records[url] = await _download(client, url)
+        record = pages.records[url]
+    return _compare(ref, url, record) if record else None
+
+
+async def check_editions(previous, evidence, client, pages):
     ref = previous.reference
     links = {}
     for source in evidence.sources:
         if url := catalogue_url(source.url):
             links.setdefault(url, source)
     links = dict(list(links.items())[:4])
-    results = await asyncio.gather(*(_read(client, url, ref) for url in links))
+    results = await asyncio.gather(*(_read(client, url, ref, pages) for url in links))
     candidates = []
     seen = set()
     for source, item in zip(links.values(), results, strict=True):

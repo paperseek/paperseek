@@ -1,12 +1,14 @@
+import asyncio
 import json
 import unittest
 
 import httpx
 
 from paperseek_core.verification.engine import verify
+from paperseek_core.verification.books import _download
 from paperseek_core.verification.imports import preview
 from paperseek_core.verification.parse import parse_line
-from paperseek_core.verification.web import supplement
+from paperseek_core.verification.web import PageCache, batch_pages, supplement
 
 CITATION = "Ostrom E. Governing the Commons[M]. 2nd ed. Cambridge: Cambridge University Press, 1990. ISBN 0-521-40599-8."
 GOOGLE = "https://books.google.com/books/about/Commons.html?id=A12&hl=it"
@@ -51,6 +53,39 @@ class BookVerification(unittest.IsolatedAsyncioTestCase):
         async with httpx.AsyncClient(transport=httpx.MockTransport(send)) as client:
             return await supplement(previous, client, {"base_url": "https://api.tavily.com", "provider": "tavily",
                                     "model": "search"}, "test", empty)
+
+    async def test_batch_shares_downloads_but_compares_each_reference_independently(self):
+        calls = []
+        def send(request):
+            if request.url.host == "api.tavily.com":
+                return httpx.Response(200, json={"results": [{"url": GOOGLE}]})
+            calls.append(request.url)
+            return httpx.Response(200, text=google())
+        token = batch_pages.set(PageCache())
+        try:
+            async with httpx.AsyncClient(transport=httpx.MockTransport(send)) as client:
+                async def run(year):
+                    async def empty(*args):
+                        return []
+                    previous = await verify(parse_line(f"Ostrom E. Governing the Commons[M]. Cambridge University Press, {year}.", 1), empty)
+                    return await supplement(previous, client, {"base_url": "https://api.tavily.com", "provider": "tavily",
+                                            "model": "search"}, "test", empty)
+                good, wrong = await asyncio.gather(run(1990), run(1997))
+                self.assertEqual((good.verdict, wrong.verdict), ("verified", "inconclusive"))
+                self.assertEqual(len(calls), 1)
+        finally:
+            batch_pages.reset(token)
+
+    async def test_open_library_requests_are_paced_across_batches(self):
+        calls = []
+        def send(request):
+            calls.append(asyncio.get_running_loop().time())
+            return httpx.Response(200, json={})
+        async with httpx.AsyncClient(transport=httpx.MockTransport(send)) as client:
+            await asyncio.gather(_download(client, "https://openlibrary.org/books/OL123M"),
+                                 _download(client, "https://openlibrary.org/books/OL456M"))
+        self.assertEqual(len(calls), 2)
+        self.assertGreaterEqual(calls[1] - calls[0], 0.95)
 
     async def test_same_edition(self):
         result = await self.check({GOOGLE: google()})

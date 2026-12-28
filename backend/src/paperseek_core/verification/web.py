@@ -664,7 +664,7 @@ async def supplement(previous, client, route, key, lookup, *, restricted=True, u
                     url = f"https://books.google.com/books?vid=ISBN{isbn}&hl=en&redir_esc=y"
                     evidence.sources.insert(0, WebSource(url=url, title=f"Google Books · ISBN {isbn}"))
                     del evidence.sources[8:]
-                return await check_editions(previous, evidence, client)
+                return await check_editions(previous, evidence, client, pages)
             # Prefer the official issue over multiple abstract, translation and navigation pages.
             records = []
             canonical = journal_url(doi, ref)
