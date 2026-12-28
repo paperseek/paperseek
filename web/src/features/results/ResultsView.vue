@@ -272,7 +272,7 @@ watch(runId, (value) => {
 }, { immediate: true });
 watch(query, (value) => {
   if (queryTimer) clearTimeout(queryTimer);
-  if (pageState.value === "loading") return;
+  if (pageState.value === "loading" || value === appliedQuery.value) return;
   queryTimer = setTimeout(() => {
     appliedQuery.value = value;
     void applyFilters();
@@ -305,12 +305,13 @@ const removableFilters = computed(() => {
   return active;
 });
 function clearFilters() {
+  const onlyQuery = [minScore, availability, journalFilter, acceptanceFilter].every(field => field.value === "all");
   query.value = appliedQuery.value = "";
   minScore.value = "all";
   availability.value = "all";
   journalFilter.value = "all";
   acceptanceFilter.value = "all";
-  void applyFilters();
+  if (onlyQuery) void applyFilters();
 }
 function createReview() {
   if (!canReview.value) return;
