@@ -142,7 +142,15 @@ def parse_line(raw: str, row: int, style: Style = "auto") -> Reference:
     tail = tail.strip(" .。,:;")
     tail = re.sub(r"\.\s+Advance online publication$", "", tail, flags=re.I)
     venue = re.split(r",|。|\s+\d|\s+\(\d", tail, maxsplit=1)[0].strip(" .") if tail else ""
-    if venue and (venue[0].isdigit() or venue.startswith("(")):
+    if kind.upper().startswith(("[C]", "[C/", "[A]", "[A/")) and tail.startswith("//"):
+        # A proceedings title can begin with a year and contain ordinals, commas and an acronym.
+        proceedings = tail[2:].strip()
+        publication = re.search(r",\s*((?:19|20)\d{2})(?=\s*[:,;]|$)", proceedings)
+        if publication:
+            year = publication[1]
+            proceedings = proceedings[:publication.start()]
+        venue = re.split(r"。\s*|(?<!\b[A-Za-z])\.\s+(?=[^.:]{1,80}:)", proceedings, maxsplit=1)[0].strip(" .")
+    elif venue and (venue[0].isdigit() or venue.startswith("(")):
         venue = ""
     clean_tail = YEAR.sub("", tail) if marker else tail
     locator = (

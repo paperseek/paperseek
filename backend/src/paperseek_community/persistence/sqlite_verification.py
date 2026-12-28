@@ -75,9 +75,16 @@ class SQLiteVerificationStore(SQLiteRepositoryBase):
 
     def save(self, identity, ref, result):
         with self._transaction() as db:
-            return db.execute(text("""UPDATE verification_rows SET citation=:citation,result=:result
+            changed = db.execute(text("""UPDATE verification_rows SET citation=:citation,result=:result
                 WHERE batch=:id AND number=:number"""), dict(id=identity, number=ref.row,
                 citation=ref.model_dump_json(), result=result.model_dump_json())).rowcount
+            if changed and result.web:
+                raw = db.scalar(text("SELECT plan FROM verifications WHERE id=:id"), dict(id=identity))
+                if raw:
+                    plan = VerificationPlan.model_validate_json(raw).completed(ref.row)
+                    db.execute(text("UPDATE verifications SET plan=:plan WHERE id=:id"),
+                               dict(id=identity, plan=plan.model_dump_json()))
+            return changed
 
     def rename(self, identity, title):
         with self._transaction() as db:

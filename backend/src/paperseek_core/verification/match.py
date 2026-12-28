@@ -166,6 +166,8 @@ def _venue_agrees(cited: str, venue: str) -> bool:
         # The edition moves or disappears in citations: "2016 IEEE Conference ...", "Proceedings of the 58th ...".
         value = clean(re.sub(r"\b(?:19|20)\d{2}\b|\b\d+(?:st|nd|rd|th)\b", " ", value, flags=re.I))
         simple = re.sub(r"^(?:proc\.?|proceedings)(?:\s+of)?(?:\s+the)?\s+", "", value, flags=re.I)
+        # Some records repeat a sponsor after the edition ("IEEE/ACM 37th IEEE ...").
+        simple = re.sub(r"^((?:IEEE|ACM)/(?:IEEE|ACM))\s+(?:IEEE|ACM)\s+", r"\1 ", simple, flags=re.I)
         # "Proceedings of Science" is a title of its own, not a volume of Science.
         return simple if len(simple.split()) > 1 or sum(map(str.isupper, simple)) > 1 else value
 

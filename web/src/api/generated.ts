@@ -949,6 +949,7 @@ export interface components {
         "record_id"?: string | null;
         "references" : Array<components["schemas"]["Reference"]>;
         "retry"?: boolean;
+        "serial"?: boolean;
         "use_model"?: boolean;
         "use_web"?: boolean;
       };
@@ -964,6 +965,7 @@ export interface components {
       };
     "VerificationProgress": {
         "active"?: number | null;
+        "active_rows"?: Array<number>;
         "error"?: string;
         "failed"?: Array<number>;
         "running"?: boolean;

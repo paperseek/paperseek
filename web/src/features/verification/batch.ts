@@ -263,7 +263,17 @@ export function restoreRows(record: VerificationDetail): Row[] {
 let draft: { generation: number; reset: number; input: string; file?: File; style: string; sheet: number; column: number;
   sheets: string[]; columns: string[]; rows: Row[]; useModel: boolean; useWeb: boolean } | undefined;
 
-export function useBatch() {
+export function useBatch(fixedParallel = false) {
+  const mode = ref("parallel");
+  if (!fixedParallel) {
+    const key = "paperseek.verification.mode";
+    try {
+      if (localStorage.getItem(key) === "serial") mode.value = "serial";
+    } catch { /* Storage disabled. */ }
+    watch(mode, value => {
+      try { localStorage.setItem(key, value); } catch { /* Storage disabled. */ }
+    });
+  }
   void loadSettings();
   const router = useRouter();
   const route = useRoute();
@@ -281,8 +291,8 @@ export function useBatch() {
   const useWeb = ref(false);
   const error = ref("");
   const importing = ref(false);
-  const active = ref(-1);
-  const running = computed(() => active.value !== -1);
+  const activeRows = ref<number[]>([]);
+  const running = ref(false);
   const completed = computed(() => rows.value.filter(row => row.result || row.error).length);
   const webPending = ref(false);
   const paid = computed(() => Math.max(0, ...rows.value.map(row => row.result?.batch_credits || 0)));
@@ -294,7 +304,8 @@ export function useBatch() {
   function detach() {
     clearTimeout(timer);
     controller?.abort();
-    active.value = -1;
+    activeRows.value = [];
+    running.value = false;
     webProgress.value = "";
     webPending.value = false;
   }
@@ -320,15 +331,16 @@ export function useBatch() {
       for (const row of rows.value) {
         if (progress?.failed?.includes(row.citation.row)) row.error = "failedCheck";
       }
-      active.value = progress?.running ? Math.max(0, rows.value.findIndex(r => r.citation.row === progress.active)) : -1;
-      webProgress.value = progress?.running && progress.web_current ? progress.web_current + " / " + progress.web_total : "";
-      webPending.value = Boolean(progress?.web_current);
+      running.value = Boolean(progress?.running);
+      activeRows.value = progress?.active_rows ?? (progress?.active ? [progress.active] : []);
+      webProgress.value = progress?.running && progress.web_total ? progress.web_current + " / " + progress.web_total : "";
+      webPending.value = Boolean(progress?.web_total || progress?.web_current);
       error.value = progress?.error || "";
     } catch (reason) {
       if (signal.aborted) return;
       if (reason instanceof ApiError && [401, 403, 404].includes(reason.status)) {
         rows.value = [];
-        active.value = -1;
+        running.value = false;
       }
       error.value = "loadFailed";
     } finally {
@@ -438,6 +450,7 @@ export function useBatch() {
     try {
       const record = await verificationApi.run({
         references: rows.value.map(row => row.citation), record_id: recordId.value || null,
+        ...(!fixedParallel && mode.value === "serial" ? { serial: true } : {}),
         use_model: useModel.value, use_web: useWeb.value, retry, confirm_web_change: confirmChange,
       });
       invalidateHistory("verification");
@@ -447,7 +460,7 @@ export function useBatch() {
         await router.replace("/verification/" + record.id);
       }
       if (signal.aborted) return;
-      active.value = 0;
+      running.value = true;
       await refresh(record.id, signal);
     } catch (reason) {
       if (signal.aborted) return;
@@ -459,6 +472,6 @@ export function useBatch() {
     }
   }
 
-  return { useWeb, webPending, paid, webProgress, input, file, style, sheet, column, sheets, columns, rows, useModel, error, importing, active, running,
+  return { useWeb, webPending, paid, webProgress, input, file, style, sheet, column, sheets, columns, rows, useModel, error, importing, mode, activeRows, running,
     completed, reset, preview, pause, run, loading, recordId };
 }

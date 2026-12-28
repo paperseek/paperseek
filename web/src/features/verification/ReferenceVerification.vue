@@ -10,7 +10,7 @@ import VerificationSources from "./VerificationSources.vue";
 import { download, fields, rowOutcome, visibleCandidates, useBatch, type Row } from "./batch";
 import { useVerificationMessages, useVerificationSource } from "./messages";
 
-const props = withDefaults(defineProps<{ maxRows?: number; metered?: boolean }>(), { maxRows: 500 });
+const props = withDefaults(defineProps<{ maxRows?: number; metered?: boolean; fixedParallel?: boolean }>(), { maxRows: 500 });
 const emit = defineEmits<{ credits: [] }>();
 const u = useUi();
 const translate = useVerificationMessages();
@@ -18,8 +18,12 @@ const message = (key: string, n?: number | string) => ["limit", "invalid_count"]
   ? translate(key).replace("500", String(props.maxRows)) : translate(key, n);
 const sourceName = useVerificationSource();
 watchEffect(() => setHeader(u("verification")));
-const { useWeb, webPending, paid, webProgress, input, file, style, sheet, column, sheets, columns, rows, useModel, error, importing, active, running,
-  completed, reset, preview, pause, run, recordId, loading } = useBatch();
+const { useWeb, webPending, paid, webProgress, input, file, style, sheet, column, sheets, columns, rows, useModel, error, importing, mode, activeRows, running,
+  completed, reset, preview, pause, run, recordId, loading } = useBatch(props.fixedParallel);
+const modeOptions = computed(() => [
+  { value: "parallel", label: message("parallel") },
+  { value: "serial", label: message("serial") },
+]);
 const filter = ref("");
 const searchReady = computed(() => Boolean(workspaceSettings.defaults?.search));
 const estimate = computed(() => useWeb.value ? 3 : useModel.value ? 2 : 1);
@@ -79,7 +83,7 @@ function diffHint(row: Row): string {
 function note(row: Row) {
   if (row.error) return "error";
   if (row.result) return row.result.verdict;
-  return row === rows.value[active.value] ? "checking" : "pending";
+  return activeRows.value.includes(row.citation.row) ? "checking" : "pending";
 }
 const counts = computed(() => {
   const totals = { verified: 0, inconclusive: 0, suspected_not_found: 0 };
@@ -272,6 +276,7 @@ function edit(row: Row) {
         </div>
         <div v-if="!started" class="card-footer spread">
           <div class="row options">
+            <UiSelect v-if="!fixedParallel" v-model="mode" :label="message('mode')" :options="modeOptions" size="sm" inline :disabled="importing" />
             <label class="cb">
               <input v-model="useModel" type="checkbox" :disabled="importing" />
               <span class="box"><Icon name="check" /></span>{{ message("useModel") }}
@@ -293,6 +298,7 @@ function edit(row: Row) {
           <div class="row actions">
             <span v-if="metered && paid" class="muted">{{ message("spent", paid) }}</span>
             <template v-if="!running && (completed < rows.length || webPending || retryable)">
+              <UiSelect v-if="!fixedParallel" v-model="mode" :label="message('mode')" :options="modeOptions" size="sm" inline :disabled="importing" />
               <label class="cb">
                 <input v-model="useWeb" type="checkbox" :disabled="importing || (!searchReady && !useWeb)" />
                 <span class="box"><Icon name="check" /></span>{{ message("useWeb") }}

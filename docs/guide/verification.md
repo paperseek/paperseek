@@ -25,6 +25,10 @@ arXiv:1706.03762
 
 ## 2. Verification workflow and verdicts
 
+Each batch checks up to four references at a time and keeps the original order. After the database checks, web verification runs only for rows that need more evidence. AI assistance and web searches can also run in parallel across rows. Source rate limits still apply.
+
+In Community, choose **Sequential (1)** before starting, resuming, or retrying if you have a low request limit or a local model. Your browser remembers the choice. Both hosted service modes use **Parallel (4)**.
+
 When you click **Start verification**, PaperSeek checks each unique reference through a multi-stage scholarly lookup pipeline:
 
 1. **Identifier lookups:** Checks cited DOIs, arXiv IDs, and PMIDs directly against **Crossref, DataCite, arXiv, and PubMed**.
