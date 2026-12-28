@@ -493,3 +493,27 @@ test("long journal author lists survive the verified BibTeX export", async ({ pa
   expect(bib).toContain("@article{");
   expect(bib).toContain(authors.join(" and "));
 });
+
+test("all-entry BibTeX preserves initialled, truncated and already inverted names", async ({ page }) => {
+  await open(page, "/verification");
+  const references = [
+    "Mindel V, Mathiassen L, Rai A", "von Hippel E, von Krogh G", "戎珂,柳卸林,魏江,等",
+    "Cohen W M, Levinthal D A, et al.", "Smith, John", "Wang, J.; Li, X.",
+  ].map((authors, index) => ({ row: index + 1, authors, raw: authors, title: "Study " + index }));
+  await page.route("**/verification/preview?*", route => route.fulfill({ json: { references, columns: [], sheets: [] } }));
+  await mockJob(page, () => ({ rows: references.map(citation => ({ citation, result: {
+    reference: citation, verdict: "inconclusive", model: "off", issues: [], checks: [], candidates: [],
+  } })) }));
+  await page.locator("textarea").fill(references.map(row => row.raw).join("\n"));
+  await page.getByRole("button", { name: "预览引文" }).click();
+  await page.getByRole("button", { name: "开始核验" }).click();
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "导出" }).click();
+  await page.getByRole("menuitem", { name: /BibTeX（全部条目）/ }).click();
+  const bib = await readFile(await (await download).path(), "utf8");
+  expect([...bib.matchAll(/author = \{([^}]+)\}/g)].map(match => match[1])).toEqual([
+    "Mindel, V. and Mathiassen, L. and Rai, A.", "von Hippel, E. and von Krogh, G.",
+    "戎珂 and 柳卸林 and 魏江 and others", "Cohen, W. M. and Levinthal, D. A. and others",
+    "Smith, John", "Wang, J. and Li, X.",
+  ]);
+});

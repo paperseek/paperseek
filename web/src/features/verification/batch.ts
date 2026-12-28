@@ -74,22 +74,21 @@ function bibVerbatim(value: string): string {
 }
 
 function formatBibAuthors(raw: string): string {
-  const cleaned = raw.replace(/\s+/g, " ").trim();
+  const normalized = raw.replace(/\s+/g, " ").trim();
+  const cleaned = normalized.replace(/(?:[,，;；、]\s*|\s+)(?:等|et al\.?)$/i, "");
   if (!cleaned) return "";
-  if (/\s+and\s+/i.test(cleaned)) {
-    return cleaned.split(/\s+and\s+/i).map(part => part.trim()).filter(Boolean).join(" and ");
-  }
-  if (/[;；、]|\s+&\s+/.test(cleaned)) {
-    return cleaned.split(/\s*(?:[;；、]|&)\s*/).map(part => part.trim()).filter(Boolean).join(" and ");
-  }
-  const parts = cleaned.split(/\s*[,，]\s*/).filter(Boolean);
-  if (
-    parts.length > 1 &&
-    parts.every(part => /^[\u4e00-\u9fff·]{2,}$/.test(part) || (/\s/.test(part) && /[A-Za-z\u00C0-\u024F]{2,}['’-]?[A-Za-z\u00C0-\u024F]*$/.test(part)))
-  ) {
-    return parts.join(" and ");
-  }
-  return cleaned;
+  const names = cleaned.split(/\s*[;；、]\s*|\s+(?:and|&)\s+/i).filter(Boolean).flatMap(group => {
+    const parts = group.split(/\s*[,，]\s*/).filter(Boolean);
+    // A comma can also separate a single author's family and given names.
+    return parts.every(part => /^[\u3400-\u9fff·]{2,}$/.test(part) || /\S\s+\S/.test(part)) ? parts : [group];
+  });
+  const authors = names.map(name => {
+    const match = name.match(/^([^,，]+?)\s+((?:[A-Z]\.?\s*){1,4})$/);
+    if (!match) return name;
+    return match[1] + ", " + [...match[2].replace(/[.\s]/g, "")].map(letter => letter + ".").join(" ");
+  });
+  if (cleaned !== normalized) authors.push("others");
+  return authors.join(" and ");
 }
 
 function formatBibPages(raw: string): string {
