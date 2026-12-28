@@ -16,7 +16,6 @@ const initialSearchDraft = {
   referenceTotalPages: null as number | null,
   referenceTruncated: false,
   referenceWarnings: [] as string[],
-  referenceConfirmed: false,
   source: "",
   searchBudget: "auto" as SearchBudget,
   fieldIds: [] as string[],
@@ -37,7 +36,6 @@ export function clearSearchAttachment() {
   searchDraft.referenceTotalPages = null;
   searchDraft.referenceTruncated = false;
   searchDraft.referenceWarnings = [];
-  searchDraft.referenceConfirmed = false;
 }
 
 export function resetSearchDraft() {

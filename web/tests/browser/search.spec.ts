@@ -128,8 +128,8 @@ test("a failed replacement clears the old attachment before submission", async (
   expect(state.submissions[0]).not.toHaveProperty("reference_context");
 });
 
-test("unpaginated Word text requires review before submission", async ({ page }) => {
-  await open(page, "/search");
+test("unpaginated Word text is ready without opening the preview or confirming", async ({ page }) => {
+  const state = await open(page, "/search");
   await page.route("**/runs/attachment?*", route => route.fulfill({ json: {
     filename: "study.docx", format: "docx", text: "Methods", truncated: true,
     warnings: ["layout_unavailable", "partial_page_errors"], char_count: 7,
@@ -140,8 +140,11 @@ test("unpaginated Word text requires review before submission", async ({ page })
   });
   const chip = page.getByTestId("search-attachment-chip");
   await expect(chip).toContainText("部分页面读取失败");
-  await expect(page.getByTestId("search-attachment-preview")).toContainText("Methods");
-  await expect(page.getByRole("button", { name: "开始检索" })).toBeDisabled();
-  await chip.getByRole("checkbox").check();
-  await expect(page.getByRole("button", { name: "开始检索" })).toBeEnabled();
+  await expect(chip).toContainText("按正文顺序提取");
+  await expect(chip.getByRole("checkbox")).toHaveCount(0);
+  await expect(page.getByTestId("search-attachment-preview")).toHaveCount(0);
+  await expect(page.getByTestId("search-attachment-preview-toggle")).toBeVisible();
+  await page.getByRole("button", { name: "开始检索" }).click();
+  await expect(page).toHaveURL(/\/runs\/abababab/);
+  expect(state.submissions[0]).toMatchObject({ reference_context: "Methods", reference_filename: "study.docx" });
 });

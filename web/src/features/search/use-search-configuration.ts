@@ -52,7 +52,6 @@ export function useSearchConfiguration(sources: Ref<SourceDescriptor[]>) {
       form.referenceTotalPages = snap.reference_total_pages ?? null;
       form.referenceTruncated = Boolean(snap.reference_truncated);
       form.referenceWarnings = snap.reference_warnings || [];
-      form.referenceConfirmed = false;
     } else {
       clearSearchAttachment();
     }
