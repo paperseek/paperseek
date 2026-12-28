@@ -413,7 +413,7 @@ function edit(row: Row) {
 .legend-pill.active { background: var(--muted); border-color: var(--border); color: var(--foreground); font-weight: 500; }
 .legend-pill:disabled { opacity: .55; cursor: default; }
 .legend i { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
-.segments span, .legend i { background: var(--tone); }
+.verification .segments span, .verification .legend i { background: var(--tone); }
 .entries { border: 1px solid var(--border); border-radius: var(--radius-lg); }
 .entry + .entry { border-top: 1px solid var(--border); }
 summary { cursor: pointer; display: grid; grid-template-columns: 4ch minmax(0, 1fr) auto auto; align-items: center; gap: 12px; padding: 16px; list-style: none; }
