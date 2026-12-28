@@ -219,7 +219,8 @@ for (const enabled of [false, true]) {
         reference, verdict: reference.row === 2 && !job.use_web ? "inconclusive" : "verified",
         model: "off", issues: [], checks: [], candidates: [],
         web: job.use_web && reference.row === 2 ? { provider: "brave", model: "search", checked_at: "2026-12-25T08:00:00Z",
-          sources: [{ title: "Source page", url: "https://eric.ed.gov/?id=EJ406851", fields: ["pages"] }] } : null,
+          sources: [{ title: "Other result", url: "https://example.org/article", fields: [] },
+            { title: "Source page", url: "https://eric.ed.gov/?id=EJ406851", fields: ["pages"] }] } : null,
       } })) };
     });
     await page.locator("textarea").fill("Reference 1\nReference 2");
@@ -236,9 +237,25 @@ for (const enabled of [false, true]) {
       return;
     }
     await expect(page.getByRole("link", { name: /Source page/ })).toHaveAttribute("href", "https://eric.ed.gov/?id=EJ406851");
+    await expect(page.getByRole("link", { name: /Other result/ })).toBeHidden();
+    await page.getByRole("button", { name: /仅供查阅的线索/ }).click();
+    await expect(page.getByRole("link", { name: /Other result/ })).toBeVisible();
+    await page.evaluate(() => document.documentElement.classList.add("dark"));
+    await expect(page.locator(".entry .status").first()).toHaveCSS("color", "rgb(134, 239, 172)");
     expect(calls).toEqual([true]);
   });
 }
+
+test("verification import shares the creation layout and keeps mobile inputs readable", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 920 });
+  await open(page, "/verification");
+  await expect(page.locator("main.verification")).toHaveCSS("width", "760px");
+  for (const width of [900, 640, 390]) {
+    await page.setViewportSize({ width, height: 850 });
+    await expect(page.locator(".verification textarea")).toHaveCSS("font-size", "16px");
+    expect(await noHorizontalOverflow(page)).toBe(true);
+  }
+});
 
 test("badges, counts and proportional segments cover all results independently of the filter", async ({ page }) => {
   await open(page, "/verification");

@@ -293,6 +293,17 @@ async function exportSelected(format: ExportFormat) {
     exporting.value = false;
   }
 }
+const removableFilters = computed(() => {
+  const active = [];
+  if (appliedQuery.value.trim()) active.push({ label: appliedQuery.value.trim(), remove: () => { query.value = ""; } });
+  for (const [field, options] of [[minScore, scoreOptions], [availability, metaOptions],
+    [journalFilter, journalOptions], [acceptanceFilter, acceptanceOptions]] as const) {
+    if (field.value === "all") continue;
+    const label = options.value.find(item => item.value === field.value)?.label;
+    if (label) active.push({ label, remove: () => { field.value = "all"; } });
+  }
+  return active;
+});
 function clearFilters() {
   query.value = appliedQuery.value = "";
   minScore.value = "all";
@@ -372,6 +383,12 @@ onBeforeUnmount(() => {
       <div v-else-if="!results.length" class="empty" data-testid="no-filtered-results">
         <span class="empty-media"><Icon name="search" size="lg" /></span>
         <p class="empty-title">{{ u("noFiltered") }}</p>
+        <div class="row filter-removals">
+          <button v-for="(item, index) in removableFilters" :key="index" type="button" class="btn btn-outline btn-sm"
+                  :aria-label="u('removeFilter', { name: item.label })" @click="item.remove()">
+            <span class="truncate">{{ item.label }}</span><Icon name="x" size="xs" />
+          </button>
+        </div>
         <button class="btn btn-outline btn-sm" type="button" style="margin-top: 8px" @click="clearFilters">{{ u("clearFilters") }}</button>
       </div>
       <section v-else class="stack" style="gap: 12px" :aria-label="u('papers')">
@@ -406,3 +423,8 @@ onBeforeUnmount(() => {
     </div>
   </main>
 </template>
+
+<style scoped>
+.filter-removals { justify-content: center; max-width: 100%; margin-top: 8px; }
+.filter-removals button { max-width: 100%; }
+</style>

@@ -6,6 +6,7 @@ import { workspaceSettings } from "../settings/store";
 import Icon from "../../components/Icon.vue";
 import UiMenu from "../../components/UiMenu.vue";
 import UiSelect from "../../components/UiSelect.vue";
+import VerificationSources from "./VerificationSources.vue";
 import { download, fields, rowOutcome, visibleCandidates, useBatch, type Row } from "./batch";
 import { useVerificationMessages, useVerificationSource } from "./messages";
 
@@ -159,7 +160,7 @@ function edit(row: Row) {
 </script>
 
 <template>
-  <main class="page verification">
+  <main class="page verification" :class="{ create: !recordId && !rows.length }">
     <p v-if="loading" role="status">{{ message("loading") }}</p>
     <p v-else-if="recordId && !rows.length" role="alert">{{ message("loadFailed") }}</p>
     <form v-else-if="!rows.length" class="card create-card" @submit.prevent="preview" @dragover="onDragOver" @dragleave="onDragLeave" @drop="onDrop">
@@ -232,7 +233,7 @@ function edit(row: Row) {
             <span v-for="(count, key) in counts" :key="key" :class="key"
                   :style="{ width: (count / rows.length * 100) + '%' }"></span>
           </div>
-          <div class="row spread" style="gap: 8px">
+          <div class="row spread">
             <div class="legend" role="group" :aria-label="message('filter')">
               <button
                 v-for="(count, key) in counts"
@@ -250,8 +251,7 @@ function edit(row: Row) {
             <button
               v-if="attentionKeys.length || anyVisibleOpen"
               type="button"
-              class="btn btn-ghost btn-sm"
-              style="height: 26px; padding: 0 8px; font-size: 12px"
+              class="btn btn-ghost btn-sm attention-toggle"
               @click="toggleAttentionRows"
             >
               {{ allAttentionOpen || (!attentionKeys.length && anyVisibleOpen) ? message('collapseAll') : message('expandReview') }}
@@ -312,7 +312,7 @@ function edit(row: Row) {
       <section class="entries">
         <details v-for="row in visible" :key="rowKey(row)" class="entry" :open="openRows.has(rowKey(row))" @toggle="onRowToggle(rowKey(row), $event)">
           <summary>
-            <span class="muted">#{{ row.citation.row }}</span>
+            <span class="muted num">#{{ row.citation.row }}</span>
             <span class="headline-col">
               <span class="headline">{{ row.result?.reference.title || row.citation.title || row.citation.raw }}</span>
               <small v-if="diffHint(row)" class="diff-hint muted">{{ diffHint(row) }}</small>
@@ -334,15 +334,7 @@ function edit(row: Row) {
                 · {{ message("doi_" + check.status) }}
                 <span v-if="check.publisher != null"> · {{ message(check.publisher ? "publisherRead" : "publisherMissing") }}</span>
               </p>
-              <article v-if="row.result.web" class="candidate stack">
-                <strong>{{ message("webChecked") }} · {{ row.result.web.provider }} · {{ row.result.web.model }}</strong>
-                <small class="muted">{{ new Date(row.result.web.checked_at).toLocaleString() }}</small>
-                <p v-if="!row.result.web.sources.length" class="muted">{{ message("no_evidence") }}</p>
-                <div v-for="source in row.result.web.sources" :key="source.url">
-                  <a :href="source.url" target="_blank" rel="noopener noreferrer">{{ source.title }} ↗</a>
-                  <small class="muted"> · {{ source.fields?.length ? source.fields.map(k => message(k)).join(" · ") : message("webLead") }}</small>
-                </div>
-              </article>
+              <VerificationSources v-if="row.result.web" :web="row.result.web" />
               <p v-for="note in modelNotes(row.result)" :key="note">{{ note }}</p>
               <p v-if="row.result.issues.length && row.result.verdict !== 'identifier_only'">{{ row.result.issues.map(key => message(key)).join(" · ") }}</p>
               <div class="row">
@@ -355,11 +347,11 @@ function edit(row: Row) {
                   <strong>{{ item.sources?.length ? item.sources.map(sourceName).join(" + ") : sourceName(item.source) }} · {{ message(item.via) }}</strong>
                   <a v-if="item.link" :href="item.link" target="_blank" rel="noopener noreferrer">{{ message('sourceLink') }} ↗</a>
                 </div>
-                <div class="comparison">
+                <div class="comparison num">
                   <span></span><b>{{ message('cited') }}</b><b>{{ message('record') }}</b>
                   <template v-for="field in fields" :key="field">
                     <template v-if="row.result.reference[field] || item[field]">
-                      <span :class="item.differences.includes(field) ? 'failure' : 'muted'">{{ message(field) }}{{ item.differences.includes(field) ? ' ≠' : '' }}</span>
+                      <span class="field-name" :class="item.differences.includes(field) ? 'failure' : 'muted'">{{ message(field) }}{{ item.differences.includes(field) ? ' ≠' : '' }}</span>
                       <span>{{ row.result.reference[field] || '—' }}</span>
                       <span>
                         <template v-if="field === 'year' && item.online_year && item.online_year !== item.year">
@@ -395,14 +387,17 @@ function edit(row: Row) {
 </template>
 
 <style scoped>
-.verification { max-width: 920px; margin: 0 auto; padding-block: 36px; overflow-wrap: anywhere; }
-.create-card { max-width: 730px; width: 100%; margin: 0 auto; }
+.verification { overflow-wrap: anywhere; }
+.verification:not(.create) { max-width: 920px; margin: 0 auto; padding-block: 36px; }
 .file-picker { position: relative; overflow: hidden; }
 .file-picker input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
 .file-picker:focus-within { outline: 2px solid var(--ring); }
 .dropzone { border: 1px dashed var(--border); border-radius: var(--radius-lg); padding: 12px 14px; transition: border-color .15s, background-color .15s; }
 .dropzone.active { border-color: var(--primary); background: var(--hover-subtle); }
+.overview { box-shadow: var(--shadow-xs); font-variant-numeric: tabular-nums; }
 .overview .card-header { align-items: center; flex-wrap: wrap; }
+.overview .stack { gap: 8px; }
+.overview .attention-toggle { height: 28px; padding: 0 8px; font-size: 12px; }
 .overview .card-footer { row-gap: 12px; }
 .options { column-gap: 20px; }
 .options .cb:has(:disabled) { opacity: .5; cursor: not-allowed; }
@@ -420,8 +415,12 @@ function edit(row: Row) {
 .legend i { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
 .segments span, .legend i { background: var(--tone); }
 .entries { border: 1px solid var(--border); border-radius: var(--radius-lg); }
-.entry + .entry, .candidate { border-top: 1px solid var(--border); }
-summary { cursor: pointer; display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 12px; padding: 16px; }
+.entry + .entry { border-top: 1px solid var(--border); }
+summary { cursor: pointer; display: grid; grid-template-columns: 4ch minmax(0, 1fr) auto auto; align-items: center; gap: 12px; padding: 16px; list-style: none; }
+summary::-webkit-details-marker { display: none; }
+summary:is(:hover, :focus-visible) { background: var(--hover-subtle); }
+.entry:first-child summary { border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
+.entry:last-child:not([open]) summary { border-bottom-left-radius: var(--radius-lg); border-bottom-right-radius: var(--radius-lg); }
 .disclosure { grid-column: 4; }
 details[open] .disclosure { transform: rotate(180deg); }
 .headline-col { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
@@ -429,27 +428,31 @@ details[open] .disclosure { transform: rotate(180deg); }
 .diff-hint { font-size: 12px; line-height: 16px; }
 details[open] summary .diff-hint { display: none; }
 .body { padding: 0 16px 16px; gap: 12px; }
-.raw { white-space: pre-wrap; background: var(--muted); padding: 12px; border-radius: var(--radius-md); }
+.raw { white-space: pre-wrap; line-height: 1.5; color: var(--prose-foreground); }
 .fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .fields .field:first-child { grid-column: 1 / -1; }
-.status { font-size: 12px; font-weight: 500; border-radius: var(--radius-sm); padding: 3px 8px; }
+.status { font-size: 12px; font-weight: 500; line-height: 16px; border-radius: 999px; padding: 4px 8px; white-space: nowrap; }
 .attempt { font-size: 12px; color: var(--muted-foreground); }
 .verified { --tone: #16a34a; color: #166534; background: #dcfce7; }
 .inconclusive { --tone: #eab308; color: #854d0e; background: #fef3c7; }
 .suspected_not_found { --tone: #dc2626; color: #991b1b; background: #fee2e2; }
-:global(html.dark) .verification .verified { --tone: #22c55e; color: #86efac; background: rgb(34 197 94 / .16); }
-:global(html.dark) .verification .inconclusive { --tone: #eab308; color: #fde047; background: rgb(234 179 8 / .16); }
-:global(html.dark) .verification .suspected_not_found { --tone: #ef4444; color: #fca5a5; background: rgb(239 68 68 / .16); }
+html.dark .verified { --tone: #22c55e; color: #86efac; background: rgb(34 197 94 / .16); }
+html.dark .inconclusive { --tone: #eab308; color: #fde047; background: rgb(234 179 8 / .16); }
+html.dark .suspected_not_found { --tone: #ef4444; color: #fca5a5; background: rgb(239 68 68 / .16); }
 .failure { color: var(--destructive); }
-.candidate { padding-top: 12px; }
+.candidate { padding-top: 12px; border-top: 1px solid var(--border); }
 .candidate a, .attempt a { text-decoration: underline; overflow-wrap: anywhere; }
-.comparison { display: grid; grid-template-columns: minmax(58px, 14%) 1fr 1fr; gap: 8px; margin-top: 12px; font-size: 13px; }
+.comparison { display: grid; grid-template-columns: minmax(58px, 14%) repeat(2, minmax(0, 1fr)); gap: 8px 16px; margin-top: 12px; font-size: 13px; line-height: 1.5; }
+.field-name.failure { font-weight: 600; }
 @media (max-width: 640px) {
-  .verification { padding-block: 16px; }
+  .verification:not(.create) { padding-block: 16px; }
+  .comparison { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 12px; }
+  .comparison > span:first-child { display: none; }
+  .field-name { grid-column: 1 / -1; margin-top: 8px; font-weight: 500; }
   .overview .card-header { gap: 8px; }
   .overview .card-desc { font-size: 13px; }
   .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  summary { grid-template-columns: auto 1fr auto; padding: 12px; gap: 8px; }
+  summary { grid-template-columns: 4ch minmax(0, 1fr) auto; padding: 12px; gap: 8px; }
   .disclosure { grid-area: 1 / 3; }
   .status, summary small { grid-column: 2; width: fit-content; }
 }
