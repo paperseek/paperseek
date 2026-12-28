@@ -398,8 +398,6 @@ function edit(row: Row) {
 .file-picker { position: relative; overflow: hidden; }
 .file-picker input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
 .file-picker:focus-within { outline: 2px solid var(--ring); }
-.dropzone { border: 1px dashed var(--border); border-radius: var(--radius-lg); padding: 12px 14px; transition: border-color .15s, background-color .15s; }
-.dropzone.active { border-color: var(--primary); background: var(--hover-subtle); }
 .overview { box-shadow: var(--shadow-xs); font-variant-numeric: tabular-nums; }
 .overview .card-header { align-items: center; flex-wrap: wrap; }
 .overview .stack { gap: 8px; }

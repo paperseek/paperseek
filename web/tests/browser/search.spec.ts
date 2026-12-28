@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { createState, ids, requestsTo } from "./mock-backend";
-import { open } from "./workspace-helpers";
+import { noHorizontalOverflow, open } from "./workspace-helpers";
 
 test("new search defaults come from settings and submit names saved connections only", async ({ page }) => {
   const state = await open(page, "/search");
@@ -71,6 +71,43 @@ test("a running search does not block the next one; Ctrl+Enter submits", async (
   await expect(page.getByRole("button", { name: "开始检索" })).toBeEnabled();
   await page.getByLabel("研究问题").press("Control+Enter");
   await expect(page).toHaveURL(/\/runs\/abababab/);
+});
+
+test("search uses a visible upload box, supports drops and replacement on narrow screens", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, "/search");
+  const zone = page.getByTestId("search-attachment-btn");
+  await expect(zone).toContainText("上传参考附件");
+  await expect(zone).toHaveCSS("border-top-style", "dashed");
+  await expect(zone).toContainText("10 MB");
+  const input = page.getByLabel("研究问题");
+  await input.fill("研究问题保留");
+  const question = await input.boundingBox();
+  const box = await zone.boundingBox();
+  expect(box!.y).toBeGreaterThan(question!.y + question!.height);
+  expect(box!.width).toBeCloseTo(question!.width, 0);
+  const file = await page.evaluateHandle(() => {
+    const transfer = new DataTransfer();
+    transfer.items.add(new File(["example"], "很长的附件名".repeat(16) + ".txt", { type: "text/plain" }));
+    return transfer;
+  });
+  await zone.dispatchEvent("dragover", { dataTransfer: file });
+  await expect(zone).toHaveClass(/active/);
+  await zone.dispatchEvent("drop", { dataTransfer: file });
+  await file.dispose();
+  await expect(page.getByTestId("search-attachment-name")).toContainText("很长的附件名");
+  expect(await noHorizontalOverflow(page)).toBe(true);
+  const choose = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "更换附件" }).click();
+  await (await choose).setFiles({ name: "proposal.pdf", mimeType: "application/pdf", buffer: Buffer.from("pdf") });
+  await expect(page.getByTestId("search-attachment-name")).toHaveText("proposal.pdf");
+  await page.getByTestId("search-attachment-remove").click();
+  await expect(zone).toBeVisible();
+  await expect(input).toHaveValue("研究问题保留");
+  await zone.focus();
+  const keyboardChoose = page.waitForEvent("filechooser");
+  await zone.press("Enter");
+  await (await keyboardChoose).setFiles([]);
 });
 
 test("reference attachment parses, previews, reports format errors, and forwards context to intent recognition", async ({ page }) => {

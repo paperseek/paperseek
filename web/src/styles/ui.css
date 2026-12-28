@@ -157,6 +157,10 @@ table{border-collapse:collapse}
 /* ---------- form controls ---------- */
 .label{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:500;line-height:14px}
 .field{display:flex;flex-direction:column;gap:8px;min-width:0}
+.dropzone{border:1px dashed var(--border);border-radius:var(--radius-lg);padding:12px 14px;min-width:0;transition:border-color .15s,background-color .15s}
+button.dropzone{width:100%;text-align:start}
+button.dropzone:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
+button.dropzone:not(:disabled):hover,.dropzone.active{border-color:var(--primary);background:var(--hover-subtle)}
 .help{font-size:12px;line-height:18px;color:var(--muted-foreground)}
 .label + .help,.label + .choice-desc{margin-top:4px}
 .input{display:flex;width:100%;min-width:0;height:36px;padding:4px 12px;border:1px solid var(--input);border-radius:8px;background:transparent;font-size:14px;box-shadow:var(--shadow-xs);outline:none;transition:border-color .15s,box-shadow .15s}

@@ -199,15 +199,22 @@ function onPickAttachment(event: Event) {
 
 function onDropAttachment(event: DragEvent) {
   draggingFile.value = false;
-  const file = event.dataTransfer?.files?.[0];
+  if (!event.dataTransfer?.types.includes("Files")) return;
+  event.preventDefault();
+  const file = event.dataTransfer.files[0];
   if (file && !attachmentBusy.value && !busy.value) void uploadAttachment(file);
 }
 
 function onDragOver(event: DragEvent) {
   if (event.dataTransfer?.types.includes("Files")) {
     event.preventDefault();
-    draggingFile.value = true;
+    draggingFile.value = !attachmentBusy.value && !busy.value;
   }
+}
+
+function onDragLeave(event: DragEvent) {
+  if (event.relatedTarget instanceof Node && (event.currentTarget as HTMLElement).contains(event.relatedTarget)) return;
+  draggingFile.value = false;
 }
 
 function removeAttachment() {
@@ -312,57 +319,45 @@ function errorText(code: string) {
         <div><h2 id="new-search-title">{{ u("newSearch") }}</h2><p>{{ u("newSearchDesc") }}</p></div>
       </div>
       <div class="cc">
-        <div
-          class="field"
-          @dragover="onDragOver"
-          @dragleave="draggingFile = false"
-          @drop.prevent="onDropAttachment"
-        >
-          <div class="row" style="justify-content: space-between; gap: 8px">
-            <label class="label" for="research-question">{{ u("researchQuestion") }}</label>
-            <input
-              ref="attachmentInput"
-              type="file"
-              hidden
-              :accept="ACCEPT_ATTACHMENT"
-              data-testid="search-attachment-input"
-              @change="onPickAttachment"
-            />
-            <button
-              class="btn btn-ghost btn-sm"
-              type="button"
-              style="height: 26px; padding: 0 8px"
-              :disabled="attachmentBusy || busy"
-              data-testid="search-attachment-btn"
-              @click="attachmentInput?.click()"
-            >
-              <Icon :name="attachmentBusy ? 'loader' : 'paperclip'" />
-              <span>{{ form.referenceContext ? u("replaceReference") : u("attachReference") }}</span>
-            </button>
-          </div>
-          <div style="position: relative">
-            <textarea
-              id="research-question"
-              v-model="form.question"
-              class="input textarea"
-              rows="5"
-              :maxlength="MAX"
-              :placeholder="u('questionPlaceholder')"
-              :style="{
-                minHeight: '120px',
-                lineHeight: '22px',
-                borderColor: draggingFile ? 'var(--foreground)' : undefined,
-              }"
-            ></textarea>
-            <div
-              v-if="draggingFile"
-              class="row xs medium"
-              style="position: absolute; inset: 1px; border-radius: 7px; background: color-mix(in srgb, var(--background) 88%, transparent); justify-content: center; pointer-events: none; gap: 6px"
-            >
-              <Icon name="upload" />
-              <span>{{ u("referenceDropHint") }}</span>
-            </div>
-          </div>
+        <div class="field" @dragover="onDragOver" @dragleave="onDragLeave" @drop="onDropAttachment">
+          <label class="label" for="research-question">{{ u("researchQuestion") }}</label>
+          <textarea
+            id="research-question"
+            v-model="form.question"
+            class="input textarea"
+            rows="5"
+            :maxlength="MAX"
+            :placeholder="u('questionPlaceholder')"
+            style="min-height: 120px; line-height: 22px"
+          ></textarea>
+          <p class="help">
+            {{ u("questionHelp") }}
+            <span v-if="form.question.length > MAX * 0.8" class="num"> · {{ form.question.length.toLocaleString() }} / {{ MAX.toLocaleString() }}</span>
+          </p>
+          <input
+            ref="attachmentInput"
+            type="file"
+            hidden
+            :disabled="attachmentBusy || busy"
+            :accept="ACCEPT_ATTACHMENT"
+            data-testid="search-attachment-input"
+            @change="onPickAttachment"
+          />
+          <button
+            v-if="!form.referenceContext && !attachmentBusy"
+            class="dropzone row"
+            :class="{ active: draggingFile }"
+            type="button"
+            :disabled="busy"
+            :aria-label="u('attachReference')"
+            aria-describedby="attachment-drop-hint"
+            data-testid="search-attachment-btn"
+            @click="attachmentInput?.click()"
+          >
+            <span class="btn btn-outline btn-sm"><Icon name="upload" />{{ u("attachReference") }}</span>
+            <span id="attachment-drop-hint" class="muted">{{ u("referenceDropHint") }}</span>
+          </button>
+          <p v-if="!form.referenceContext && !attachmentBusy" class="help">{{ u("referenceFormatsHint") }}</p>
           <div
             v-if="attachmentBusy"
             class="row xs muted"
@@ -377,21 +372,26 @@ function errorText(code: string) {
           </div>
           <div
             v-else-if="form.referenceContext"
-            class="stack"
-            style="gap: 8px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--muted)"
+            class="dropzone stack"
+            :class="{ active: draggingFile }"
+            style="gap: 8px"
             data-testid="search-attachment-chip"
           >
-            <div class="row" style="justify-content: space-between; gap: 8px; flex-wrap: nowrap">
-              <div class="row" style="gap: 8px; min-width: 0; flex: 1">
+            <div class="row">
+              <div class="row" style="flex: 1 1 240px; min-width: 0; flex-wrap: nowrap">
                 <Icon name="file-text" />
                 <div class="stack" style="gap: 2px; min-width: 0">
                   <span class="sm medium truncate" data-testid="search-attachment-name">{{ form.referenceFilename }}</span>
                   <span class="xs muted">{{ attachmentMeta }}</span>
                 </div>
               </div>
-              <div class="row" style="gap: 4px; flex-wrap: nowrap">
+              <div class="row" style="gap: 4px">
+                <button class="btn btn-outline btn-sm" type="button" :disabled="busy" @click="attachmentInput?.click()">
+                  <Icon name="upload" />{{ u("replaceReference") }}
+                </button>
                 <button
                   class="btn btn-ghost btn-sm"
+                  :aria-expanded="previewOpen"
                   type="button"
                   style="height: 26px; padding: 0 8px"
                   data-testid="search-attachment-preview-toggle"
@@ -418,7 +418,7 @@ function errorText(code: string) {
             <pre
               v-if="previewOpen"
               class="code xs"
-              style="margin: 0; max-height: 180px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--background)"
+              style="margin: 0; max-height: 180px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--muted)"
               data-testid="search-attachment-preview"
             >{{ form.referenceContext }}</pre>
           </div>
@@ -432,11 +432,6 @@ function errorText(code: string) {
             <Icon name="fail" />
             <p class="alert-title xs" style="margin: 0">{{ errorText(attachmentError) }}</p>
           </div>
-          <p class="help">
-            {{ u("questionHelp") }}
-            <span v-if="!form.referenceContext && !attachmentBusy" class="muted"> {{ u("referenceFormatsHint") }}</span>
-            <span v-if="form.question.length > MAX * 0.8" class="num"> · {{ form.question.length.toLocaleString() }} / {{ MAX.toLocaleString() }}</span>
-          </p>
         </div>
         <div style="display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr))">
           <div class="field">
