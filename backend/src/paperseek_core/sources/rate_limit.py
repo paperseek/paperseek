@@ -58,7 +58,7 @@ class SourceRateLimit:
         lower_headers = {key.lower(): value for key, value in headers.items()}
         credential = str(parameters.get('api_key') or parameters.get('apikey') or
                          lower_headers.get('x-api-key') or lower_headers.get('x-apikey') or
-                         lower_headers.get('authorization') or '')
+                         lower_headers.get('x-ca-appkey') or lower_headers.get('authorization') or '')
         self.capacity = {"arxiv": 1, "nssd": 2, "datacite": 2}.get(source, 0)
         self.interval = max(0, _interval(source, credential) if interval is None else interval)
         self.scope = ('bulk' if source == 'semanticscholar' and parts.path.endswith('/bulk') else

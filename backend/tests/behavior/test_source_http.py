@@ -107,10 +107,11 @@ class M2ProviderHttpContractTest(unittest.IsolatedAsyncioTestCase):
             headers["User-Agent"] = headers["User-Agent"].format(version=__version__)
 
     def transport(self, routes: dict[str, Any]) -> tuple[AsyncHttpTransport, FakeAsyncClient]:
-        # Independent provider fixtures must not inherit another fixture's 429.
+        from paperseek_core.key_pool import KeyHealth
+        # Independent provider fixtures must not inherit another fixture's failures.
         rate_limit._windows.clear()
         client = FakeAsyncClient(routes)
-        return AsyncHttpTransport(client=client, sleep=no_sleep), client
+        return AsyncHttpTransport(client=client, sleep=no_sleep, key_health=KeyHealth()), client
 
     async def test_openalex_exact_request_and_mapping(self) -> None:
         transport, client = self.transport({OpenAlexSource.BASE_URL: json_route("openalex.json")})

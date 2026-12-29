@@ -6,7 +6,6 @@ import math
 import re
 from typing import Any
 
-from paperseek_core.key_pool import next_api_key
 from paperseek_core.models import (
     CitationEdge,
     CitationSourceRequest,
@@ -115,8 +114,6 @@ class OpenAlexSource:
             params["sort"] = "publication_date:desc"
         elif request.lane == "relevance":
             params["sort"] = "relevance_score:desc"
-        if self.api_key:
-            params["api_key"] = next_api_key(self.api_key, self.name)
         if self.email:
             params["mailto"] = self.email
         headers = {"Accept": "application/json", "User-Agent": self._user_agent()}
@@ -125,6 +122,7 @@ class OpenAlexSource:
             "GET",
             self.BASE_URL,
             params=params,
+            api_key=self.api_key,
             headers=headers,
             timeout=45,
             query=query,
@@ -400,6 +398,7 @@ class OpenAlexSource:
             "GET",
             self.BASE_URL,
             params=params,
+            api_key=self.api_key,
             headers={"Accept": "application/json", "User-Agent": self._user_agent()},
             timeout=max(5, min(int(timeout or 10), 30)),
             query=query,
@@ -428,8 +427,6 @@ class OpenAlexSource:
 
     def _base_params(self) -> dict[str, str]:
         params: dict[str, str] = {}
-        if self.api_key:
-            params["api_key"] = next_api_key(self.api_key, self.name)
         if self.email:
             params["mailto"] = self.email
         return params

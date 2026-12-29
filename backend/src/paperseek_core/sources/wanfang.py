@@ -12,7 +12,6 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from paperseek_core.key_pool import next_api_key
 from paperseek_core.models import (
     PaperAuthor,
     PaperCitation,
@@ -113,7 +112,8 @@ class WanfangSource:
         }
         response, self.last_response_info = await self.transport.request(
             self.name, "POST", self.BASE_URL, json=body, timeout=45, query=query,
-            headers={"Content-Type": "application/json", "Accept": "application/json", "X-Ca-AppKey": next_api_key(self.api_key, self.name)},
+            headers={"Content-Type": "application/json", "Accept": "application/json"},
+            api_key=self.api_key, key_field="X-Ca-AppKey",
         )
         if response.status_code >= 400:
             raise SourceError(self.name, f"Wanfang returned HTTP {response.status_code}.", status=response.status_code,

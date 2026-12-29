@@ -13,6 +13,7 @@ import httpx
 
 from paperseek_core import __version__
 from paperseek_core.execution import RequestContext
+from paperseek_core.key_pool import ApiKeyPool
 from paperseek_core.http_retry import TRANSIENT_STATUSES, cancellable_request, failure_details, request_with_retries
 from paperseek_core.sources.contracts import SourceError, SourceFailureKind
 from paperseek_core.sources.rate_limit import rate_limit_backoff, source_rate_limit
@@ -61,7 +62,11 @@ class AsyncHttpTransport:
         client: Any | None = None,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
         context: RequestContext | None = None,
+        key_health=None,
+        probe: bool = False,
     ) -> None:
+        self.key_health = key_health
+        self.probe = probe
         self._owned_client = client is None
         self._client = client
         self._sleep = sleep
@@ -87,7 +92,9 @@ class AsyncHttpTransport:
         attempts: int = 3,
         retry_statuses: frozenset[int] = TRANSIENT_STATUSES,
         retry_transport: bool = True,
-        retry_auth: Callable[[], bool] | None = None,
+        api_key: str = "",
+        key_field: str = "api_key",
+        key_scope: str = "",
         min_interval: float | None = None,
         response_status: Callable[[httpx.Response], int | None] | None = None,
         context: RequestContext | None = None,
@@ -97,6 +104,10 @@ class AsyncHttpTransport:
         if self._client is None:
             self._client = httpx.AsyncClient()
         client = self._client
+        managed = getattr(client, "owns_keys", None) and client.owns_keys(url)
+        rotation = None
+        if api_key and not managed:
+            rotation = ApiKeyPool(api_key, scope=key_scope or source).request(self.key_health, probe=self.probe)
         attempted = 0
         response_headers_received = False
 
@@ -117,6 +128,12 @@ class AsyncHttpTransport:
                 "headers": dict((headers(attempt) if callable(headers) else headers) or {}),
                 "timeout": timeout,
             }
+            if rotation and rotation.current:
+                key = rotation.current
+                if key_field == "api_key":
+                    kwargs["params"] = {**(kwargs["params"] or {}), "api_key": key}
+                else:
+                    kwargs["headers"][key_field] = "Bearer " + key if key_field == "Authorization" else key
             if isinstance(client, httpx.AsyncClient):
                 kwargs["extensions"] = {"trace": trace, "paperseek_source": source, "paperseek_attempt": attempt}
             try:
@@ -127,7 +144,7 @@ class AsyncHttpTransport:
                     else nullcontext()
                 )
                 async with deadline_scope:
-                    limiter = source_rate_limit(source, url, params, kwargs['headers'], min_interval)
+                    limiter = source_rate_limit(source, url, kwargs["params"], kwargs['headers'], min_interval)
 
                     async def paced_request():
                         if limiter is None:
@@ -171,9 +188,9 @@ class AsyncHttpTransport:
 
         try:
             response, attempted = await request_with_retries(
-                send, cancellation=request_context.cancellation, attempts=attempts,
+                send, cancellation=request_context.cancellation, attempts=1 if managed else attempts,
                 retry_statuses=retry_statuses, retry_transport=retry_transport,
-                retry_auth=retry_auth,
+                rotation=rotation,
                 sleep=lambda delay: self._wait_with_context(delay, request_context, source, query, attempted),
                 rate_limit_delay=rate_limit_backoff(source),
             )

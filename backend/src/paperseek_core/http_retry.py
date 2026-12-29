@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING
 import httpx
 
 if TYPE_CHECKING:
+    from paperseek_core.key_pool import RequestKeys
     from paperseek_core.ports import CancellationToken
 
 TRANSIENT_STATUSES = frozenset({408, 425, 429, 500, 502, 503, 504, 529})
@@ -25,12 +26,14 @@ _QUOTA_CODES = {
     "billing_hard_limit_reached",
     "credit_balance_too_low",
 }
+_INVALID_KEYS = {"invalid_api_key", "invalid_key", "api_key_invalid", "key_revoked", "api_key_revoked",
+                 "invalid_token", "expired_api_key"}
 _SAFE_CODES = _QUOTA_CODES | {
     "rate_limit_exceeded",
     "rate_limit_error",
     "overloaded_error",
     "server_error",
-    "invalid_api_key",
+    *_INVALID_KEYS,
     "invalid_request_error",
     "context_length_exceeded",
 }
@@ -45,6 +48,13 @@ def response_details(response: httpx.Response) -> dict:
         body = response.json()
         error = body.get("error", body) if isinstance(body, dict) else {}
         code = error.get("code", error.get("type")) if isinstance(error, dict) else None
+        if response.status_code == 403 and isinstance(error, dict):
+            reasons = error.get("details")
+            codes = [code, error.get("type")]
+            if isinstance(reasons, list):
+                codes.extend(d.get("reason") for d in reasons if isinstance(d, dict))
+            if any(str(value).lower() in _INVALID_KEYS for value in codes):
+                code = "invalid_api_key"
         if (
             type(code) is int
             or isinstance(code, str)
@@ -80,6 +90,15 @@ def failure_details(error: BaseException) -> dict:
             return {"http_status": status}
         current = current.__cause__
     return {}
+
+
+def invalid_credential(response: httpx.Response) -> bool:
+    if response.status_code == 401:
+        return True
+    if response.status_code != 403:
+        return False
+    # Permission, regional and model restrictions must not disable an otherwise valid key.
+    return response_details(response).get("provider_error_code") in _INVALID_KEYS
 
 
 def retry_delay(
@@ -142,7 +161,7 @@ async def request_with_retries(
     attempts: int = MODEL_ATTEMPTS,
     retry_statuses: frozenset[int] = TRANSIENT_STATUSES,
     retry_transport: bool = True,
-    retry_auth: Callable[[], bool] | None = None,
+    rotation: RequestKeys | None = None,
     sleep: Callable[[float], Awaitable[None]] | None = None,
     base_delay: float = 1.0,
     rate_limit_delay: float | None = None,
@@ -152,6 +171,14 @@ async def request_with_retries(
         cancellation.raise_if_cancelled()
         response = None
         error = None
+        switch = False
+        delay = None
+        if rotation and rotation.next_key() is None:
+            status = rotation.blocked or 401
+            response = httpx.Response(status, request=httpx.Request("GET", "https://unavailable.invalid/"))
+            response.extensions["paperseek_retry"] = dict(http_status=status, attempts=attempt - 1,
+                                                          retryable=False, key_pool_unavailable=True)
+            return response, attempt - 1
         try:
             response = await send(attempt)
         except httpx.RequestError as exc:
@@ -164,8 +191,15 @@ async def request_with_retries(
                 response.status_code in retry_statuses
                 and details.get("provider_error_code") not in _QUOTA_CODES
             )
-            if response.status_code == 401 and retry_auth is not None:
-                retryable = retry_auth()
+            if rotation and rotation.current:
+                if invalid_credential(response):
+                    retryable = switch = rotation.observe(response.status_code)
+                elif response.status_code == 429:
+                    delay = retry_delay(response, attempt, base=rate_limit_delay or base_delay)
+                    switch = rotation.observe(429, delay)
+                    retryable = switch or retryable
+                elif response.is_success and rotation.probe:
+                    rotation.observe(response.status_code)
         cancellation.raise_if_cancelled()
         details.update(attempts=attempt, retryable=retryable)
         if error is not None:
@@ -178,13 +212,12 @@ async def request_with_retries(
                 raise error
             assert response is not None
             return response, attempt
-        delay = (
-            0.0
-            if response is not None and response.status_code == 401
-            else retry_delay(response, attempt, base=rate_limit_delay
+        if switch:
+            delay = 0.0
+        elif delay is None:
+            delay = retry_delay(response, attempt, base=rate_limit_delay
                              if rate_limit_delay is not None and response is not None and response.status_code == 429
                              else base_delay)
-        )
         if waited + delay > MAX_RETRY_WAIT:
             details["retry_wait_budget_exhausted"] = True
             if error is not None:

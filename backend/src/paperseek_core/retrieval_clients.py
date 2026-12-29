@@ -6,7 +6,6 @@ from typing import Any
 import httpx
 
 from paperseek_core.key_pool import ApiKeyPool
-from paperseek_core.http_retry import MODEL_ATTEMPTS
 from paperseek_core.model_http import post_model_json
 from paperseek_core.models import PaperRecord, RetrievalEmbeddingResult, RetrievalRerankItem, RetrievalRerankResult
 from paperseek_core.ports import CancellationToken
@@ -93,7 +92,7 @@ class ExternalEmbeddingAdapter:
             batch = texts[start:start + batch_size]
             url, body = embedding_request(self.provider, self.base_url, model, batch, query=input_type == "query")
             response, _ = await post_model_json(self.client, self.cancellation, url, body,
-                                                 self.api_keys.attempts(MODEL_ATTEMPTS))
+                                                 self.api_keys.request(getattr(self.client, "key_health", None)))
             response.raise_for_status()
             payload = response.json()
             if self.provider == "cohere":
@@ -161,7 +160,7 @@ class ExternalRerankerAdapter:
         self.cancellation.raise_if_cancelled()
         # Both adapters use the same bounded key rotation and cancellation behavior.
         response, _ = await post_model_json(self.client, self.cancellation, url, body,
-                                             self.api_keys.attempts(MODEL_ATTEMPTS))
+                                             self.api_keys.request(getattr(self.client, "key_health", None)))
         response.raise_for_status()
         payload = response.json()
         values = payload.get("rankings") if self.provider == "nvidia" else payload.get("results") or payload.get("data")

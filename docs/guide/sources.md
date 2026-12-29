@@ -62,7 +62,7 @@ Clicking **Test connection** inside a data-source configuration dialog saves the
   - [Serper account (for Google Scholar)](https://serper.dev/)
   - [Clarivate Web of Science Starter](https://developer.clarivate.com/apis/wos-starter)
   - [Wanfang Data AppKey](https://ai.wfdata.com/skills/api)
-- **Key rotation** works for every source that accepts API keys. Paste one per line or separate keys with commas, semicolons or whitespace. PaperSeek removes duplicates in order and rotates the starting key across requests.
+- **Key rotation** works for every source that accepts API keys. Paste one per line or separate keys with commas, semicolons or whitespace. PaperSeek removes duplicates in order and rotates the starting key across requests. Models, web search and academic sources skip keys rejected with 401 or an explicit invalid-key 403. Other 403 responses leave credentials active. A 429 temporarily cools down the key. Timeouts and transient server failures use bounded backoff. Requests stop when no key is eligible. Community keeps this state in memory. Retest a key in Settings to restore it after a successful check.
 
 ## Zero-hit retries, rate-limit pacing, and network proxies
 

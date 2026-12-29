@@ -5,7 +5,6 @@ import re
 import time
 from typing import Any
 
-from paperseek_core.key_pool import ApiKeyPool, RequestKeys
 from paperseek_core.models import PaperAuthor, PaperCitation, PaperIdentifiers, PaperKeywords, PaperLinks, PaperNames, PaperRecord, PaperSource
 from paperseek_core.sources.contracts import SourceCapabilities, SourceError, SourceSearchMetadata, SourceSearchRequest, SourceSearchResult
 from paperseek_core.sources.http import AsyncHttpTransport
@@ -17,7 +16,7 @@ class GoogleScholarSource:
 
     def __init__(self, *, transport: AsyncHttpTransport, api_key: str = "") -> None:
         self.transport = transport
-        self.api_keys = ApiKeyPool(api_key, scope=self.name)
+        self.api_key = api_key.strip()
         self.capabilities = SourceCapabilities(
             source=self.name,
             lanes=("relevance",),
@@ -36,7 +35,7 @@ class GoogleScholarSource:
         query = request.query.strip()
         if not query:
             raise SourceError(self.name, "Google Scholar search query is empty.")
-        if not self.api_keys.available:
+        if not self.api_key:
             raise SourceError(self.name, "SERPER_API_KEY or SERPER_API_KEYS is required for Google Scholar searches.", status=401, query=query)
         requested_limit = max(1, min(int(request.limit or 10), 100))
         page_size = 10
@@ -86,13 +85,10 @@ class GoogleScholarSource:
         )
 
     async def _post_with_key_rotation(self, payload: dict[str, Any], query: str):
-        keys = RequestKeys(self.api_keys.attempts(len(self.api_keys.keys)))
-        def headers(_attempt: int) -> dict[str, str]:
-            key = keys.next_key()
-            return {"Accept": "application/json", "Content-Type": "application/json", "User-Agent": "paperseek/1.0", "X-API-KEY": key}
         return await self.transport.request(
-            self.name, "POST", self.BASE_URL, json=payload, headers=headers,
-            timeout=45, query=query, retry_auth=keys.reject_current,
+            self.name, "POST", self.BASE_URL, json=payload,
+            headers={"Accept": "application/json", "Content-Type": "application/json", "User-Agent": "paperseek/1.0"},
+            timeout=45, query=query, api_key=self.api_key, key_field="X-API-KEY",
         )
 
     @staticmethod

@@ -5,8 +5,7 @@ from typing import Any
 
 import httpx
 
-from paperseek_core.key_pool import ApiKeyPool
-from paperseek_core.http_retry import MODEL_ATTEMPTS
+from paperseek_core.key_pool import ApiKeyPool, RequestKeys
 from paperseek_core.model_http import bearer_headers, post_model_json
 from paperseek_core.errors import LLMRequestError
 from paperseek_core.ports import CancellationToken
@@ -169,7 +168,8 @@ class HttpLLMAdapter:
         try:
             response, used_key = await post_model_json(
                 self.client, self.cancellation, url, body,
-                attempt_keys or self.api_keys.attempts(MODEL_ATTEMPTS), headers,
+                RequestKeys(attempt_keys, self.api_keys.scope, getattr(self.client, "key_health", None))
+                if attempt_keys else self.api_keys.request(getattr(self.client, "key_health", None)), headers,
             )
         except httpx.RequestError as exc:
             raise LLMRequestError("The LLM endpoint could not be reached.", code="provider_connection_failed") from exc

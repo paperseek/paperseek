@@ -160,7 +160,7 @@ class SearchTests(unittest.IsolatedAsyncioTestCase):
                 async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
                     with patch("paperseek_core.verification.web.page_record",
                                side_effect=lambda _, url, *args: record if url == URL else None) as read:
-                        result = await supplement(previous, client, route, "key", lookup)
+                        result = await supplement(previous, client, route, f"target-{status}", lookup)
                 self.assertEqual((len(requests), result.web.calls), (2, 2))
                 self.assertLessEqual(read.await_count, 4)
                 self.assertIn("https://www.nature.com/unrelated", [s.url for s in result.web.sources])
@@ -212,10 +212,11 @@ class SearchTests(unittest.IsolatedAsyncioTestCase):
             async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
                 if status != 200:
                     with self.assertRaises(SearchUnavailable):
-                        await supplement(previous, client, route, "key", lookup)
+                        await supplement(previous, client, route, f"error-{status}", lookup)
                 else:
-                    await supplement(previous, client, route, "key", lookup, restricted=restricted)
-            self.assertEqual(len(requests), 1)
+                    await supplement(previous, client, route, f"error-{status}", lookup, restricted=restricted)
+            # Retry the original request on a gateway timeout, never start a second targeted search.
+            self.assertEqual(len(requests), 3 if status == 504 else 1)
 
     async def test_unanchored_evidence_conflicts_are_order_independent(self):
         from datetime import UTC, datetime
@@ -556,7 +557,7 @@ class SearchTests(unittest.IsolatedAsyncioTestCase):
                     status, json={"output": [], "secret": "never expose this"}))) as client:
                 with self.assertRaises(SearchUnavailable) as caught:
                     await search(client, dict(provider="openai", model="test", base_url="https://api.openai.com/v1"),
-                                 "private", TITLE)
+                                 f"private-{status}", TITLE)
                 self.assertEqual(caught.exception.code, expected)
                 self.assertNotIn("secret", str(caught.exception))
 
