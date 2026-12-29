@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import re
 from collections import deque
+from collections.abc import Iterator
 from functools import lru_cache
 from hashlib import sha256
 from itertools import count
@@ -11,7 +12,7 @@ _lock = Lock()
 
 
 @lru_cache(maxsize=1024)
-def _cursor(identity: bytes):
+def _cursor(identity: bytes) -> Iterator[int]:
     # Share a turn number across short-lived clients without caching plaintext keys.
     return count()
 
