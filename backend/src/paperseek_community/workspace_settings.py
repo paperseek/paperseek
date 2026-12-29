@@ -14,6 +14,7 @@ from uuid import uuid4
 
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
+from paperseek_core.key_pool import normalize_api_keys
 from paperseek_app.settings import (
     SOURCE_OPTIONS,
     ConnectionInput,
@@ -333,7 +334,7 @@ class WorkspaceSettingsStore:
         if definition is None:
             raise SettingsError("source_not_found", 404)
         current_key, current_options = self.source_secret(source_id)
-        key = current_key if request.api_key is None else request.api_key.strip()
+        key = current_key if request.api_key is None else normalize_api_keys(request.api_key)
         if key and definition.api_key == "not_required":
             raise SettingsError("source_key_not_supported")
         options = dict(current_options)

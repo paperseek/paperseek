@@ -1,0 +1,1 @@
+import{V as e,Y as t,at as n}from"./state-CTEcvbip.js";import{t as r}from"./SavedRecordList-0pO3F43f.js";var i=t({__name:`ReviewList`,setup(t){return(t,i)=>(n(),e(r,{module:`reviews`}))}});export{i as default};

@@ -62,7 +62,7 @@ Clicking **Test connection** inside a data-source configuration dialog saves the
   - [Serper account (for Google Scholar)](https://serper.dev/)
   - [Clarivate Web of Science Starter](https://developer.clarivate.com/apis/wos-starter)
   - [Wanfang Data AppKey](https://ai.wfdata.com/skills/api)
-- **Multi-key rotation:** **OpenAlex** and **Google Scholar (Serper)** accept multiple keys separated by commas, semicolons, or whitespace; requests rotate across the configured pool automatically.
+- **Key rotation** works for every source that accepts API keys. Paste one per line or separate keys with commas, semicolons or whitespace. PaperSeek removes duplicates in order and rotates the starting key across requests.
 
 ## Zero-hit retries, rate-limit pacing, and network proxies
 

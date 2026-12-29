@@ -5,6 +5,7 @@ import json
 
 from paperseek_core.models import DecisionBatchResult, DecisionScore
 from paperseek_core.http_retry import MODEL_ATTEMPTS
+from paperseek_core.key_pool import next_api_key
 from paperseek_core.sources.http import AsyncHttpTransport, TRANSIENT_STATUSES
 
 
@@ -46,7 +47,8 @@ class SystemOneAdapter:
     async def score(self, state: dict, questions: dict) -> DecisionBatchResult:
         if not self.api_key.strip() and self.provider != "ollama":
             raise ValueError("A decision-model credential is required.")
-        url, headers, data = decision_request(self.provider, self.base_url, self.model, state, questions, self.api_key)
+        key = next_api_key(self.api_key, "decision:" + self.base_url)
+        url, headers, data = decision_request(self.provider, self.base_url, self.model, state, questions, key)
         response, _ = await self.transport.request(
             self.provider, "POST", url, headers=headers, json=data,
             timeout=60, attempts=MODEL_ATTEMPTS, retry_statuses=TRANSIENT_STATUSES,

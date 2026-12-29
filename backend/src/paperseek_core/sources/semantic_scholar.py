@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from paperseek_core.key_pool import next_api_key
 from paperseek_core.models import PaperAuthor, PaperCitation, PaperIdentifiers, PaperKeywords, PaperLinks, PaperNames, PaperRecord, PaperSource
 from paperseek_core.sources.contracts import SourceCapabilities, SourceError, SourceSearchMetadata, SourceSearchRequest, SourceSearchResult
 from paperseek_core.sources.http import AsyncHttpTransport
@@ -85,7 +86,7 @@ class SemanticScholarSource:
         url = self.BULK_URL if bulk else self.BASE_URL
         headers = {"Accept": "application/json", "User-Agent": "paperseek/1.0"}
         if self.api_key:
-            headers["x-api-key"] = self.api_key
+            headers["x-api-key"] = next_api_key(self.api_key, self.name)
         response, self.last_response_info = await self.transport.request(
             self.name,
             "GET",

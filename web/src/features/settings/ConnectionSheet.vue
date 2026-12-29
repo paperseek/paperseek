@@ -6,6 +6,7 @@ import UiSelect from "../../components/UiSelect.vue";
 import UiSheet from "../../components/UiSheet.vue";
 import { useLocale } from "../../locales";
 import { useUi, useUiError } from "../../locales/ui";
+import { pasteApiKeys } from "./key-paste";
 import { searchProviderDefaults, decisionModelOptions, decisionProviderDefaults, providerDefaults, rerankerProviderDefaults, retrievalProviderDefaults } from "../search/provider-presets";
 import {
   defaultSiteForLanguage,
@@ -317,9 +318,10 @@ async function save() {
       <div v-if="!form.key_source" class="field">
         <label class="label" for="connection-key">{{ u("apiKey") }} <span v-if="!needsKey" class="muted">· {{ u("req_optional") }}</span></label>
         <div class="ig">
-          <input id="connection-key" v-model="form.api_key" :type="showKey ? 'text' : 'password'" autocomplete="off" spellcheck="false" :placeholder="canKeep ? '••••••••' : ''" />
+          <input id="connection-key" v-model="form.api_key" @paste="pasteApiKeys" :type="showKey ? 'text' : 'password'" autocomplete="off" spellcheck="false" :placeholder="canKeep ? '••••••••' : ''" />
           <button class="btn btn-ghost btn-icon btn-xs" type="button" :aria-label="u(showKey ? 'hideKey' : 'showKey')" style="margin-right: 4px" @click="showKey = !showKey"><Icon :name="showKey ? 'eye-off' : 'eye'" /></button>
         </div>
+        <p class="help">{{ u("apiKeyPool") }}</p>
         <p v-if="canKeep || keyLink.url" class="help">
           <template v-if="canKeep">{{ u("apiKeyKeep") }}<template v-if="keyLink.url"> · </template></template>
           <a v-if="keyLink.url" class="link" :href="keyLink.url" target="_blank" rel="noopener">{{ keyLinkLabel }} ↗</a>

@@ -4,6 +4,7 @@ import re
 from typing import Any
 import xml.etree.ElementTree as ET
 
+from paperseek_core.key_pool import next_api_key
 from paperseek_core.models import PaperAuthor, PaperIdentifiers, PaperKeywords, PaperLinks, PaperNames, PaperRecord, PaperSource
 from paperseek_core.sources.contracts import SourceCapabilities, SourceError, SourceSearchMetadata, SourceSearchRequest, SourceSearchResult
 from paperseek_core.sources.http import AsyncHttpTransport
@@ -173,7 +174,7 @@ class PubMedSource:
         if self.email:
             params["email"] = self.email
         if self.api_key:
-            params["api_key"] = self.api_key
+            params["api_key"] = next_api_key(self.api_key, self.name)
         return params
 
     def _user_agent(self) -> str:

@@ -8,6 +8,7 @@ outline: 2
 
 ## 1.2.0-rc1 {#v1-2-0-rc1}
 
+- 模型、搜索服务和数据源统一支持多密钥轮询，设置页可直接粘贴多行密钥。
 - [文献检索](guide/search.md#reference-attachment)输入框支持点击或拖拽上传参考附件（上限 10 MB），将种子论文、开题报告、提纲或题录的核心段落提供给第 1 阶段意图识别，用于补全领域术语、方法与互补检索视角（检索目标始终以研究问题为准），并支持提交前预览或移除提取文本。
 - 内置 `LiteParse`（`PDFium` + `Tesseract` 绑定）与纯 Python `.docx` / `.xlsx` 回退解析，在独立限时子进程中按需解析带文字层的 PDF、DOCX、XLSX、TXT、Markdown、TeX、BibTeX、RIS 与 CSV/TSV，空闲时零额外内存占用。
 - 社区版支持按需配置可选的 [LibreOffice 与 Tesseract 语言包](self-hosting/index.md#attachment-tools)（`PAPERSEEK_LIBREOFFICE_PATH`、`PAPERSEEK_TESSDATA_PATH`）以扩展 `.doc`、`.pptx`、ODF/RTF 转换与扫描件 OCR；在线版服务端已预置上述组件。

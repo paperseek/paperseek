@@ -149,7 +149,7 @@ Each search executes against **one selected data source** across four stages:
 | Chinese Medical Journals (中华医学期刊库) | Chinese Medical Association journals (titles and abstracts) | None |
 
 - **Chinese database query planning:** Searches on Wanfang Data, NSSD, and Chinese Medical Journals automatically plan and query using Chinese academic terminology regardless of input language.
-- **Key rotation & network proxy:** OpenAlex and Serper support comma- or whitespace-separated key pools. If your network requires a proxy to reach external providers or databases, configure an HTTP(S) proxy under **Settings → General → Network proxy**.
+- **Key rotation & network proxy:** Model, search and data source connections accept multiple API keys separated by commas, semicolons or whitespace. PaperSeek removes duplicates and rotates the starting key. If your network requires a proxy to reach external providers or databases, configure an HTTP(S) proxy under **Settings → General → Network proxy**.
 - Configuration details and credential links: [Data sources guide](https://docs.paperseek.app/guide/sources).
 
 ## Models and ranking

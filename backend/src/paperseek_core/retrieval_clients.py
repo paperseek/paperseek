@@ -58,7 +58,7 @@ class ExternalEmbeddingAdapter:
         self.provider = provider
         self.model = model
         self.base_url = base_url.rstrip("/")
-        self.api_keys = ApiKeyPool(api_key)
+        self.api_keys = ApiKeyPool(api_key, scope="embedding:" + self.base_url)
 
     async def embedding_scores(
         self, question: str, documents: list[PaperRecord], *, model: str | None = None,
@@ -133,7 +133,7 @@ class ExternalRerankerAdapter:
         self.provider = provider
         self.model = model
         self.base_url = base_url.rstrip("/")
-        self.api_keys = ApiKeyPool(api_key)
+        self.api_keys = ApiKeyPool(api_key, scope="reranker:" + self.base_url)
 
     async def rerank(self, question: str, documents: list[PaperRecord]) -> RetrievalRerankResult:
         if not self.model or not self.base_url or not self.api_keys.available:

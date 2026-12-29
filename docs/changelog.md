@@ -8,6 +8,7 @@ Features, improvements, and upgrade notes, from the first demo to PaperSeek 1.2.
 
 ## 1.2.0-rc1 {#v1-2-0-rc1}
 
+- Paste multiple keys into a model, search or data source connection. PaperSeek deduplicates them and rotates the starting key across requests.
 - Attach a reference document in [Search](guide/search.md#reference-attachment) (up to 10 MB via button or drag and drop) to ground Stage 1 intent recognition with domain terminology, methods and complementary query views while keeping your research question authoritative. Preview or remove the extracted excerpt before starting the search.
 - Parse digital PDFs, DOCX, XLSX, TXT, Markdown, TeX, BibTeX, RIS and CSV/TSV locally out of the box via `LiteParse` (`PDFium` + `Tesseract` bindings) and pure-Python OOXML fallbacks in isolated worker processes with zero idle memory overhead.
 - Support optional [LibreOffice and Tesseract language data](self-hosting/index.md#attachment-tools) (`PAPERSEEK_LIBREOFFICE_PATH`, `PAPERSEEK_TESSDATA_PATH`) in Community deployments for `.doc`, `.pptx`, ODF/RTF conversion and scanned-document OCR (pre-installed on PaperSeek online).
