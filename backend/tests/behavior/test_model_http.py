@@ -7,6 +7,7 @@ from unittest.mock import patch
 import httpx
 from fixtures.model_http import ControlledAsyncHttpServer
 
+from paperseek_app.configuration import EMBEDDING_ROUTE_DEFAULTS, LLM_ROUTE_DEFAULTS, RERANKER_ROUTE_DEFAULTS
 from paperseek_app.execution import CancellationScope
 from paperseek_core.errors import LLMRequestError
 from paperseek_core.llm import HttpLLMAdapter
@@ -134,6 +135,44 @@ class M4KeyPoolRetryContract(IsolatedAsyncioTestCase):
                     expected = ["key-a", "key-b"]
                     actual = [_auth(request, header).removeprefix("Bearer ") for request in server.requests]
                     self.assertEqual(actual, expected)
+
+    async def test_router_presets_reach_their_own_endpoint_and_only_trustedrouter_gets_the_app_name(self) -> None:
+        answers = {
+            "/chat/completions": {"choices": [{"message": {"content": "{}"}, "finish_reason": "stop"}]},
+            "/embeddings": {"data": [{"index": 0, "embedding": [1.0]}, {"index": 1, "embedding": [1.0]}]},
+            "/rerank": {"results": [{"index": 0, "relevance_score": 0.5}]},
+        }
+        for provider, root, title in (
+            ("trustedrouter", "https://api.trustedrouter.com/v1", "PaperSeek"),
+            ("openrouter", "https://openrouter.ai/api/v1", None),
+        ):
+            with self.subTest(provider=provider):
+                requests: list[httpx.Request] = []
+
+                def answer(request: httpx.Request) -> httpx.Response:
+                    requests.append(request)
+                    return httpx.Response(200, json=answers[str(request.url).removeprefix(root)])
+
+                api_type, llm_url, llm_model = LLM_ROUTE_DEFAULTS[provider]
+                embedding_model, embedding_url = EMBEDDING_ROUTE_DEFAULTS[provider]
+                reranker_model, reranker_url = RERANKER_ROUTE_DEFAULTS[provider]
+                async with httpx.AsyncClient(transport=httpx.MockTransport(answer)) as client:
+                    await HttpLLMAdapter(
+                        client=client, cancellation=CancellationScope(), api_type=api_type,
+                        base_url=llm_url, model=llm_model, api_key="fixture-key",
+                    ).chat_json([{"role": "user", "content": "Return JSON."}])
+                    await ExternalEmbeddingAdapter(
+                        client, CancellationScope(), provider=provider, model=embedding_model,
+                        base_url=embedding_url, api_key="fixture-key",
+                    ).embedding_scores("question", [_record()])
+                    await ExternalRerankerAdapter(
+                        client, CancellationScope(), provider=provider, model=reranker_model,
+                        base_url=reranker_url, api_key="fixture-key",
+                    ).rerank("question", [_record()])
+                self.assertEqual([str(request.url) for request in requests], [root + path for path in answers])
+                for request in requests:
+                    self.assertEqual(request.headers["Authorization"], "Bearer fixture-key")
+                    self.assertEqual(request.headers.get("X-Title"), title)
 
     async def test_llm_400_does_not_switch_key_and_transient_failure_can_reach_fourth_key(self) -> None:
         async with ControlledAsyncHttpServer([400, 200]) as server:

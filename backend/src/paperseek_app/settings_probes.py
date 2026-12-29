@@ -8,6 +8,7 @@ import httpx
 from paperseek_core.query_compiler import CHINESE_QUERY_SOURCES
 from paperseek_core.decision_prompt import decision_question, decision_state
 from paperseek_core.execution import RequestContext
+from paperseek_core.model_http import app_headers
 from paperseek_core.models import PaperRecord
 from paperseek_core.ports import SourcePort
 from paperseek_core.sources import AsyncHttpTransport
@@ -73,6 +74,7 @@ async def probe_connection(
             "state": decision_state("connectivity check", ""),
             "questions": {"probe": decision_question(PaperRecord(uid="probe", title="Connectivity check"))},
         })]
+    headers |= app_headers(f"{base}/")
     started = time.perf_counter()
     try:
         async with client_factory([route]) as client:

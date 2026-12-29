@@ -18,6 +18,11 @@ def bearer_headers(api_key: str) -> dict[str, str]:
     return headers
 
 
+def app_headers(url: str) -> dict[str, str]:
+    """TrustedRouter is told which app calls it; other endpoints get no extra header."""
+    return {"X-Title": "PaperSeek"} if url.startswith("https://api.trustedrouter.com/") else {}
+
+
 async def post_model_json(
     client: httpx.AsyncClient,
     cancellation: CancellationToken,
@@ -29,7 +34,7 @@ async def post_model_json(
     rotation = RequestKeys(keys)
 
     async def send(_attempt: int) -> httpx.Response:
-        request_headers = headers(rotation.next_key())
+        request_headers = {**headers(rotation.next_key()), **app_headers(url)}
         return await cancellable_request(
             lambda: client.post(url, json=body, headers=request_headers),
             cancellation,

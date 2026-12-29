@@ -6,6 +6,10 @@ outline: 2
 
 Features, improvements, and upgrade notes, from the first demo to PaperSeek 1.1.2.
 
+## Unreleased
+
+- Add [TrustedRouter](guide/models.md) presets for language model, embedding and rerank connections.
+
 ## 1.1.2 {#v1-1-2}
 
 - Search compares title keywords in the same script. When too few terms are comparable, it skips the title check so a Chinese question can retrieve English papers without repeated narrowing.
