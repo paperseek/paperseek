@@ -21,9 +21,15 @@ from paperseek_app.settings import (
     ProxySettingsInput,
     SettingsError,
     SourceSettingsInput,
+    can_reuse_search,
+    connection_value,
+    key_source,
+    resolve_connection_key,
     key_hint,
     normalize_route,
+    replace_connection_defaults,
     requires_key,
+    search_default,
 )
 from paperseek_app.source_catalog import SOURCE_BY_ID, SOURCES
 from paperseek_app.submission import RunSubmission
@@ -77,6 +83,7 @@ class WorkspaceSettingsStore:
             return connection.execute("SELECT * FROM model_connections ORDER BY created_at, rowid").fetchall()
 
     def _public_connection(self, row: sqlite3.Row) -> dict[str, object]:
+        value = self._stored_key(row)
         return {
             "id": row["id"],
             "kind": row["kind"],
@@ -85,8 +92,9 @@ class WorkspaceSettingsStore:
             "base_url": row["base_url"],
             "model": row["model"],
             "has_key": bool(row["ciphertext"]),
-            "key_hint": key_hint(self._decrypt(f"connection|{row['id']}", row["ciphertext"], row["nonce"])),
-            "requires_key": requires_key(row["kind"], row["provider"]),
+            "key_hint": "" if key_source(value) else key_hint(value),
+            "key_source": key_source(value),
+            "requires_key": requires_key(row["kind"], row["provider"], row["model"]),
             "test": self._test(row),
             "created_at": row["created_at"],
             "updated_at": row["updated_at"],
@@ -102,17 +110,28 @@ class WorkspaceSettingsStore:
     def connection(self, connection_id: str) -> dict[str, object]:
         return self._public_connection(self._row(connection_id))
 
+    def _stored_key(self, row):
+        return self._decrypt(f"connection|{row['id']}", row["ciphertext"], row["nonce"])
+
+    def _key_owner(self, identity):
+        row = self._row(identity)
+        return row, self._stored_key(row)
+
+    def resolve_key(self, kind, route, value):
+        return resolve_connection_key(kind, route, value, self._key_owner)
+
     def connection_secret(self, connection_id: str, kind: str | None = None) -> tuple[dict[str, str], str]:
         row = self._row(connection_id)
-        if kind is not None and row["kind"] != kind:
+        if kind is not None and row["kind"] != kind and not (kind == "search" and can_reuse_search(row)):
             raise SettingsError("connection_kind_mismatch")
         route = {key: row[key] for key in ("provider", "api_type", "base_url", "model")}
-        return route, self._decrypt(f"connection|{row['id']}", row["ciphertext"], row["nonce"])
+        return route, self.resolve_key(row["kind"], row, self._stored_key(row))
 
     def create_connection(self, request: ConnectionInput) -> dict[str, object]:
         route = normalize_route(request.kind, request.provider, request.api_type, request.base_url, request.model)
-        key = (request.api_key or "").strip()
-        if requires_key(request.kind, route["provider"]) and not key:
+        key = connection_value(request)
+        self.resolve_key(request.kind, route, key)
+        if requires_key(request.kind, route["provider"], route["model"]) and not key:
             raise SettingsError("connection_key_required")
         connection_id = str(uuid4())
         ciphertext, nonce = self._encrypt(f"connection|{connection_id}", key)
@@ -135,10 +154,17 @@ class WorkspaceSettingsStore:
         same_endpoint = route["provider"] == row["provider"] and route["base_url"] == row["base_url"]
         # Never carry a saved key to a different endpoint, even when the new key is optional.
         saved_key = self._decrypt(f"connection|{connection_id}", row["ciphertext"], row["nonce"]) if same_endpoint else ""
-        key = saved_key if request.api_key is None else request.api_key.strip()
-        if requires_key(request.kind, route["provider"]) and not key:
+        key = connection_value(request, saved_key)
+        if key_source(key) == connection_id:
+            raise SettingsError("connection_key_required")
+        self.resolve_key(request.kind, route, key)
+        if requires_key(request.kind, route["provider"], route["model"]) and not key:
             raise SettingsError("connection_key_required")
         ciphertext, nonce = self._encrypt(f"connection|{connection_id}", key)
+        if (not same_endpoint or key_source(key)) and any(
+            key_source(self._stored_key(item)) == connection_id for item in self._connection_rows()
+        ):
+            raise SettingsError("connection_key_in_use", 409)
         changed = key != saved_key or any(route[name] != row[name] for name in route)
         with closing(self._connect()) as connection:
             connection.execute(
@@ -154,27 +180,21 @@ class WorkspaceSettingsStore:
 
     def delete_connection(self, connection_id: str, replacement: str = "") -> None:
         row = self._row(connection_id)
+        rows = self._connection_rows()
+        if any(key_source(self._stored_key(item)) == connection_id for item in rows):
+            raise SettingsError("connection_key_in_use", 409)
         defaults = self._stored_defaults()
-        roles = [name for name in ("search_llm", "review_llm", "embedding", "reranker", "decision")
-                 if self.defaults()[name] == connection_id]
-        if roles:
-            others = [item for item in self._connection_rows() if item["kind"] == row["kind"] and item["id"] != connection_id]
-            if replacement:
-                if not any(item["id"] == replacement for item in others):
-                    raise SettingsError("connection_replacement_invalid")
-            elif others:
-                raise SettingsError("connection_in_use", 409)
-            for name in roles:
-                defaults[name] = replacement
+        changed = replace_connection_defaults(defaults, self.defaults(), rows, row, replacement)
         with closing(self._connect()) as connection:
             connection.execute("DELETE FROM model_connections WHERE id = ?", (connection_id,))
-            self._write_defaults(connection, defaults)
+            if changed:
+                self._write_defaults(connection, defaults)
             connection.commit()
 
     def clear_secrets(self) -> dict[str, int]:
         """Delete every saved model connection and data-source key; source options stay."""
         defaults = self._stored_defaults()
-        for name in ("search_llm", "review_llm", "embedding", "reranker", "decision"):
+        for name in ("search_llm", "review_llm", "verification_llm", "embedding", "reranker", "decision", "search"):
             defaults.pop(name, None)
         # Without connections, only the built-in pre-ranking remains usable.
         defaults["pre_ranking"] = "local_fusion"
@@ -237,6 +257,10 @@ class WorkspaceSettingsStore:
         return {
             "search_llm": pick("search_llm", "llm"),
             "review_llm": pick("review_llm", "llm"),
+            "verification_llm": pick("verification_llm", "llm"),
+            "search": search_default(rows, stored.get("search", "")),
+            "web_mode": stored.get("web_mode", "manual"),
+            "web_scope": stored.get("web_scope", "academic"),
             "pre_ranking": mode if mode in {"local_fusion", "embedding_rerank", "decision"} else "local_fusion",
             "embedding": pick("embedding", "embedding"),
             "reranker": pick("reranker", "reranker"),
@@ -251,12 +275,15 @@ class WorkspaceSettingsStore:
     def save_defaults(self, request: DefaultsInput,
                       deployment: CommunityDeploymentSettings | None = None) -> dict[str, str]:
         stored = self._stored_defaults()
-        rows = {row["id"]: row["kind"] for row in self._connection_rows()}
-        kinds = {"search_llm": "llm", "review_llm": "llm", "embedding": "embedding",
+        rows = {row["id"]: row for row in self._connection_rows()}
+        kinds = {"search_llm": "llm", "review_llm": "llm", "verification_llm": "llm", "search": "search",
+                 "embedding": "embedding",
                  "reranker": "reranker", "decision": "decision"}
         for name, value in request.model_dump(exclude_none=True).items():
-            if name in kinds and value and rows.get(value) != kinds[name]:
-                raise SettingsError("connection_not_found", 404)
+            if name in kinds and value:
+                row = rows.get(value)
+                if not row or (row["kind"] != kinds[name] and not (name == "search" and can_reuse_search(row))):
+                    raise SettingsError("connection_not_found", 404)
             if name == "source" and value and not any(item["id"] == value and item["usable"] for item in self.sources(deployment)):
                 raise SettingsError("source_unavailable")
             stored[name] = value

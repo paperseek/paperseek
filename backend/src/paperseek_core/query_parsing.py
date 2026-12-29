@@ -121,7 +121,7 @@ def _explicit_user_exclusion(question: str, exclusion: str) -> bool:
     return any(exclusion_text in segment for segment in negative_segments)
 
 
-def parse_search_plan(text: str, question: str) -> SearchPlan | None:
+def parse_search_plan(text: str, question: str, *, require_intent: bool = False) -> SearchPlan | None:
     object_text = _extract_json_object_text(text)
     if not object_text:
         return None
@@ -130,6 +130,9 @@ def parse_search_plan(text: str, question: str) -> SearchPlan | None:
     except json.JSONDecodeError:
         return None
     if not isinstance(payload, dict):
+        return None
+    # With an attachment, filling an empty response from the question hides lost context.
+    if require_intent and (not isinstance(payload.get("intent"), str) or not payload["intent"].strip()):
         return None
     allowed_plan = set(SearchPlan.model_fields)
     normalized = {key: value for key, value in payload.items() if key in allowed_plan}

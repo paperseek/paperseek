@@ -9,21 +9,21 @@ PaperSeek integrates **12 scholarly databases** covering international and Chine
 | [OpenAlex](https://openalex.org/) | Multidisciplinary search & citation networks | Recommended *(free)* | Required | Broad coverage, discipline filters, and forward/backward citation expansion |
 | [arXiv](https://arxiv.org/) | Preprints in CS, physics, math, stats, q-bio, econ | None | None | Category filters (`cs.CL`, `stat.ML`, …), full abstracts, and direct PDF links |
 | [Crossref](https://www.crossref.org/) | Publisher bibliographic metadata & DOI lookup | None | None | Authoritative DOI/journal registry (abstracts are frequently omitted by publishers) |
-| [DataCite](https://support.datacite.org/docs/queries) | Datasets, software, reports and papers with DOIs | None | Pending rollout | Matches any synonym within each required concept and requires all concepts. |
+| [DataCite](https://support.datacite.org/docs/queries) | Datasets, software, reports and papers with DOIs | None | None | Matches any synonym within each required concept and requires all concepts |
 | [Semantic Scholar](https://www.semanticscholar.org/) | Multidisciplinary scholarly graph | Optional | Required | Abstracts, citation counts, and cross-database identifiers (DOI, PMID, arXiv) |
 | [PubMed](https://pubmed.ncbi.nlm.nih.gov/) | Biomedicine, clinical studies, and life sciences | Optional NCBI key | Required | Indexed biomedical journals with PMIDs and structured abstracts |
 | Google Scholar via [Serper](https://serper.dev/) | Google Scholar search results | Serper key required | Required | Broad web scholarly coverage via Serper API (returns result snippets) |
 | PaperHub (+ OpenReview) | Top CS conferences (ICLR, ICML, NeurIPS, AAAI, NDSS…) | None | None | PaperHub conference index widened with accepted OpenReview papers; includes Oral / Spotlight / Poster tags |
 | [Web of Science Starter](https://developer.clarivate.com/apis/wos-starter) | Institution-licensed WoS collections | Clarivate key required | Required | Official WoS category filters and database selector (`WOS`, etc.) |
 | [Wanfang Data](https://www.wanfangdata.com.cn/) (万方数据) | Chinese journals, theses, and conference proceedings | Wanfang AppKey required | Required | Multidisciplinary Chinese coverage, queried natively in Chinese |
-| [NSSD](https://www.ncpssd.cn/) (国家哲社科期刊库) | Chinese humanities & social sciences journals | None | Not available online | Queried natively in Chinese; titles, subject terms, and abstracts |
-| [Chinese Medical Journals](https://www.yiigle.com/) (中华医学期刊库) | Chinese Medical Association journals | None | Not available online | Queried natively in Chinese; clinical and medical titles and abstracts |
+| [NSSD](https://www.ncpssd.cn/) (国家哲社科期刊库) | Chinese humanities & social sciences journals | None | None | Queried natively in Chinese; titles, subject terms, and abstracts |
+| [Chinese Medical Journals](https://www.yiigle.com/) (中华医学期刊库) | Chinese Medical Association journals | None | None | Queried natively in Chinese; clinical and medical titles and abstracts |
 
 ### Access requirements by edition
 
 - **Community edition:** **arXiv**, **Crossref**, **DataCite**, **PaperHub**, **NSSD**, and **Chinese Medical Journals** require no API key; **OpenAlex**, **PubMed**, and **Semantic Scholar** also operate without a key, though configuring a free OpenAlex or NCBI key is recommended for frequent searches to avoid shared public rate limits.
 - **PaperSeek online (`PaperSeek Service`):** Standard sources are managed automatically; to query **Web of Science** or **Wanfang Data**, save your own API key under **Settings → Data sources**.
-- **PaperSeek online (`Your own key`):** Save your own key under **Settings → Data sources** for every key-capable database you use (arXiv, Crossref, and PaperHub require no key).
+- **PaperSeek online (`Your own key`):** Save your own key under **Settings → Data sources** for every key-capable database you use (**arXiv**, **Crossref**, **DataCite**, **PaperHub**, **NSSD**, and **Chinese Medical Journals** require no key).
 
 ## Source selection guide
 

@@ -225,10 +225,10 @@ watch(run, (value) => {
   if (!props.embedded) setHeader(value?.display_title || value?.question || t("citationMap"), value ? { label: u("search"), to: `/runs/${value.id}/results` } : null);
 }, { immediate: true });
 const roleColor: Record<NodeRole, { fill: string; stroke: string }> = {
-  result: { fill: "#000", stroke: "#fff" },
-  seed: { fill: "#155dfc", stroke: "#fff" },
-  forward: { fill: "#8ec5ff", stroke: "#fff" },
-  backward: { fill: "#fff", stroke: "#737373" },
+  result: { fill: "var(--foreground)", stroke: "var(--background)" },
+  seed: { fill: "#155dfc", stroke: "var(--background)" },
+  forward: { fill: "#8ec5ff", stroke: "var(--background)" },
+  backward: { fill: "var(--background)", stroke: "var(--muted-foreground)" },
 };
 const seedOptions = computed(() => [{ value: "", label: u("allSeeds") }, ...seeds.value.map((seed) => ({ value: seed.id, label: seed.title || seed.id }))]);
 function connected(edge: { source: string; target: string }) {
@@ -275,8 +275,8 @@ onBeforeUnmount(() => {
         </div>
         <svg class="graph" data-testid="citation-graph" :viewBox="`0 0 ${GRAPH_WIDTH} ${GRAPH_HEIGHT}`" role="img" :aria-label="u('relations')" @wheel.prevent="onWheel" @pointerdown="onPointerDown" @pointermove="onPointerMove" @pointerup="onPointerUp" @pointercancel="onPointerUp">
           <g data-testid="citation-viewport" :data-zoom="zoom" :transform="`translate(${pan.x} ${pan.y}) scale(${zoom})`">
-            <line v-for="edge in edges" :key="`${edge.source}-${edge.target}`" :x1="point(edge.source).x" :y1="point(edge.source).y" :x2="point(edge.target).x" :y2="point(edge.target).y" :stroke="connected(edge) ? '#000' : '#e5e5e5'" :stroke-width="connected(edge) ? 1.75 : 1.25" />
-            <circle v-if="selected && nodes.some((node) => node.id === selectedId)" :cx="point(selectedId).x" :cy="point(selectedId).y" :r="radius(selected) + 6" fill="none" stroke="#000" stroke-opacity=".2" stroke-width="6" />
+            <line v-for="edge in edges" :key="`${edge.source}-${edge.target}`" :x1="point(edge.source).x" :y1="point(edge.source).y" :x2="point(edge.target).x" :y2="point(edge.target).y" :stroke="connected(edge) ? 'var(--foreground)' : 'var(--border)'" :stroke-width="connected(edge) ? 1.75 : 1.25" />
+            <circle v-if="selected && nodes.some((node) => node.id === selectedId)" :cx="point(selectedId).x" :cy="point(selectedId).y" :r="radius(selected) + 6" fill="none" stroke="var(--foreground)" stroke-opacity=".2" stroke-width="6" />
             <g
               v-for="node in nodes"
               :key="node.id"
@@ -299,7 +299,7 @@ onBeforeUnmount(() => {
               <circle v-if="primaryRole(node) === 'result'" :r="radius(node)" :fill="roleColor.result.fill" :stroke="roleColor.result.stroke" stroke-width="2" />
               <rect v-else-if="primaryRole(node) === 'seed'" :x="-radius(node)" :y="-radius(node)" :width="radius(node) * 2" :height="radius(node) * 2" rx="3" :fill="roleColor.seed.fill" :stroke="roleColor.seed.stroke" stroke-width="2" />
               <path v-else :d="shapePath(primaryRole(node), radius(node))" :fill="roleColor[primaryRole(node)].fill" :stroke="roleColor[primaryRole(node)].stroke" stroke-width="1.5" />
-              <text v-if="nodeLabel(node)" x="0" :y="radius(node) + 14" text-anchor="middle" font-family="Geist Variable, sans-serif" font-size="11" fill="#525252">{{ nodeLabel(node) }}</text>
+              <text v-if="nodeLabel(node)" x="0" :y="radius(node) + 14" text-anchor="middle" font-family="Geist Variable, sans-serif" font-size="11" fill="var(--muted-foreground)">{{ nodeLabel(node) }}</text>
             </g>
           </g>
         </svg>
@@ -315,7 +315,7 @@ onBeforeUnmount(() => {
               <dt>{{ u("role") }}</dt><dd>{{ u(`node_${primaryRole(selected)}`) }}</dd>
               <dt>{{ u("score") }}</dt><dd data-testid="citation-detail-score"><span v-if="selected.score != null" class="badge" :class="selected.score >= 8 ? '' : selected.score >= 5 ? 'badge-secondary' : 'badge-outline'">{{ selected.score }}/10</span><span v-else class="badge badge-outline muted">{{ u("unscored") }}</span></dd>
             </dl>
-            <p v-if="selected.reasoning" class="sm" style="color: #404040"><span class="medium">{{ u("reasoning") }} · </span>{{ selected.reasoning }}</p>
+            <p v-if="selected.reasoning" class="sm" style="color: var(--quote-foreground)"><span class="medium">{{ u("reasoning") }} · </span>{{ selected.reasoning }}</p>
           </div>
           <div v-if="isRecordLink(selected.id)" class="card-footer"><a class="btn btn-outline btn-sm" :href="selected.id" target="_blank" rel="noopener">{{ u("record") }}<Icon name="arrow-up-right" /></a></div>
         </section>

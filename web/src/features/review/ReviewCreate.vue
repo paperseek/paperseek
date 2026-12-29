@@ -314,7 +314,7 @@ if (typeof route.query.source === "string" && !busy.value) {
             <div class="field">
               <span class="label">{{ u("writingModel") }}</span>
               <UiSelect v-model="form.connection" :options="connectionOptions('llm')" :label="u('writingModel')" :placeholder="u('needsConnection')">
-                <template #footer><div class="opt-sep"></div><RouterLink class="opt" to="/settings/models"><Icon name="plus" />{{ u("addConnection") }}</RouterLink></template>
+                <template #footer><div class="opt-sep"></div><RouterLink class="opt" to="/settings/models?task=review"><Icon name="plus" />{{ u("addConnection") }}</RouterLink></template>
               </UiSelect>
             </div>
           </div>

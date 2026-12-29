@@ -1,21 +1,21 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Awaitable, Callable
 from datetime import date
 import re
 from typing import Literal
 
 from paperseek_core.models import CoreModel
 from paperseek_core.ports import LLMPort
+from paperseek_core.sources.contracts import SourceError, SourceFailureKind
 from .lookup import FieldName, Lookup, MissingKey
-from .match import CJK, Evidence, ambiguous, compare, distinctive, normalized, same_wording, strong_match
+from .match import CJK, Evidence, ambiguous, combine_doi, compare, distinctive, normalized, ModelReview, ModelStatus, strong_match
+from .web import DoiResolution, PageCache, WebEvidence, batch_pages, journal_url, resolve_doi
 from .parse import ARXIV, DOI, Reference, assist, doi_value
 
 VERIFICATION_BUDGET = 35.0
 MODEL_BUDGET = 15.0
 LOOKUP_TIMEOUT = 10.0
-ModelStatus = Literal["off", "unavailable", "assisted", "fallback"]
 Verdict = Literal["verified", "identifier_only", "metadata_mismatch", "identifier_conflict",
                   "suspected_not_found", "inconclusive", "parse_failed"]
 
@@ -27,6 +27,15 @@ class Check(CoreModel):
     count: int
 
 
+class WebSelection(CoreModel):
+    mode: Literal["community", "paperseek", "byok"]
+    connection: str
+    provider: str
+    model: str
+    scope: Literal["academic", "all"]
+    endpoint_hash: str
+
+
 class VerificationResult(CoreModel):
     reference: Reference
     verdict: Verdict
@@ -36,6 +45,19 @@ class VerificationResult(CoreModel):
     model: ModelStatus
     parsing_model: ModelStatus
     wording_model: ModelStatus
+    doi_checks: list[DoiResolution] = []
+    web: WebEvidence | None = None
+    web_selection: WebSelection | None = None
+    batch_credits: int = 0
+
+
+CS_CONFERENCE_VENUES = re.compile(
+    r"\b(icml|pmlr|neurips|nips|iclr|cvpr|iccv|eccv|emnlp|naacl|acl|coling|aaai|ijcai|sigkdd|kdd|sigir)\b"
+    r"|neural inf(?:ormation|\.)?\s*process(?:ing|\.)?\s*syst"
+    r"|international conference on (?:machine learning|learning representations)"
+    r"|computer vision and pattern recognition",
+    re.I,
+)
 
 
 def title_sources(ref: Reference) -> tuple[str, ...]:
@@ -43,8 +65,10 @@ def title_sources(ref: Reference) -> tuple[str, ...]:
         return "nssd", "wanfang", "openalex"
     if re.search(r"dataset|software|data set|\[(DS|DB|CP)", ref.kind, re.I):
         return "datacite", "openalex", "crossref"
-    if ref.arxiv or re.search(r"\b(arxiv|preprint|icml|neurips|iclr|cvpr|emnlp|acl)\b", ref.venue, re.I):
+    if ref.arxiv or re.search(r"\b(arxiv|preprint)\b", ref.venue, re.I):
         return "arxiv", "crossref", "semanticscholar"
+    if CS_CONFERENCE_VENUES.search(ref.venue):
+        return "arxiv", "crossref", "openalex", "semanticscholar"
     if ref.pmid or re.search(r"\b(medical|medicine|clinical|lancet|jama|bmj|oncology|cancer)\b", ref.venue, re.I):
         return "pubmed", "crossref", "openalex"
     return "crossref", "openalex", "semanticscholar"
@@ -65,36 +89,22 @@ def _can_report_miss(ref: Reference, checks: list[Check], candidates: list[Evide
     )
 
 
-async def verify(ref: Reference, lookup: Lookup, *, use_model: bool = False, llm: LLMPort | None = None) -> VerificationResult:
+async def verify(ref: Reference, lookup: Lookup, *, use_model: bool = False, llm: LLMPort | None = None,
+                 doi_client=None, publisher_client=None) -> VerificationResult:
     loop = asyncio.get_running_loop()
     deadline = loop.time() + VERIFICATION_BUDGET
-    model_remaining = MODEL_BUDGET
-
-    async def ask[T](call: Callable[[LLMPort], Awaitable[T]]) -> T | None:
-        nonlocal model_remaining
-        start = loop.time()
-        # All candidates and parsing share the allowance. Reserve a full lookup for later sources.
-        stop = min(start + model_remaining, deadline - LOOKUP_TIMEOUT)
-        if not llm or stop <= start:
-            return None
-        try:
-            async with asyncio.timeout_at(stop):
-                return await call(llm)
-        except TimeoutError:
-            model_remaining = 0
-            return None
-        finally:
-            model_remaining -= loop.time() - start
-
+    review = ModelReview(use_model, llm, MODEL_BUDGET, deadline - LOOKUP_TIMEOUT)
     parsing: ModelStatus = "off"
-    judgment: ModelStatus = "off"
     if use_model and ref.uncertain and ref.style not in {"identifier", "structured"}:
         if llm:
-            ref = await ask(lambda model: assist(ref, model)) or ref
+            ref = await review.ask(lambda model: assist(ref, model)) or ref
             parsing = "fallback" if ref.uncertain else "assisted"
         else:
             parsing = "unavailable"
 
+    pages = batch_pages.get() or PageCache()
+    problems = set()
+    doi_checks: list[DoiResolution] = []
     checks: list[Check] = []
     identifiers: list[Evidence] = []
     candidates: list[Evidence] = []
@@ -105,44 +115,41 @@ async def verify(ref: Reference, lookup: Lookup, *, use_model: bool = False, llm
     def rank(item: Evidence) -> tuple[bool, int, float, int]:
         return strong_match(item), len(pending.intersection(item.matches)), item.similarity, len(item.matches)
 
+    def by_doi(records: list[Evidence]) -> list[Evidence]:
+        groups: dict[str, list[Evidence]] = {}
+        separate = []
+        for item in sorted(records, key=rank, reverse=True):
+            if DOI.fullmatch(item.doi):
+                groups.setdefault(item.doi, []).append(item)
+            else:
+                separate.append(item)
+        return separate + [combine_doi(group, ref) for group in groups.values()]
+
     def finish(verdict: Verdict, *reasons: str) -> VerificationResult:
+        # Paper indexes alone cannot establish the cited edition.
+        if ref.is_book and verdict in {"verified", "suspected_not_found", "inconclusive"}:
+            verdict = "inconclusive"
+            issues.append("book_edition_unconfirmed")
         ranked = sorted(candidates, key=rank, reverse=True)
-        model: ModelStatus = judgment if judgment != "off" else parsing
-        if parsing == "assisted" or judgment == "assisted":
+        shown = identifiers + ranked[:3]
+        if verdict in {"verified", "metadata_mismatch"}:
+            shown = identifiers + ranked[:1]
+            if any("last_page" in item.missing for item in shown):
+                issues.append("last_page_unconfirmed")
+        model: ModelStatus = review.status if review.status != "off" else parsing
+        if parsing == "assisted" or review.status == "assisted":
             model = "assisted"
+        if verdict in {"inconclusive", "suspected_not_found"} and problems:
+            verdict = "inconclusive"
+            issues.extend(sorted(problems))
+            reasons = tuple(reason for reason in reasons if reason not in {"incomplete", "no_evidence"})
         if verdict == "inconclusive" and any("authors" in item.missing for item in identifiers + ranked[:1]):
             issues.append("authors_unconfirmed")
-        if any(item.assisted for item in identifiers + ranked[:3]):
+        if any(item.assisted for item in shown):
             issues.append("model_matched")
-        return VerificationResult(reference=ref, verdict=verdict, checks=checks, model=model,
-                                  parsing_model=parsing, wording_model=judgment,
-                                  issues=list(dict.fromkeys([*issues, *reasons])), candidates=identifiers + ranked[:3])
-
-    wording: dict[tuple[str, str], bool] = {}
-
-    async def reconcile(item: Evidence, author_wording: bool) -> Evidence:
-        nonlocal judgment
-        # The model only settles how authors or a venue are written, and only for a record whose title already agrees.
-        asked = {name: (getattr(ref, name), getattr(item, name)) for name in ("authors", "venue")
-                 if name in item.differences and (name == "venue" or author_wording)}
-        if not (use_model and asked) or "title" not in item.matches and item.similarity < 0.9:
-            return item
-        if not llm:
-            judgment = "unavailable"
-            return item
-        new = {name: pair for name, pair in asked.items() if (name, pair[1]) not in wording}
-        if new and len(wording) < 4:
-            same = await ask(lambda model: same_wording(new, model))
-            if same is None:
-                judgment = "fallback"
-            elif judgment == "off":
-                judgment = "assisted"
-            wording.update({(name, pair[1]): same is not None and name in same for name, pair in new.items()})
-        agreed = [name for name, pair in asked.items() if wording.get((name, pair[1]))]
-        return item.model_copy(update={
-            "matches": [*item.matches, *agreed], "assisted": agreed,
-            "differences": [name for name in item.differences if name not in agreed],
-        })
+        return VerificationResult(reference=ref, verdict=verdict, checks=checks, model=model, doi_checks=doi_checks,
+                                  parsing_model=parsing, wording_model=review.status,
+                                  issues=list(dict.fromkeys([*issues, *reasons])), candidates=shown)
 
     async def search(source: str, via: FieldName, query: str) -> list[Evidence]:
         if loop.time() >= deadline:
@@ -155,11 +162,16 @@ async def verify(ref: Reference, lookup: Lookup, *, use_model: bool = False, llm
         except MissingKey:
             checks.append(Check(source=source, via=via, status="no_key", count=0))
             return []
-        except Exception:
+        except Exception as exc:
+            if isinstance(exc, TimeoutError) or isinstance(exc, SourceError) and exc.failure_kind in {
+                SourceFailureKind.CONNECT_TIMEOUT, SourceFailureKind.FIRST_BYTE_TIMEOUT,
+                SourceFailureKind.READ_IDLE_TIMEOUT, SourceFailureKind.STEP_DEADLINE,
+            }:
+                problems.add("nssd_timeout" if source == "nssd" else "source_timeout")
             checks.append(Check(source=source, via=via, count=0,
                                 status="budget_exhausted" if loop.time() >= deadline else "unavailable"))
             return []
-        evidence = [await reconcile(item, author_wording) for item, author_wording in comparisons]
+        evidence = [await review.reconcile(ref, item) for item in comparisons]
         if via == "title":
             status = "found" if any(strong_match(item) for item in evidence) else "no_match"
             if any(not item.title or item.similarity >= 0.65 for item in evidence) and status != "found":
@@ -168,6 +180,34 @@ async def verify(ref: Reference, lookup: Lookup, *, use_model: bool = False, llm
             status = "found" if evidence else "no_match"
         checks.append(Check(source=source, via=via, status=status, count=len(evidence)))
         return evidence
+
+    async def publisher(token: str, origin, existing: Evidence | None) -> Evidence | None:
+        status, obtained = "unavailable", None
+        try:
+            async with asyncio.timeout_at(min(deadline, loop.time() + 7)):
+                status, url = await resolve_doi(doi_client, token)
+                if (existing and not existing.differences and not existing.missing
+                        and (existing.has_issue_year or not (ref.volume or ref.issue or ref.pages))):
+                    return None
+                # Some Chinese journals publish canonical DOI pages even when doi.org returns 404.
+                url = journal_url(token) or url
+                if not url:
+                    return None
+                obtained = False
+                record = await pages.read(publisher_client or doi_client, url, ref, existing, lookup, problems)
+                if not record or not record.identifiers or doi_value(record.identifiers.doi) != token:
+                    return None
+                obtained = True
+                via = "doi" if origin == "citation" else "title"
+                compared = compare(ref, record, "publisher", via)
+                return await review.reconcile(ref, compared)
+        except TimeoutError:
+            problems.add("publisher_timeout")
+            return None
+        except ValueError:
+            return None
+        finally:
+            doi_checks.append(DoiResolution(doi=token, origin=origin, status=status, publisher=obtained))
 
     targets = (
         ("doi", ref.doi, ("datacite", "crossref") if ref.doi.lower().startswith("10.48550/") else ("crossref", "datacite"), DOI),
@@ -192,6 +232,38 @@ async def verify(ref: Reference, lookup: Lookup, *, use_model: bool = False, llm
             pending.add(field)
             issues.append("unresolved_" + field)
 
+    if len({item.doi for item in identifiers if item.doi}) > 1 or any(
+            {"doi", "pmid", "arxiv"}.intersection(item.differences) for item in identifiers):
+        return finish("identifier_conflict", "different_records")
+
+    if doi_client is not None and ref.pmid and not ref.doi and not ref.uncertain:
+        for i, item in enumerate(identifiers):
+            if (item.via != "pmid" or not DOI.fullmatch(item.doi) or not strong_match(item)
+                    or {".", ".."}.intersection(item.doi.split("/"))):
+                continue
+            related = [item]
+            for registry in ("crossref", "datacite"):
+                hits = await search(registry, "doi", item.doi)
+                if hits and hits[0].doi == item.doi and strong_match(hits[0]):
+                    related.append(hits[0])
+                    break
+            page = await publisher(item.doi, "candidate", combine_doi(related, ref))
+            if page and strong_match(page):
+                related.append(page)
+            identifiers[i] = combine_doi(related, ref)
+
+    if doi_client is not None and ref.doi and "invalid_doi" not in issues:
+        token = doi_value(ref.doi)
+        existing = next((item for item in identifiers if item.doi == token), None)
+        page = await publisher(token, "citation", existing)
+        if page and not existing and "doi" in pending:
+            identifiers.append(page)
+            unresolved.remove("doi")
+            pending.remove("doi")
+            issues.remove("unresolved_doi")
+        elif page and existing and strong_match(page) and strong_match(existing):
+            identifiers[identifiers.index(existing)] = combine_doi([existing, page], ref)
+
     has_title = len(normalized(ref.title)) >= 2
     if not has_title and not identifiers:
         return finish("inconclusive" if unresolved else "parse_failed", "insufficient_fields")
@@ -210,23 +282,76 @@ async def verify(ref: Reference, lookup: Lookup, *, use_model: bool = False, llm
     if conflict:
         issues.append("different_records")
     elif identifiers and all(strong_match(item) for item in identifiers) and not unresolved:
-        confirmed_ids = {item.via for item in identifiers}
-        if any(set(item.differences) - confirmed_ids for item in identifiers):
+        for index, item in enumerate(identifiers):
+            if "last_page" not in item.missing or not DOI.fullmatch(item.doi):
+                continue
+            group = [item]
+            for source in title_sources(ref):
+                if source == item.source:
+                    continue
+                found = await search(source, "title", ref.title)
+                group.extend(hit for hit in found if hit.doi == item.doi)
+                identifiers[index] = combine_doi(group, ref)
+                if "last_page" not in identifiers[index].missing:
+                    break
+        if any(item.differences for item in identifiers):
             return finish("metadata_mismatch", "fields_differ")
         if any("authors" in item.missing or "year" in item.missing for item in identifiers):
             return finish("inconclusive", "missing_metadata")
         return finish("verified")
 
     if has_title:
+        hits: list[Evidence] = []
+        tried_doi = ""
         for source in title_sources(ref):
-            found = await search(source, "title", ref.title)
-            candidates.extend(found)
+            hits.extend(await search(source, "title", ref.title))
+            candidates = by_doi(hits)
             strong = [item for item in candidates if strong_match(item)]
             if strong and not ambiguous(strong):
                 best = max(strong, key=rank)
-                if (pending.issubset(best.matches) and not best.differences
-                        and not {"authors", "year"}.intersection(best.missing)):
+                # A failed title lookup may leave only an index year or incomplete pages.
+                needs_year = ("year" in best.differences and not best.has_issue_year
+                              and (ref.volume or ref.issue or ref.pages))
+                needs_pages = {"pages", "last_page"}.intersection(best.missing)
+                if ((needs_year or needs_pages) and not tried_doi and not ref.doi and not conflict
+                        and DOI.fullmatch(best.doi) and not {".", ".."}.intersection(best.doi.split("/"))
+                        and any(check.source == "crossref" for check in checks)
+                        and not any(hit.source == "crossref" and hit.doi == best.doi for hit in hits)):
+                    tried_doi = best.doi
+                    extra = await search("crossref", "doi", best.doi)
+                    if extra and extra[0].doi == best.doi:
+                        # The user supplied a title. Keep the stricter title matching threshold.
+                        hits.append(extra[0].model_copy(update={"via": "title"}))
+                        candidates = by_doi(hits)
+                        best = next(item for item in candidates if item.doi == best.doi)
+                        if not strong_match(best):
+                            continue
+                # A later index listing only the online year must not erase a known issue date.
+                online_only_difference = best.differences == ["year"] and ref.year == best.online_year
+                if (pending.issubset(best.matches) and (not best.differences or online_only_difference)
+                        and not {"authors", "year", "last_page"}.intersection(best.missing)):
                     break
+        strong = [item for item in candidates if strong_match(item)]
+        if doi_client is not None and not ref.uncertain and strong and not ambiguous(strong):
+            best = max(strong, key=rank)
+            token = best.doi
+            if (token and token != doi_value(ref.doi) and DOI.fullmatch(token)
+                    and not {".", ".."}.intersection(token.split("/"))):
+                extra = []
+                # Reuse any same-DOI registry hit, including an earlier exact lookup for dates or pages.
+                if not any(hit.doi == token and hit.source in {"crossref", "datacite"} for hit in hits):
+                    for name in ("crossref", "datacite"):
+                        if name == "crossref" and tried_doi == token:
+                            continue
+                        found = await search(name, "doi", token)
+                        if found and found[0].doi == token:
+                            extra.append(found[0].model_copy(update={"via": "title"}))
+                            break
+                page = await publisher(token, "candidate", combine_doi([best, *extra], ref))
+                if page and strong_match(page):
+                    extra.append(page)
+                if extra:
+                    candidates = by_doi(hits + extra)
     if conflict:
         return finish("identifier_conflict")
     strong = [item for item in candidates if strong_match(item)]

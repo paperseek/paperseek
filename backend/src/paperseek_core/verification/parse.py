@@ -38,9 +38,17 @@ class Reference(CoreModel):
     volume: Text = ""
     issue: Text = ""
     pages: Text = ""
+    publisher: Text = ""
+    edition: Text = ""
+    isbn: Text = ""
     kind: Text = ""
     key: Text = ""
     uncertain: bool = False
+
+    @property
+    def is_book(self) -> bool:
+        return (self.kind.lower() in {"book", "monograph", "专著", "图书", "[m]", "[m/ol]"}
+                and not self.venue.startswith("//")) or bool(self.isbn and not self.kind)
 
 
 def clean(value: str) -> str:
@@ -73,6 +81,7 @@ def year_of(value: str) -> str:
 
 
 def _medical(body: str) -> dict[str, str] | None:
+    body = re.sub(r"\.\s+Epub\s+\d{4}(?:\s+[A-Za-z]{3,9}(?:\s+\d{1,2})?)?$", "", body, flags=re.I)
     coordinate = re.search(
         r"\.\s+((?:19|20)\d{2})(?:\s+[A-Za-z]{3,9}(?:\s+\d{1,2})?)?\s*;\s*"
         r"(\d{1,4})(?:\s*\(([^)]+)\))?\s*:\s*([a-z]?\d+(?:\s*[-–—]\s*[a-z]?\d+)?)$", body, re.I,
@@ -86,6 +95,32 @@ def _medical(body: str) -> dict[str, str] | None:
                 volume=coordinate[2], issue=coordinate[3] or "", pages=coordinate[4])
 
 
+def _split_gb_front(front: str) -> tuple[str, str]:
+    forward_start = bool(re.match(r"\s*[A-Za-z](?:\.[\s-]*[A-Za-z])*\.", front))
+    candidates = [
+        m for m in re.finditer(r"。\s*|\.(?:\s+|(?=[\u3400-\u9fff]))", front)
+        if not (
+            m.group().startswith(".")
+            and re.search(r"\b[A-Za-z]$", front[:m.start()])
+            and re.match(r"(?:[,;-]|[A-Za-z]\.(?:\s|$|[,;-])|(?:and|et\s+al)\b|&)", front[m.end():], re.I)
+        )
+    ]
+    initial_prefix = (
+        r"(?:^|[,;&]\s*|\band\s+)[A-Za-z](?:\.[\s-]*[A-Za-z])*$"
+        if forward_start
+        else r"(?:^|(?:[;&]|\.,)\s*|\band\s+)[A-Za-z](?:\.[\s-]*[A-Za-z])*$"
+    )
+    for idx, match in enumerate(candidates):
+        if (
+            match.group().startswith(".")
+            and idx + 1 < len(candidates)
+            and re.search(initial_prefix, front[:match.start()], re.I)
+        ):
+            continue
+        return front[:match.start()], front[match.end():]
+    return "", front
+
+
 def parse_line(raw: str, row: int, style: Style = "auto") -> Reference:
     if len(raw) > MAX_RAW:
         raise ValueError("long_field")
@@ -95,9 +130,15 @@ def parse_line(raw: str, row: int, style: Style = "auto") -> Reference:
     body = re.sub(r"(?:doi\s*:\s*)?" + DOI.pattern, "", body, flags=re.I)
     body = PMID.sub("", body)
     body = re.sub(r"(?:arxiv\s*[:.]\s*)" + ARXIV.pattern, "", body, flags=re.I)
-    body = re.sub(r"\b(?:doi|arxiv)\s*:\s*$", "", body, flags=re.I).strip(" \t.,;:。")
+    isbn_match = re.search(r"\bISBN(?:-1[03])?[: ]+([\dXx][\dXx -]*[\dXx])", body, re.I)
+    isbn_str = isbn_match[1].strip() if isbn_match else ""
+    if isbn_match:
+        body = body[:isbn_match.start()] + body[isbn_match.end():]
+    body = re.sub(r"\b(?:doi|arxiv|isbn)\s*:\s*$", "", body, flags=re.I).strip(" \t.,;:。")
     if any(identifiers.values()) and (not body or ARXIV.fullmatch(value)):
         return Reference(row=row, raw=raw, style="identifier", **identifiers)
+    if not body and isbn_str:
+        return Reference(row=row, raw=raw, isbn=isbn_str, uncertain=True, **identifiers)
     if style in {"auto", "vancouver", "ama"} and (fields := _medical(body)):
         return Reference(row=row, raw=raw, style="ama" if style == "ama" else "vancouver", **fields, **identifiers)
     year = year_of(body)
@@ -114,8 +155,7 @@ def parse_line(raw: str, row: int, style: Style = "auto") -> Reference:
         if dated and dated.end() < marker.start():
             authors, title = body[:dated.start()], front[dated.end():]
         else:
-            parts = re.split(r"[。.]\s*", front, maxsplit=1)
-            authors, title = parts if len(parts) == 2 else ("", front)
+            authors, title = _split_gb_front(front)
             year = year_of(tail) or year
     elif quoted and not (dated and dated[1] and style in {"auto", "apa"}):
         authors, title, tail = quoted[1], quoted[2], body[quoted.end():]
@@ -139,12 +179,55 @@ def parse_line(raw: str, row: int, style: Style = "auto") -> Reference:
             title = body
         uncertain = True
     tail = tail.strip(" .。,:;")
+    tail = re.sub(r"\.\s+Advance online publication$", "", tail, flags=re.I)
+    is_gb_book = kind.upper() in {"[M]", "[M/OL]"} and not tail.startswith("//")
+    is_isbn_book = (
+        bool(isbn_str and not kind and not quoted and not tail.startswith("//"))
+        and not re.match(r"In\s+\S", tail)
+        and not re.search(r"\bpp?\.\s*\d", tail, re.I)
+    )
+    if is_gb_book or is_isbn_book:
+        ed_pattern = r"第?\s*[\d一二三四五六七八九十]+\s*版|修订版|增订版|(?:[\d\w-]+(?:\s+and\s+\w+)?)\s+ed(?:ition)?\b"
+        edition = re.match(f"({ed_pattern})", tail, re.I)
+        edition_str = ""
+        if edition:
+            edition_str = edition[1]
+            tail = tail[edition.end():].strip(" .。,;")
+        elif title_ed := re.search(rf"\s*[（(]({ed_pattern})\.?[)）]\s*$", title, re.I):
+            edition_str = title_ed[1]
+            title = title[:title_ed.start()]
+        date = YEAR.search(tail)
+        imprint = tail[:date.start()] if date else tail
+        pages = re.search(r":\s*(\d+(?:\s*[-–—]\s*\d+)?)", tail[date.end():]) if date else None
+        publisher_str = imprint.rsplit(":", 1)[-1].strip(" .。,;")
+        year_str = date[1] if date else (year if dated and (not marker or dated.end() < marker.start()) else "")
+        clean_title = title.strip(' ."“”。,;')
+        clean_authors = authors.strip(" .,;。()")
+        book_uncertain = not clean_title or (not is_gb_book and uncertain and not (clean_authors and year_str and publisher_str))
+        return Reference(row=row, raw=raw, style=style, kind=kind, title=clean_title,
+                         authors=clean_authors, publisher=publisher_str,
+                         year=year_str, pages=pages[1] if pages else "", edition=edition_str,
+                         isbn=isbn_str, uncertain=book_uncertain, **identifiers)
     venue = re.split(r",|。|\s+\d|\s+\(\d", tail, maxsplit=1)[0].strip(" .") if tail else ""
-    if venue and (venue[0].isdigit() or venue.startswith("(")):
+    if kind.upper().startswith(("[C]", "[C/", "[A]", "[A/")) and tail.startswith("//"):
+        # A proceedings title can begin with a year and contain ordinals, commas and an acronym.
+        proceedings = tail[2:].strip()
+        publication = re.search(r",\s*((?:19|20)\d{2})(?=\s*[:,;]|$)", proceedings)
+        if publication:
+            year = publication[1]
+            proceedings = proceedings[:publication.start()]
+        venue = re.split(r"。\s*|(?<!\b[A-Za-z])\.\s+(?=[^.:]{1,80}:)", proceedings, maxsplit=1)[0].strip(" .")
+    elif venue and (venue[0].isdigit() or venue.startswith("(")):
         venue = ""
-    locator = re.search(r"(?:^|[,\s])(?:vol\.\s*)?(\d{1,4})(?:\s*\((\d+)\)|,\s*no\.\s*(\d+))?\s*"
-                        r"(?:[:,]|\([^)]{0,40}\d{4}\))", YEAR.sub("", tail) if marker else tail, re.I)
+    clean_tail = YEAR.sub("", tail) if marker else tail
+    locator = (
+        re.search(r"(?:^|[,\s])(?:vol\.\s*)?(\d{1,4})(?:\s*\((\d+)\)|,\s*no\.\s*(\d+))?\s*"
+                  r"(?:[:,]|\([^)]{0,40}\d{4}\))", clean_tail, re.I)
+        or re.search(r"(?:,\s*|\bvol\.\s*)(\d{1,4})(?:\s*\((\d+)\)|,\s*no\.\s*(\d+))?$", clean_tail, re.I)
+    )
     pages = re.search(r"\b(\d{1,6}\s*[-–—]\s*\d{1,6})\b", tail)
+    if not pages and locator and locator[0].endswith(":"):
+        pages = re.search(r":\s*([a-z]?\d{1,9})$", tail, re.I)
     title = title.strip(' ."“”。,;')
     return Reference(row=row, raw=raw, style=style, authors=authors.strip(" .,;。()"), title=title, year=year,
                      venue=venue, kind=kind, volume=locator[1] if locator and locator[1] != year else "",

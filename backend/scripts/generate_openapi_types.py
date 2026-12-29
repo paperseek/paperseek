@@ -8,6 +8,7 @@ import tempfile
 from typing import Any
 
 from paperseek_community.api import create_app
+from paperseek_core.verification.web import SEARCH_ROUTES
 from paperseek_app.configuration import LLM_ROUTE_DEFAULTS, EMBEDDING_ROUTE_DEFAULTS, RERANKER_ROUTE_DEFAULTS, DECISION_ROUTE_DEFAULTS, DECISION_MODEL_OPTIONS
 
 
@@ -89,6 +90,7 @@ def render_presets() -> str:
         "rerankerProviderDefaults": RERANKER_ROUTE_DEFAULTS,
         "decisionProviderDefaults": DECISION_ROUTE_DEFAULTS,
         "decisionModelOptions": DECISION_MODEL_OPTIONS,
+        "searchProviderDefaults": SEARCH_ROUTES,
     }
     lines = ["// Generated from paperseek_app.configuration. Do not edit.", ""]
     for name, values in tables.items():

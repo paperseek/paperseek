@@ -5,6 +5,7 @@ from pathlib import Path
 
 from fastapi import FastAPI, Header
 
+from paperseek_app.attachments import register_run_attachment_route
 from paperseek_app.errors import (
     IdempotencyConflict,
     RunNotFound,
@@ -47,6 +48,8 @@ def register_run_submission_and_status_routes(
     execution_resolver: Callable[[object, CancellationToken], WorkflowExecution] | None,
     accept_submissions_without_worker: bool,
 ) -> None:
+    register_run_attachment_route(app)
+
     @app.post("/api/v1/runs", status_code=202, response_model=RunDetail)
     def submit_run(
         submission: RunSubmission,

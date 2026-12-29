@@ -25,6 +25,7 @@ ALIASES = {
     "venue": "venue journal booktitle source 刊名 期刊 来源 会议",
     "doi": "doi", "pmid": "pmid", "arxiv": "arxiv arxiv_id eprint",
     "volume": "volume vol 卷", "issue": "issue number 期", "pages": "pages page 页码",
+    "isbn": "isbn", "edition": "edition 版次", "publisher": "publisher 出版社 出版者",
     "kind": "type kind 类型", "url": "url link 链接",
 }
 HEADERS = {alias: key for key, names in ALIASES.items() for alias in names.split()}
@@ -43,6 +44,10 @@ def structured(fields: dict[str, str], raw: str, row: int, style: Style) -> Refe
     for name in ("title", "authors", "venue", "kind", "volume", "issue", "pages", "key"):
         if fields.get(name):
             data[name] = fields[name]
+    if (not data["kind"] and fields.get("isbn")) or base.model_copy(update=data).is_book:
+        for name in ("publisher", "edition", "isbn"):
+            if fields.get(name):
+                data[name] = fields[name]
     if fields.get("year"):
         data["year"] = year_of(fields["year"])
     identifiers = ids(fields.get("url", ""))
@@ -114,7 +119,7 @@ def _bibtex(text: str) -> Iterable[Reference]:
 def _ris(text: str) -> Iterable[Reference]:
     mapping = {"TI": "title", "T1": "title", "AU": "authors", "A1": "authors", "PY": "year", "Y1": "year",
                "JO": "venue", "JF": "venue", "T2": "venue", "DO": "doi", "UR": "url", "VL": "volume",
-               "IS": "issue", "SP": "pages", "TY": "kind"}
+               "IS": "issue", "SP": "pages", "TY": "kind", "SN": "isbn", "ET": "edition", "PB": "publisher"}
     fields: dict[str, str] = {}
     lines: list[str] = []
     start = 1

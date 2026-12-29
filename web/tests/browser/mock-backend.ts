@@ -114,7 +114,7 @@ export function createState() {
 export type MockState = ReturnType<typeof createState>;
 
 function settingsPayload(state: MockState) {
-  return { connections: state.connections, sources: state.sourceSettings, defaults: state.defaults };
+  return { connections: state.connections, sources: state.sourceSettings, defaults: state.defaults, proxy: { hosts: [], scope: [] } };
 }
 function historyItems(state: MockState) {
   return Object.values(state.runs).map((run) => ({
@@ -283,9 +283,33 @@ export async function mockBackend(page: Page, state: MockState = createState()):
       state.runs[parts[1]].display_title = (body as Json).title;
       return respond(route, null, 204);
     }
+    if (path === "/runs/attachment" && method === "POST") {
+      const filename = url.searchParams.get("filename") || "attachment";
+      const ext = filename.includes(".") ? filename.split(".").pop()!.toLowerCase() : "";
+      if (ext === "exe") return respond(route, error("attachment_unsupported_format", 422), 422);
+      if (ext === "ppt") return respond(route, error("attachment_office_converter_missing", 422), 422);
+      const raw = request.postDataBuffer()?.toString("utf-8") || "Extracted reference abstract.";
+      const text = raw.startsWith("%PDF-") ? "Extracted PDF proposal: Contrastive Graph Representation Learning." : raw.trim();
+      if (!text) return respond(route, error("attachment_empty", 422), 422);
+      return respond(route, {
+        filename,
+        format: ext || "pdf",
+        text,
+        char_count: text.length,
+        page_count: ext === "pdf" ? 4 : null,
+        total_pages: ext === "pdf" ? 6 : null,
+        truncated: ext === "pdf",
+        warnings: ext === "pdf" ? ["pages_truncated"] : [],
+      });
+    }
     if (path === "/runs" && method === "POST") {
-      state.submissions.push(body as Json);
-      const created = runDetail("abababab-abab-4bab-8bab-abababababab", (body as Json).question, "queued", { queue: { ahead: 2, running: 1 } });
+      const submitted = body as Json;
+      state.submissions.push(submitted);
+      const created = runDetail("abababab-abab-4bab-8bab-abababababab", submitted.question, "queued", { queue: { ahead: 2, running: 1 } });
+      if (submitted.reference_context) {
+        created.config_snapshot.reference_context = submitted.reference_context;
+        created.config_snapshot.reference_filename = submitted.reference_filename || "attachment";
+      }
       state.runs[created.id] = created;
       return respond(route, created, 202);
     }

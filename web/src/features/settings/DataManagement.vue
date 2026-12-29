@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Settings › User: clear saved keys or all history, each behind a typed confirmation.
+// Settings › General: clear saved keys or all history, each behind a typed confirmation.
 import { computed, ref } from "vue";
 import { json } from "../../api/client";
 import type { components } from "../../api/generated";

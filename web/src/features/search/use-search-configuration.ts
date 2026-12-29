@@ -1,7 +1,7 @@
 import type { Ref } from "vue";
 import type { RunDetail, SearchSubmission, SourceDescriptor } from "../../api/types";
 import { workspaceSettings } from "../settings/store";
-import { applyDefaults, searchDraft, type PreRankingMode } from "./search-draft";
+import { applyDefaults, clearSearchAttachment, searchDraft, type PreRankingMode } from "./search-draft";
 
 /** The submission built from the draft: saved connections are resolved by the server. */
 export function useSearchConfiguration(sources: Ref<SourceDescriptor[]>) {
@@ -18,6 +18,16 @@ export function useSearchConfiguration(sources: Ref<SourceDescriptor[]>) {
       field_ids: filter?.mode === "native" ? form.fieldIds : [],
       field_hint: filter?.mode === "text" ? form.fieldHint : "",
       citation_enabled: Boolean(source?.capabilities.citation_expansion) && form.citationEnabled,
+      ...(form.referenceContext
+        ? {
+            reference_context: form.referenceContext,
+            reference_filename: form.referenceFilename || "attachment",
+            reference_page_count: form.referencePageCount,
+            reference_total_pages: form.referenceTotalPages,
+            reference_truncated: form.referenceTruncated,
+            reference_warnings: form.referenceWarnings,
+          }
+        : {}),
       retrieval: { mode },
       connections: {
         llm: form.llmConnection,
@@ -34,6 +44,17 @@ export function useSearchConfiguration(sources: Ref<SourceDescriptor[]>) {
     if (!form.defaultsApplied && workspaceSettings.defaults) applyDefaults(workspaceSettings.defaults);
     const snap = run?.config_snapshot || {};
     if (run?.question) form.question = run.question;
+    if (typeof snap.reference_context === "string" && snap.reference_context) {
+      form.referenceContext = snap.reference_context;
+      form.referenceFilename = typeof snap.reference_filename === "string" && snap.reference_filename ? snap.reference_filename : "attachment";
+      form.referenceFormat = form.referenceFilename.includes(".") ? form.referenceFilename.split(".").pop()!.toLowerCase() : "";
+      form.referencePageCount = snap.reference_page_count ?? null;
+      form.referenceTotalPages = snap.reference_total_pages ?? null;
+      form.referenceTruncated = Boolean(snap.reference_truncated);
+      form.referenceWarnings = snap.reference_warnings || [];
+    } else {
+      clearSearchAttachment();
+    }
     if (run?.source && sources.value.some((source) => source.id === run.source)) form.source = run.source;
     if (typeof snap.search_budget === "string" && ["fast", "medium", "high", "max"].includes(snap.search_budget))
       form.searchBudget = snap.search_budget as typeof form.searchBudget;

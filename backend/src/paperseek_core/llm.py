@@ -54,7 +54,7 @@ class HttpLLMAdapter:
         }
         thinking_control = self._thinking_control()
         body.update(thinking_control)
-        if self.model.rsplit("/", 1)[-1].lower().startswith("gpt-5.6"):
+        if self.model.rsplit("/", 1)[-1].lower().startswith(("gpt-5.6", "gpt-6")):
             body.pop("temperature", None)
         response, api_key = await self._post(
             f"{self.base_url}/chat/completions",
@@ -103,7 +103,7 @@ class HttpLLMAdapter:
         }
         if instructions:
             body["instructions"] = instructions
-        if self.model.lower().startswith("gpt-5.6"):
+        if self.model.lower().startswith(("gpt-5.6", "gpt-6")):
             body["reasoning"] = {"effort": "low"}
             body.pop("temperature", None)
         elif self.model.lower().startswith(("o1", "o3", "o4", "gpt-5")):
@@ -226,7 +226,7 @@ class HttpLLMAdapter:
             return {"thinking": {"type": "disabled"}}
         if "dashscope" in self.base_url or model.startswith("qwen"):
             return {"enable_thinking": False}
-        if model.startswith("gpt-5.6"):
+        if model.startswith(("gpt-5.6", "gpt-6")):
             return {"reasoning_effort": "low"}
         if model.startswith(("o1", "o3", "o4", "gpt-5")):
             return {"reasoning_effort": "minimal"}

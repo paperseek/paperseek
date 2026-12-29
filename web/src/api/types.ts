@@ -1,4 +1,5 @@
 import type {
+  AttachmentPreview as GeneratedAttachmentPreview,
   CitationEdgeOutput,
   CitationMapOutput,
   CitationNodeOutput,
@@ -25,6 +26,7 @@ export type CitationNode = CitationNodeOutput;
 export type CitationEdge = CitationEdgeOutput;
 export type CitationMap = CitationMapOutput;
 export type SearchSubmission = RunSubmission;
+export type AttachmentPreview = GeneratedAttachmentPreview;
 export type ErrorResponse = GeneratedErrorResponse;
 export type DeletionReceipt = GeneratedDeletionReceipt;
 export type HistoryItem = GeneratedHistoryItem;

@@ -7,6 +7,7 @@ import Icon from "../../components/Icon.vue";
 import UiMenu from "../../components/UiMenu.vue";
 import Toaster from "../../components/Toaster.vue";
 import { useLocale } from "../../locales";
+import { useTheme, type ThemeMode } from "../../locales/theme";
 import { useUi } from "../../locales/ui";
 import Sidebar from "./Sidebar.vue";
 import { pageHeader, settingsReturn } from "./state";
@@ -15,6 +16,12 @@ const props = withDefaults(defineProps<{ historyEnabled?: boolean; historyKey?: 
 const route = useRoute();
 const u = useUi();
 const { language, setLanguage } = useLocale();
+const { theme, isDark, setTheme } = useTheme();
+const themeOptions: Array<{ value: ThemeMode; icon: "sun" | "moon" | "monitor" }> = [
+  { value: "light", icon: "sun" },
+  { value: "dark", icon: "moon" },
+  { value: "system", icon: "monitor" },
+];
 const small = ref(false);
 const open = ref(true);
 const toggle = ref<HTMLButtonElement>();
@@ -127,6 +134,12 @@ watch(() => pageHeader.title, (title) => {
         <div class="tools">
           <slot name="tools" />
           <a class="btn btn-ghost btn-icon" href="https://github.com/paperseek/paperseek" target="_blank" rel="noopener noreferrer" :aria-label="u('githubRepository')" :title="u('githubRepository')"><Icon name="github" /></a>
+          <UiMenu :label="u('appearance')" trigger-class="btn btn-ghost btn-icon btn-sm" align="end" :min-width="148">
+            <template #trigger><Icon :name="isDark ? 'moon' : 'sun'" /></template>
+            <button v-for="option in themeOptions" :key="option.value" class="opt" role="menuitemradio" data-menu-item type="button" :aria-checked="theme === option.value" @click="setTheme(option.value)">
+              <Icon :name="option.icon" />{{ u(`theme_${option.value}`) }}<Icon v-if="theme === option.value" name="check" class="check" />
+            </button>
+          </UiMenu>
           <UiMenu :label="u('language')" trigger-class="btn btn-ghost btn-sm" align="end" :min-width="160">
             <template #trigger><Icon name="languages" />{{ language === "zh" ? "中文" : "English" }}</template>
             <button v-for="option in ['zh', 'en'] as const" :key="option" class="opt" role="menuitemradio" data-menu-item :aria-checked="language === option" @click="setLanguage(option)">

@@ -12,6 +12,8 @@ from __future__ import annotations
 import re
 from typing import Any
 
+import httpx
+
 from paperseek_core.models import (
     PaperAuthor,
     PaperIdentifiers,
@@ -88,15 +90,23 @@ class NssdSource:
         )
         self.last_response_info: dict[str, Any] = {}
 
-    async def search(self, request: SourceSearchRequest) -> SourceSearchResult:
+    async def search(self, request: SourceSearchRequest, *, title_only: bool = False) -> SourceSearchResult:
         query = request.query.strip()
-        expression = nssd_expression(query)
+        if title_only:
+            # A citation title is a single literal, including any Boolean words it contains.
+            title = re.sub(r'["“”\\]', " ", query).strip()
+            expression = f'IKTE="{title}"' if title else ""
+        else:
+            expression = nssd_expression(query)
         if not expression:
             raise SourceError(self.name, "NSSD search query is empty.")
         page_size = max(1, min(int(request.limit or 20), 100))
         form = {"search": expression, "pageNum": max(1, int(request.page or 1)), "pageSize": page_size, "sort": ""}
         response, self.last_response_info = await self.transport.request(
-            self.name, "POST", self.BASE_URL, data=form, timeout=45, query=query,
+            self.name, "POST", self.BASE_URL, data=form, query=query,
+            # Leave room within the verification budget for a second connection on transient failures.
+            timeout=httpx.Timeout(7, connect=2.5) if title_only else httpx.Timeout(45, connect=5),
+            attempts=2 if title_only else 3,
             headers={"Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
                      "X-Requested-With": "XMLHttpRequest", "User-Agent": _USER_AGENT},
         )
@@ -108,7 +118,8 @@ class NssdSource:
         except ValueError as exc:
             raise SourceError(self.name, "NSSD returned a non-JSON response.", body=response.text[:1000], query=query) from exc
         data = payload.get("data") if isinstance(payload, dict) else None
-        if not isinstance(data, dict) or not isinstance(data.get("rows") or [], list):
+        if (not isinstance(data, dict) or not isinstance(data.get("rows"), list)
+                or payload.get("code") not in (None, 0, "0", 200, "200")):
             raise SourceError(self.name, "NSSD returned an invalid search payload.", body=str(payload)[:1000], query=query)
         hits = [record for row in data.get("rows") or [] if isinstance(row, dict) and (record := self._to_record(row))]
         return SourceSearchResult(
@@ -126,13 +137,21 @@ class NssdSource:
         issn = str(row.get("issn") or "").strip()
         keywords = [term.strip() for term in re.split(r"[;；]|\s+", str(row.get("subject") or "")) if term.strip()]
         kind = str(row.get("type") or "").strip()
+        # "volumn" contains the year. "vol" is the actual volume, with 000 for missing values.
+        def number(field: str) -> str:
+            value = str(row.get(field) or "").strip()
+            return value.lstrip("0") if value.isdecimal() else value
+
+        first, last = number("beginpage"), number("endpage")
+        pages = f"{first}-{last}" if first and last and first != last else first
         url = f"https://www.ncpssd.cn/Literature/articleinfo?id={identity}&type=journalArticle"
         return PaperRecord(
             uid=f"nssd:{identity}",
             title=title,
             types=["journal-article"],
             source_types=[kind] if kind else [],
-            source=PaperSource(source_title=str(row.get("cbw_name") or "").strip(), publish_year=year),
+            source=PaperSource(source_title=str(row.get("cbw_name") or "").strip(), publish_year=year,
+                               volume=number("vol"), issue=number("num"), pages=pages or None),
             names=PaperNames(authors=[PaperAuthor(display_name=name) for name in _authors(row.get("creator"))]),
             links=PaperLinks(record=url, landing_page=url),
             # 集刊 rows carry an ISBN in the ISSN slot; only a real ISSN is kept.

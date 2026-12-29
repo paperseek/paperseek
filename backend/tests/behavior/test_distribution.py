@@ -13,6 +13,18 @@ class DistributionContract(unittest.TestCase):
         root_notices = (COMMUNITY_ROOT / "THIRD_PARTY_NOTICES.md").read_text(
             encoding="utf-8"
         )
+        root_third_party_licenses = {
+            path.name: path.read_text(encoding="utf-8")
+            for path in sorted((COMMUNITY_ROOT / "THIRD_PARTY_LICENSES").glob("*.txt"))
+        }
+        self.assertEqual(
+            set(root_third_party_licenses),
+            {
+                "LITEPARSE-APACHE-2.0.txt",
+                "PDFIUM-NOTICES.txt",
+                "TESSERACT-LEPTONICA-NOTICES.txt",
+            },
+        )
         expected_urls = {
             "Homepage": "https://paperseek.app/",
             "Repository": "https://github.com/paperseek/paperseek",
@@ -31,7 +43,7 @@ class DistributionContract(unittest.TestCase):
                 self.assertEqual(project["license"], "Apache-2.0")
                 self.assertEqual(
                     project["license-files"],
-                    ["LICENSE", "THIRD_PARTY_NOTICES.md"],
+                    ["LICENSE", "THIRD_PARTY_NOTICES.md", "THIRD_PARTY_LICENSES/*"],
                 )
                 self.assertEqual(project["urls"], expected_urls)
                 self.assertTrue(project["authors"])
@@ -48,6 +60,11 @@ class DistributionContract(unittest.TestCase):
                     ),
                     root_notices,
                 )
+                project_licenses = {
+                    path.name: path.read_text(encoding="utf-8")
+                    for path in sorted((project_root / "THIRD_PARTY_LICENSES").glob("*.txt"))
+                }
+                self.assertEqual(project_licenses, root_third_party_licenses)
 
 
 

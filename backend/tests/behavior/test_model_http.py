@@ -199,7 +199,7 @@ class M4KeyPoolRetryContract(IsolatedAsyncioTestCase):
                         adapter = ExternalEmbeddingAdapter(
                             client,
                             CancellationScope(),
-                            provider="cstcloud",
+                            provider="custom",
                             model="controlled-model",
                             base_url=server.base_url,
                             api_key="key-a,key-b,key-c,key-d",
@@ -209,7 +209,7 @@ class M4KeyPoolRetryContract(IsolatedAsyncioTestCase):
                         adapter = ExternalRerankerAdapter(
                             client,
                             CancellationScope(),
-                            provider="cstcloud",
+                            provider="custom",
                             model="controlled-model",
                             base_url=server.base_url,
                             api_key="key-a,key-b,key-c,key-d",
@@ -233,7 +233,7 @@ class M4KeyPoolRetryContract(IsolatedAsyncioTestCase):
                         adapter = ExternalEmbeddingAdapter(
                             client,
                             CancellationScope(),
-                            provider="cstcloud",
+                            provider="custom",
                             model="controlled-model",
                             base_url=server.base_url,
                             api_key="key-a,key-b",
@@ -243,7 +243,7 @@ class M4KeyPoolRetryContract(IsolatedAsyncioTestCase):
                         adapter = ExternalRerankerAdapter(
                             client,
                             CancellationScope(),
-                            provider="cstcloud",
+                            provider="custom",
                             model="controlled-model",
                             base_url=server.base_url,
                             api_key="key-a,key-b",
@@ -266,7 +266,7 @@ class M4KeyPoolRetryContract(IsolatedAsyncioTestCase):
                             adapter = ExternalEmbeddingAdapter(
                                 client,
                                 CancellationScope(),
-                                provider="cstcloud",
+                                provider="custom",
                                 model="controlled-model",
                                 base_url=server.base_url,
                                 api_key="key-a,key-b",
@@ -276,7 +276,7 @@ class M4KeyPoolRetryContract(IsolatedAsyncioTestCase):
                             adapter = ExternalRerankerAdapter(
                                 client,
                                 CancellationScope(),
-                                provider="cstcloud",
+                                provider="custom",
                                 model="controlled-model",
                                 base_url=server.base_url,
                                 api_key="key-a,key-b",
@@ -300,7 +300,7 @@ class M4KeyPoolRetryContract(IsolatedAsyncioTestCase):
                         adapter = ExternalEmbeddingAdapter(
                             client,
                             CancellationScope(),
-                            provider="cstcloud",
+                            provider="custom",
                             model="controlled-model",
                             base_url=server.base_url,
                             api_key="key-a,key-b",
@@ -313,7 +313,7 @@ class M4KeyPoolRetryContract(IsolatedAsyncioTestCase):
                         adapter = ExternalRerankerAdapter(
                             client,
                             CancellationScope(),
-                            provider="cstcloud",
+                            provider="custom",
                             model="controlled-model",
                             base_url=server.base_url,
                             api_key="key-a,key-b",
@@ -340,7 +340,7 @@ class M4KeyPoolRetryContract(IsolatedAsyncioTestCase):
                         adapter = ExternalEmbeddingAdapter(
                             client,
                             cancellation,
-                            provider="cstcloud",
+                            provider="custom",
                             model="controlled-model",
                             base_url=server.base_url,
                             api_key="key-a,key-b",
@@ -350,7 +350,7 @@ class M4KeyPoolRetryContract(IsolatedAsyncioTestCase):
                         adapter = ExternalRerankerAdapter(
                             client,
                             cancellation,
-                            provider="cstcloud",
+                            provider="custom",
                             model="controlled-model",
                             base_url=server.base_url,
                             api_key="key-a,key-b",

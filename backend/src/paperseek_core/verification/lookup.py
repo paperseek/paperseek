@@ -10,6 +10,7 @@ from paperseek_core.ports import SourcePort
 from paperseek_core.sources.contracts import SourceSearchRequest
 from paperseek_core.sources.crossref import CrossrefSource
 from paperseek_core.sources.datacite import DataCiteSource
+from paperseek_core.sources.nssd import NssdSource
 from paperseek_core.sources.pubmed import PubMedSource
 
 from .parse import doi_value
@@ -67,7 +68,13 @@ def create_lookup(factory: Callable[[str], SourcePort | None]) -> Lookup:
             query = f"id:{value}"
         elif name == "arxiv":
             query = 'ti:"' + re.sub(r'["\\]', ' ', query) + '"'
-        result = await source.search(SourceSearchRequest(query=query, limit=5))
+        request = SourceSearchRequest(query=query, limit=5)
+        if isinstance(source, CrossrefSource):
+            result = await source.search(request, include_issue_dates=True)
+        elif isinstance(source, NssdSource) and field == "title":
+            result = await source.search(request, title_only=True)
+        else:
+            result = await source.search(request)
         if result.warnings and not result.hits or result.metadata.total and not result.hits:
             raise ValueError("Incomplete search")
         if field == "arxiv":

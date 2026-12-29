@@ -11,7 +11,10 @@ test('the built site and README links go directly to published pages, sections a
   const html = files.filter(name => name.endsWith('.html') && !['/404.html', '/hero-painting.html'].includes(name));
   const pages = await page.evaluate(entries => entries.map(([file, body]) => {
     const doc = new DOMParser().parseFromString(body, 'text/html');
+    const prose = doc.querySelector('main')?.cloneNode(true) as Element | undefined;
+    prose?.querySelectorAll('pre, code, script, style, textarea').forEach(el => el.remove());
     return {
+      unrenderedBold: prose?.textContent?.match(/.{0,24}\*\*.{0,32}/u)?.[0],
       path: file.replace(/(?:\/index)?\.html$/, match => match === '.html' ? '' : '/'),
       ids: [...doc.querySelectorAll('[id]')].map(element => element.id),
       links: [...doc.querySelectorAll('a[href], img[src], video[poster], source[src]')].map(element =>
@@ -36,6 +39,7 @@ test('the built site and README links go directly to published pages, sections a
   const assets = new Set(files.filter(name => !html.includes(name)));
   expect(destinations.has('/')).toBe(true);
   for (const item of pages) {
+    if (item.unrenderedBold) failures.add(item.path + ' — ' + item.unrenderedBold);
     if (item.moved) {
       expect(item.links).toHaveLength(1);
       expect(sitemap).not.toContain('<loc>' + origin + item.path + '</loc>');

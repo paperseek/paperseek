@@ -130,6 +130,7 @@ def create_app(
         try:
             yield
         finally:
+            await _app.state.verification_jobs.close()
             stop.set()
             try:
                 if worker_task is not None:

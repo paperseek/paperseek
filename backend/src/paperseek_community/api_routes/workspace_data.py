@@ -5,6 +5,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from fastapi import BackgroundTasks, FastAPI
+from fastapi.concurrency import run_in_threadpool
 
 from paperseek_app.bibliometrics.services import AnalysisService
 from paperseek_app.services.workspace_reset import HistoryClearResult, WorkspaceResetService, WorkspaceSummary
@@ -36,12 +37,22 @@ def register_workspace_data_routes(app: FastAPI, *, database: Path, credentials:
     except ValueError:
         location = folder.as_posix()
 
-    @app.get("/api/v1/data/summary", response_model=WorkspaceSummary)
-    def summary() -> WorkspaceSummary:
+    def read_summary() -> WorkspaceSummary:
         with reset_service() as service:
             return service.summary().model_copy(update={"location": location})
 
+    @app.get("/api/v1/data/summary", response_model=WorkspaceSummary)
+    async def summary() -> WorkspaceSummary:
+        value = await run_in_threadpool(read_summary)
+        return value.model_copy(update={"active": value.active + len(app.state.verification_jobs.active())})
+
     @app.post("/api/v1/data/history/clear", response_model=HistoryClearResult)
+    async def clear(background_tasks: BackgroundTasks) -> HistoryClearResult:
+        jobs = app.state.verification_jobs
+        async with jobs.lifecycle:
+            await jobs.clear()
+            return await run_in_threadpool(clear_history, background_tasks)
+
     def clear_history(background_tasks: BackgroundTasks) -> HistoryClearResult:
         """Stops running tasks first ("stopping"); call again until it reports "cleared"."""
         with reset_service() as service:

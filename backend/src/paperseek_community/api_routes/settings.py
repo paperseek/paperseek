@@ -16,9 +16,11 @@ from paperseek_app.settings import (
     SettingsError,
     SourceSettingsInput,
     WorkspaceSettingsOutput,
+    connection_value,
     normalize_route,
 )
 from paperseek_app.settings_probes import (
+    list_models,
     probe_connection,
     probe_source,
 )
@@ -75,19 +77,33 @@ def register_settings_routes(
         """Save the network proxy pool; omitted addresses keep the saved ones."""
         return await call(store.save_proxy, request, settings)
 
-    @app.post("/api/v1/settings/connections/test", response_model=ProbeOutput)
-    async def test_draft_connection(request: ConnectionTestInput) -> dict:
-        """Test unsaved sheet values; an omitted key reuses the saved one for the same endpoint."""
+    async def draft(request: ConnectionTestInput):
         try:
             route = normalize_route(request.kind, request.provider, request.api_type, request.base_url, request.model)
+            value = connection_value(request)
         except SettingsError as exc:
             raise settings_error(exc) from exc
-        key = (request.api_key or "").strip()
-        if request.api_key is None and request.id:
+        key = await call(store.resolve_key, request.kind, route, value)
+        if not request.key_source and request.api_key is None and request.id:
             saved, saved_key = await call(store.connection_secret, request.id, request.kind)
             if saved["provider"] == route["provider"] and saved["base_url"] == route["base_url"]:
                 key = saved_key
         proxy = await call(store.proxy_policy, settings)
+        return route, key, proxy
+
+    @app.post("/api/v1/settings/connections/models")
+    async def connection_models(request: ConnectionTestInput) -> list[str]:
+        route, key, proxy = await draft(request)
+        async with create_http_client([route], proxy) as client:
+            try:
+                return await list_models(client, request.kind, route, key)
+            except SettingsError as exc:
+                raise settings_error(exc) from exc
+
+    @app.post("/api/v1/settings/connections/test", response_model=ProbeOutput)
+    async def test_draft_connection(request: ConnectionTestInput) -> dict:
+        """Test unsaved sheet values; an omitted key reuses the saved one for the same endpoint."""
+        route, key, proxy = await draft(request)
         return await probe_connection(request.kind, route, key, client_factory=lambda routes: create_http_client(routes, proxy))
 
     @app.post("/api/v1/settings/connections/{connection_id}/test", response_model=ProbeOutput)

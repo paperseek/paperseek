@@ -5,10 +5,11 @@ from typing import Annotated, Self
 from uuid import UUID, uuid4
 
 from fastapi import Depends, FastAPI, HTTPException, Query
-from pydantic import Field, model_validator
+from pydantic import BaseModel, Field, PrivateAttr, model_validator
+from fastapi.concurrency import run_in_threadpool
 
 from paperseek_core.models import CoreModel
-from paperseek_core.verification.engine import VerificationResult
+from paperseek_core.verification.engine import VerificationResult, WebSelection
 from paperseek_core.verification.imports import MAX_ROWS
 from paperseek_core.verification.parse import Reference
 
@@ -41,8 +42,31 @@ class VerificationRow(CoreModel):
     result: VerificationResult | None = None
 
 
+class VerificationProgress(BaseModel):
+    running: bool = True
+    active: int | None = None
+    active_rows: list[int] = Field(default_factory=list)
+    use_web: bool = False
+    web_current: int = 0
+    web_total: int = 0
+    error: str = ""
+    failed: list[int] = Field(default_factory=list)
+
+
+class VerificationPlan(CoreModel):
+    """Durable route consent and unfinished work, independent of row evidence."""
+    selection: WebSelection | None = None
+    use_web: bool = False
+    pending: list[int] = []
+
+    def completed(self, row: int) -> Self:
+        return self.model_copy(update={"pending": [n for n in self.pending if n != row]})
+
+
 class VerificationDetail(VerificationSummary):
+    _plan: VerificationPlan = PrivateAttr(default_factory=VerificationPlan)
     rows: list[VerificationRow]
+    progress: VerificationProgress | None = None
 
 
 class VerificationPage(CoreModel):
@@ -51,17 +75,23 @@ class VerificationPage(CoreModel):
     next_offset: int | None
 
 
-def register_verification_history(app: FastAPI, history: Callable) -> None:
+def create_record(store, payload: VerificationCreate) -> VerificationSummary:
+    first = payload.references[0]
+    title = (first.title.strip() or first.raw.strip() or str(first.row))[:200]
+    record = VerificationSummary(id=str(uuid4()), title=title, created_at=datetime.now(UTC),
+                                 paper_count=len(payload.references), use_model=payload.use_model)
+    store.create(record, payload.references)
+    return record
+
+
+def register_verification_history(app: FastAPI, history: Callable, max_rows: int) -> None:
     path = "/api/v1/verification/history"
 
     @app.post(path)
     def save_verification(payload: VerificationCreate, store=Depends(history)) -> VerificationSummary:
-        first = payload.references[0]
-        title = (first.title.strip() or first.raw.strip() or str(first.row))[:200]
-        record = VerificationSummary(id=str(uuid4()), title=title, created_at=datetime.now(UTC),
-                                     paper_count=len(payload.references), use_model=payload.use_model)
-        store.create(record, payload.references)
-        return record
+        if len(payload.references) > max_rows:
+            raise HTTPException(422, "invalid_count")
+        return create_record(store, payload)
 
     @app.get(path)
     def list_verifications(query: Annotated[str, Query(max_length=200)] = "",
@@ -72,10 +102,18 @@ def register_verification_history(app: FastAPI, history: Callable) -> None:
 
     @app.get(path + "/{identity}")
     def get_verification(identity: UUID, store=Depends(history)) -> VerificationDetail:
+        progress = app.state.verification_jobs.progress(str(identity))
         record = store.get(str(identity))
         if record is None:
             raise HTTPException(404)
-        return record
+        if not progress and record._plan.use_web and record._plan.pending:
+            progress = VerificationProgress(running=False, use_web=True, web_total=len(record._plan.pending))
+        return record.model_copy(update={"progress": progress})
+
+    @app.post(path + "/{identity}/assist", status_code=204)
+    def enable_assistance(identity: UUID, store=Depends(history)):
+        if not store.enable_assistance(str(identity)):
+            raise HTTPException(404)
 
     @app.patch(path + "/{identity}", status_code=204)
     def rename_verification(identity: UUID, payload: VerificationRename, store=Depends(history)):
@@ -83,6 +121,12 @@ def register_verification_history(app: FastAPI, history: Callable) -> None:
             raise HTTPException(404)
 
     @app.delete(path + "/{identity}", status_code=204)
-    def delete_verification(identity: UUID, store=Depends(history)):
-        if not store.remove(str(identity)):
-            raise HTTPException(404)
+    async def delete_verification(identity: UUID, store=Depends(history)):
+        jobs = app.state.verification_jobs
+        async with jobs.lifecycle:
+            key = str(identity)
+            if not await run_in_threadpool(store.get, key):
+                raise HTTPException(404)
+            await jobs.discard(key)
+            if not await run_in_threadpool(store.remove, key):
+                raise HTTPException(404)

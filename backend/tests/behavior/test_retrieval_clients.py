@@ -43,7 +43,7 @@ class M4RetrievalServiceContractTest(unittest.IsolatedAsyncioTestCase):
 
         client = FakeClient([response(64), response(64), response(3)])
         adapter = ExternalEmbeddingAdapter(
-            client, CancellationScope(), provider="cstcloud", model="fixture",
+            client, CancellationScope(), provider="custom", model="fixture",
             base_url="https://embedding.example/v1", api_key="fixture",
         )
         documents = [record(str(index), f"Paper {index}") for index in range(130)]
@@ -68,7 +68,7 @@ class M4RetrievalServiceContractTest(unittest.IsolatedAsyncioTestCase):
             ]}),
         ])
         adapter = ExternalEmbeddingAdapter(
-            client, CancellationScope(), provider="cstcloud",
+            client, CancellationScope(), provider="custom",
             model="first-model,second-model", base_url="https://embedding.example/v1", api_key="fixture-key",
         )
 

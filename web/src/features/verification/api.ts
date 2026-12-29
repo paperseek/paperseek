@@ -1,14 +1,17 @@
 import { json } from "../../api/client";
-import type { Reference, VerificationDetail, VerificationPage, VerificationSummary } from "../../api/generated";
+import type { VerificationJob, VerificationDetail, VerificationPage, VerificationSummary } from "../../api/generated";
 
 const path = "/api/v1/verification/history";
 const headers = { "Content-Type": "application/json" };
 
 export const verificationApi = {
-  create(references: Reference[], use_model: boolean, signal: AbortSignal) {
-    return json<VerificationSummary>(path, {
-      method: "POST", headers, signal, body: JSON.stringify({ references, use_model }),
+  run(payload: VerificationJob) {
+    return json<VerificationSummary>("/api/v1/verification/jobs", {
+      method: "POST", headers, body: JSON.stringify(payload),
     });
+  },
+  pause(id: string) {
+    return json<void>(path + "/" + encodeURIComponent(id) + "/pause", { method: "POST" });
   },
   list(query: string, offset: number, signal: AbortSignal) {
     return json<VerificationPage>(path + "?" + new URLSearchParams({ query, offset: String(offset) }), { signal });

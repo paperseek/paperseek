@@ -81,3 +81,20 @@ class SettingsProbesTest(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(result["ok"])
         self.assertEqual(result["code"], "http_401")
         self.assertNotIn("private key", str(result))
+
+    async def test_search_probe_preserves_http_status_timeout_and_network_codes(self):
+        route = {"provider": "deepseek", "base_url": "https://api.deepseek.com", "model": "search"}
+        cases = [
+            (lambda req: httpx.Response(401, json={"error": "invalid secret-key"}), "http_401"),
+            (lambda req: httpx.Response(429, json={"error": "rate limited"}), "http_429"),
+            (lambda req: (_ for _ in ()).throw(httpx.ReadTimeout("timed out")), "timeout"),
+            (lambda req: (_ for _ in ()).throw(httpx.ConnectError("dns failure")), "connection_failed"),
+        ]
+        for handler, expected in cases:
+            result = await probe_connection(
+                "search", route, "secret-key",
+                client_factory=lambda _routes, h=handler: httpx.AsyncClient(transport=httpx.MockTransport(h)),
+            )
+            self.assertFalse(result["ok"])
+            self.assertEqual(result["code"], expected)
+            self.assertNotIn("secret-key", str(result))

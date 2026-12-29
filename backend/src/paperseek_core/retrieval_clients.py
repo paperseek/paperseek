@@ -17,6 +17,31 @@ def _model_names(value: str) -> list[str]:
     return list(dict.fromkeys(item.strip() for item in value.replace(";", ",").split(",") if item.strip()))
 
 
+def embedding_request(provider, base, model, batch, *, query):
+    body: dict[str, Any] = {"model": model, "input": batch}
+    if provider == "cohere":
+        return base + "/embed", {"model": model, "texts": batch, "embedding_types": ["float"],
+                                  "input_type": "search_query" if query else "search_document"}
+    if provider != "voyage":
+        body["encoding_format"] = "float"
+    if provider == "nvidia":
+        body["input_type"] = "query" if query else "passage"
+    elif provider == "voyage":
+        body["input_type"] = "query" if query else "document"
+    elif provider == "jina":
+        body["task"] = "retrieval.query" if query else "retrieval.passage"
+    return base + "/embeddings", body
+
+
+def rerank_request(provider, base, model, query, texts):
+    if provider == "nvidia":
+        url = base if base.endswith(("/reranking", "/ranking")) else base + "/reranking"
+        return url, {"model": model, "query": {"text": query}, "passages": [{"text": text} for text in texts]}
+    url = base + ("/reranks" if provider == "dashscope" else "/rerank")
+    limit = "top_k" if provider == "voyage" else "top_n"
+    return url, {"model": model, "query": query, "documents": texts, limit: len(texts)}
+
+
 class ExternalEmbeddingAdapter:
     def __init__(
         self,
@@ -38,14 +63,14 @@ class ExternalEmbeddingAdapter:
     async def embedding_scores(
         self, question: str, documents: list[PaperRecord], *, model: str | None = None,
     ) -> RetrievalEmbeddingResult:
-        if not self.model or not self.base_url or not self.api_keys.available:
+        if not self.model or not self.base_url or (not self.api_keys.available and self.provider != "ollama"):
             raise RuntimeError("External embedding configuration is incomplete.")
         texts = [question, *[document_text(document)[:1800] for document in documents]]
         last_error: Exception | None = None
         # Incremental scoring must use the same model as the persisted scores.
         for selected_model in ([model] if model else _model_names(self.model)):
             try:
-                if self.provider == "nvidia":
+                if self.provider in {"nvidia", "voyage", "cohere", "jina"}:
                     vectors = [*(await self._vectors(texts[:1], selected_model, input_type="query"))]
                     vectors.extend(await self._vectors(texts[1:], selected_model, input_type="passage"))
                 else:
@@ -62,16 +87,22 @@ class ExternalEmbeddingAdapter:
 
     async def _vectors(self, texts: list[str], model: str, *, input_type: str = "") -> list[list[float]]:
         vectors = []
-        for start in range(0, len(texts), 64):
+        batch_size = {"dashscope": 10, "zhipu": 16}.get(self.provider, 64)
+        for start in range(0, len(texts), batch_size):
             self.cancellation.raise_if_cancelled()
-            batch = texts[start:start + 64]
-            body: dict[str, Any] = {"model": model, "input": batch, "encoding_format": "float"}
-            if input_type:
-                body["input_type"] = input_type
-            response, _ = await post_model_json(self.client, self.cancellation, f"{self.base_url}/embeddings", body,
+            batch = texts[start:start + batch_size]
+            url, body = embedding_request(self.provider, self.base_url, model, batch, query=input_type == "query")
+            response, _ = await post_model_json(self.client, self.cancellation, url, body,
                                                  self.api_keys.attempts(MODEL_ATTEMPTS))
             response.raise_for_status()
-            data = sorted(response.json().get("data") or [], key=lambda item: int(item["index"]))
+            payload = response.json()
+            if self.provider == "cohere":
+                items = payload["embeddings"]["float"]
+                if len(items) != len(batch):
+                    raise RuntimeError("Embedding vector count does not match input count.")
+                vectors.extend([[float(value) for value in row] for row in items])
+                continue
+            data = sorted(payload.get("data") or [], key=lambda item: int(item["index"]))
             if [item["index"] for item in data] != list(range(len(batch))):
                 raise RuntimeError("Embedding indexes do not match the requested batch.")
             vectors.extend([[float(value) for value in item["embedding"]] for item in data])
@@ -113,8 +144,9 @@ class ExternalRerankerAdapter:
                 items = []
                 # A batch is a transport limit, not a cap on the candidate pool.
                 # Retry the whole set on model fallback so scores never mix models.
-                for start in range(0, len(documents), 200):
-                    batch = documents[start:start + 200]
+                batch_size = {"jina": 32, "dashscope": 100, "nvidia": 64}.get(self.provider, 200)
+                for start in range(0, len(documents), batch_size):
+                    batch = documents[start:start + batch_size]
                     items.extend(await self._score_batch(question, batch, model))
                 return RetrievalRerankResult(items=items, provider=self.provider, model=model)
             except Exception as exc:
@@ -125,12 +157,7 @@ class ExternalRerankerAdapter:
         self, question: str, documents: list[PaperRecord], model: str,
     ) -> list[RetrievalRerankItem]:
         texts = [document_text(document)[:1800] for document in documents]
-        if self.provider == "nvidia":
-            url = self.base_url if self.base_url.endswith(("/reranking", "/ranking")) else f"{self.base_url}/reranking"
-            body = {"model": model, "query": {"text": question}, "passages": [{"text": text} for text in texts]}
-        else:
-            url = f"{self.base_url}/rerank"
-            body = {"model": model, "query": question, "documents": texts, "top_n": len(documents)}
+        url, body = rerank_request(self.provider, self.base_url, model, question, texts)
         self.cancellation.raise_if_cancelled()
         # Both adapters use the same bounded key rotation and cancellation behavior.
         response, _ = await post_model_json(self.client, self.cancellation, url, body,

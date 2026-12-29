@@ -156,7 +156,7 @@ onBeforeUnmount(() => {
 
       <section id="review-references" class="stack" style="gap: 8px; border-top: 1px solid var(--border); padding-top: 20px; scroll-margin-top: 16px">
         <h2 class="card-title">{{ u("references") }}</h2>
-        <ol class="stack sm" style="gap: 6px; color: #404040">
+        <ol class="stack sm" style="gap: 6px; color: var(--quote-foreground)">
           <li v-for="reference in review.document?.references" :key="reference.number">
             <template v-if="review.document?.citation_style !== 'harvard'">[{{ reference.number }}] </template>{{ reference.text }}
             <a v-if="paperUrl(reference.url)" class="link muted" :href="paperUrl(reference.url)" target="_blank" rel="noopener noreferrer">{{ reference.doi ? `DOI: ${reference.doi}` : u("record") }}</a>

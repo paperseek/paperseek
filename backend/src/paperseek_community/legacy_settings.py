@@ -41,6 +41,8 @@ CURRENT_SETTING_NAMES = (
     "PAPERSEEK_PROXY_SCOPE",
     "PAPERSEEK_MAX_CONCURRENT_RUNS",
     "PAPERSEEK_ALLOWED_HOSTS",
+    "PAPERSEEK_TESSDATA_PATH",
+    "PAPERSEEK_LIBREOFFICE_PATH",
 )
 
 # Docker Compose reads these from the same .env file; the application does not, but they stay in place.

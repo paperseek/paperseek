@@ -52,7 +52,7 @@ class CommunityDeploymentSettings(BaseModel):
         return cls(
             llm_api_type=api_type,
             llm_base_url=os.environ.get("PAPERSEEK_LLM_BASE_URL", default_base).strip(),
-            llm_model=os.environ.get("PAPERSEEK_LLM_MODEL", "gpt-5.6-luna").strip(),
+            llm_model=os.environ.get("PAPERSEEK_LLM_MODEL", "gpt-6-luna").strip(),
             llm_api_key=os.environ.get("PAPERSEEK_LLM_API_KEY", "").strip(),
             openalex_api_key=os.environ.get("PAPERSEEK_OPENALEX_API_KEY", "").strip(),
             semantic_scholar_api_key=os.environ.get("PAPERSEEK_SEMANTIC_SCHOLAR_API_KEY", "").strip(),

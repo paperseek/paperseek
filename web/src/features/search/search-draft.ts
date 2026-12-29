@@ -9,6 +9,13 @@ export type SearchBudget = NonNullable<SearchSubmission["search_budget"]> | "aut
 // keys never reach the browser.
 const initialSearchDraft = {
   question: "",
+  referenceFilename: "",
+  referenceContext: "",
+  referenceFormat: "",
+  referencePageCount: null as number | null,
+  referenceTotalPages: null as number | null,
+  referenceTruncated: false,
+  referenceWarnings: [] as string[],
   source: "",
   searchBudget: "auto" as SearchBudget,
   fieldIds: [] as string[],
@@ -20,6 +27,16 @@ const initialSearchDraft = {
   defaultsApplied: false,
 };
 export const searchDraft = reactive(structuredClone(initialSearchDraft));
+
+export function clearSearchAttachment() {
+  searchDraft.referenceFilename = "";
+  searchDraft.referenceContext = "";
+  searchDraft.referenceFormat = "";
+  searchDraft.referencePageCount = null;
+  searchDraft.referenceTotalPages = null;
+  searchDraft.referenceTruncated = false;
+  searchDraft.referenceWarnings = [];
+}
 
 export function resetSearchDraft() {
   Object.assign(searchDraft, structuredClone(initialSearchDraft));
