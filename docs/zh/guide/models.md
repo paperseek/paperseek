@@ -8,9 +8,9 @@ PaperSeek 使用**主语言模型（LLM）**执行检索式规划、相关性评
 
 1. **类型**保持 **LLM**，选择**服务商**。系统内置以下服务商预设：
    - **国内与区域平台**：DeepSeek、阿里云百炼（DashScope）、硅基流动（SiliconFlow）、Moonshot、智谱（GLM）、火山引擎（豆包）、腾讯混元、百度千帆、魔搭（ModelScope）、中国科技云（CSTCloud）
-   - **海外与聚合平台**：OpenAI、Anthropic、Google Gemini、OpenRouter、NVIDIA NIM
+   - **海外与聚合平台**：OpenAI、Anthropic、Google Gemini、OpenRouter、TrustedRouter、NVIDIA NIM
    - **本地与自定义服务**：**Ollama**（默认 `http://127.0.0.1:11434/v1`）与 **自定义（Custom）**
-2. 选择预设模型或直接输入服务商支持的模型 ID，填写 **API 密钥**。
+2. 选择预设模型或直接输入服务商支持的模型 ID，填写 **API 密钥**。使用 TrustedRouter 时，可在其[控制台](https://trustedrouter.com/console/api-keys)创建密钥，并在[公开列表](https://api.trustedrouter.com/v1/models)中查找模型 ID。
 3. 可点击 **测试连接** 验证当前表单草稿（测试操作不会自动保存连接），确认正常后点击 **保存**。
 4. 在顶部的 **默认使用** 区域，分别为 **检索与评分** 和 **综述写作** 指定默认连接（检索评分与综述写作可配置不同的模型）。
 

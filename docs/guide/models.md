@@ -7,10 +7,10 @@ PaperSeek uses a **language model (LLM)** for query planning, relevance scoring,
 In Community (or online under **Your own key**), open **Settings → Model APIs → Add connection** (**Settings → Model service** online):
 
 1. Keep **Type** set to **LLM** and choose a **Provider**. Built-in presets are provided for:
-   - **Global providers:** OpenAI, Anthropic, Google Gemini, OpenRouter, NVIDIA NIM
+   - **Global providers:** OpenAI, Anthropic, Google Gemini, OpenRouter, TrustedRouter, NVIDIA NIM
    - **Regional providers:** DeepSeek, DashScope (Alibaba Bailian), SiliconFlow, Moonshot (Kimi), Zhipu (GLM), Volcengine (Doubao), Tencent Hunyuan, Baidu Qianfan, ModelScope, CSTCloud
    - **Local & custom endpoints:** **Ollama** (`http://127.0.0.1:11434/v1`) and **Custom**
-2. Select a preset model or enter any model ID supported by your provider, then enter your **API key**.
+2. Select a preset model or enter any model ID supported by your provider, then enter your **API key**. For TrustedRouter, create a key in its [console](https://trustedrouter.com/console/api-keys) and find model IDs in its [public list](https://api.trustedrouter.com/v1/models).
 3. Optionally click **Test connection** to test the unsaved draft in memory, then click **Save**.
 4. Under **Defaults**, select connections for **Search and scoring** and **Review writing** (search scoring and review drafting can use separate model connections).
 
@@ -48,7 +48,7 @@ Multi-lane retrieval and citation expansion can collect hundreds or thousands of
 | Pre-ranking mode | Mechanism | Additional connection | Typical use case |
 | --- | --- | --- | --- |
 | **Local fusion** *(Default)* | Combines lexical BM25/term coverage, local hashed semantic vectors, citation/recency signals, and multi-lane RRF | **None** | Default choice requiring no external ranking API or extra network round-trips |
-| **Embedding + Rerank** | Computes dense vector similarity via an Embedding API, with optional cross-encoder Reranker refinement | **Embedding** *(Reranker optional)* | Useful when dense semantic retrieval is desired and Embedding/Rerank APIs are available (OpenAI, SiliconFlow, DashScope, NVIDIA, OpenRouter, etc.) |
+| **Embedding + Rerank** | Computes dense vector similarity via an Embedding API, with optional cross-encoder Reranker refinement | **Embedding** *(Reranker optional)* | Useful when dense semantic retrieval is desired and Embedding/Rerank APIs are available (OpenAI, SiliconFlow, DashScope, NVIDIA, OpenRouter, TrustedRouter, etc.) |
 | **System One decision** | Applies local fusion first, then evaluates up to 2× the final LLM candidate budget with a fast decision model | **System One** (e.g., TypeSafe `jev-latest` or SiliconFlow `SemIf`) | Suitable for larger `Deep` / `Exhaustive` budgets to pre-filter candidates prior to main LLM scoring |
 
 ### Configuring System One (Jev) or Embedding + Rerank

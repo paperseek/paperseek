@@ -31,6 +31,23 @@ class SettingsProbesTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["code"], "http_401")
         self.assertNotIn("fixture-secret", str(result))
 
+    async def test_only_the_trustedrouter_probe_sends_the_app_name(self):
+        for base_url, title in (("https://api.trustedrouter.com/v1", "PaperSeek"),
+                                ("https://openrouter.ai/api/v1", None)):
+            for kind, path in (("llm", "/chat/completions"), ("embedding", "/embeddings"), ("reranker", "/rerank")):
+                with self.subTest(base_url=base_url, kind=kind):
+                    seen = []
+
+                    def handle(request):
+                        seen.append((str(request.url), request.headers.get("X-Title")))
+                        return httpx.Response(200)
+
+                    route = {"provider": "", "base_url": base_url, "api_type": "openai_chat", "model": "test"}
+                    result = await probe_connection(kind, route, "fixture-secret", client_factory=lambda _routes:
+                                                    httpx.AsyncClient(transport=httpx.MockTransport(handle)))
+                    self.assertTrue(result["ok"])
+                    self.assertEqual(seen, [(base_url + path, title)])
+
     async def test_ollama_probe_uses_the_model_client_timeout_including_on_retry(self):
         route = {"provider": "ollama", "base_url": "http://ollama.local:11434/v1",
                  "api_type": "openai_responses", "model": "gpt-oss:120b"}

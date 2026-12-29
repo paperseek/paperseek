@@ -51,7 +51,7 @@ Deploy the Community edition locally or on your own server with your preferred L
 - **Natural-language query planning:** Describe the subject, method, population, or research gap in English or Chinese. PaperSeek generates source-specific queries and refines them across multiple rounds using retrieval feedback.
 - **Observable execution:** Inspect every query iteration, hit count, citation-expansion step, and scoring batch in real time or later from saved local history.
 - **Twelve scholarly databases:** Search OpenAlex, arXiv, Crossref, DataCite, Semantic Scholar, PubMed, Google Scholar (via Serper), top computer-science conferences (PaperHub + OpenReview), Web of Science Starter, Wanfang Data, NSSD, and Chinese Medical Journals.
-- **Broad model compatibility:** Built-in presets support OpenAI, Anthropic, Google Gemini, DeepSeek, OpenRouter, DashScope, SiliconFlow, Moonshot, Zhipu, NVIDIA NIM, local Ollama, and any OpenAI-compatible endpoint.
+- **Broad model compatibility:** Built-in presets support OpenAI, Anthropic, Google Gemini, DeepSeek, OpenRouter, TrustedRouter, DashScope, SiliconFlow, Moonshot, Zhipu, NVIDIA NIM, local Ollama, and any OpenAI-compatible endpoint.
 - **Venue rankings, conference acceptance, and open-access links:** Results annotate CAS tiers, JCR quartiles and Impact Factor, CCF classes, PKU Core / CSSCI Chinese core journals, and Oral / Spotlight / Poster conference status, with optional Unpaywall open-access PDF lookup.
 - **Reference-manager exports:** Filter and export full or selected results as BibTeX, RIS, CSV, or JSON for Zotero, EndNote, JabRef, or downstream analysis pipelines.
 
@@ -157,7 +157,7 @@ The main **LLM connection** handles query planning, relevance scoring, and revie
 
 | Protocol | Configuration value | Compatible providers |
 | --- | --- | --- |
-| OpenAI-compatible Chat Completions | `openai_chat` | DeepSeek, OpenRouter, Google Gemini (OpenAI endpoint), DashScope, SiliconFlow, Moonshot, Zhipu, NVIDIA NIM, local Ollama / vLLM |
+| OpenAI-compatible Chat Completions | `openai_chat` | DeepSeek, OpenRouter, TrustedRouter, Google Gemini (OpenAI endpoint), DashScope, SiliconFlow, Moonshot, Zhipu, NVIDIA NIM, local Ollama / vLLM |
 | OpenAI Responses | `openai_responses` | OpenAI official `/v1/responses` endpoint |
 | Anthropic Messages | `anthropic_messages` | Anthropic Claude official API and compatible endpoints |
 
