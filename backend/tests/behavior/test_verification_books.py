@@ -102,6 +102,31 @@ class BookVerification(unittest.IsolatedAsyncioTestCase):
                          CITATION + " DOI:10.1234/abc", CITATION.replace("Press", "House")]:
             self.assertEqual((await self.check({GOOGLE: google()}, citation)).verdict, "inconclusive")
 
+    async def test_isbn_conflicts_even_when_the_citation_omits_edition(self):
+        citation = CITATION.replace("2nd ed. ", "")
+        for edition in ("Second edition", "2nd ed.", "第2版", "3rd ed.", ""):
+            with self.subTest(edition=edition):
+                data = {"@type": "Book", "name": "Governing the Commons", "author": {"name": "Elinor Ostrom"},
+                        "publisher": {"name": "Cambridge University Press"}, "datePublished": "1990",
+                        "isbn": "0521405998", "bookEdition": edition}
+                page = '<script type="application/ld+json">' + json.dumps(data) + "</script>"
+                result = await self.check({WORLDCAT: page, GOOGLE: google()}, citation)
+                if edition == "3rd ed.":
+                    self.assertEqual(result.verdict, "inconclusive")
+                    self.assertIn("book_edition_conflict", result.issues)
+                    self.assertEqual({item.edition for item in result.candidates}, {"2", edition})
+                else:
+                    self.assertEqual(result.verdict, "verified")
+
+    async def test_catalogue_title_and_edition_must_agree(self):
+        for citation in (CITATION, CITATION.replace("2nd ed. ", "")):
+            for ordinal, expected in (("second", "verified"), ("third", "inconclusive")):
+                page = google().replace("Commons<br>", f"Commons, {ordinal} edition<br>")
+                result = await self.check({GOOGLE: page}, citation)
+                self.assertEqual(result.verdict, expected)
+                if expected == "inconclusive":
+                    self.assertIn("book_edition_conflict", result.issues)
+
     async def test_worldcat_and_open_library(self):
         data = {"@type": "Book", "name": "Governing the Commons", "author": {"name": "Elinor Ostrom"},
                 "publisher": {"name": "Cambridge University Press"}, "datePublished": "1990", "isbn": "0521405998",

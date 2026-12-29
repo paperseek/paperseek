@@ -250,6 +250,17 @@ async def _read(client, url, ref, pages):
     return _compare(ref, url, record) if record else None
 
 
+def _conflicting_editions(records: list[Evidence]) -> bool:
+    # A title suffix and a catalogue field can disagree even within one record.
+    editions = {_edition(item.edition) for item in records if item.edition}
+    for item in records:
+        if suffix := TITLE_EDITION.match(item.title):
+            editions.add(_edition(suffix["ed"]))
+    return (len(editions) > 1
+            or len({_publisher(item.publisher) for item in records if item.publisher}) > 1
+            or len({item.year for item in records if item.year}) > 1)
+
+
 async def check_editions(previous, evidence, client, pages):
     ref = previous.reference
     links = {}
@@ -275,9 +286,7 @@ async def check_editions(previous, evidence, client, pages):
         best = candidates[0]
         update["candidates"] = [*candidates, *previous.candidates][:3]
         tied = [item for item in candidates if "isbn" in item.matches]
-        if any(len({(_publisher(value) if field == "publisher" else normalized(value))
-                    for item in tied if (value := getattr(item, field))}) > 1
-               for field in ("publisher", "year")):
+        if _conflicting_editions(tied or [best]):
             return previous.model_copy(update={**update, "verdict": "inconclusive", "issues": ["book_edition_conflict"]})
         if (not ref.uncertain and not best.differences and not best.missing and {"title", "authors"} <= set(best.matches)
                 and not any(item.differences for item in tied)

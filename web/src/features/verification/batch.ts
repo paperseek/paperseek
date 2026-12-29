@@ -83,7 +83,7 @@ function bibVerbatim(value: string): string {
   return value.replace(/[{}\s]/g, "");
 }
 
-function formatBibAuthors(raw: string): string {
+function formatBibAuthors(raw: string, packedInitials: boolean): string {
   const normalized = raw.replace(/\s+/g, " ").trim();
   const cleaned = normalized.replace(/(?:[,，;；、]\s*|\s+)(?:等|et al\.?)$/i, "");
   if (!cleaned) return "";
@@ -94,7 +94,9 @@ function formatBibAuthors(raw: string): string {
   });
   const authors = names.map(name => {
     const match = name.match(/^([^,，]+?)\s+((?:[A-Z]\.?\s*){1,4})$/);
-    if (!match) return name;
+    // Crossref can supply a capitalized family name ("Wei WANG"). Only expand
+    // undelimited initials when the source is known to put the family name first.
+    if (!match || (!packedInitials && /^[A-Z]{2,4}$/.test(match[2]))) return name;
     return match[1] + ", " + [...match[2].replace(/[.\s]/g, "")].map(letter => letter + ".").join(" ");
   });
   if (cleaned !== normalized) authors.push("others");
@@ -108,7 +110,7 @@ function formatBibPages(raw: string): string {
 }
 
 function makeBibKey(authors: string, year: string, title: string, rowNumber: number, used: Set<string>): string {
-  const firstAuthor = formatBibAuthors(authors).split(" and ")[0] || "";
+  const firstAuthor = authors.split(" and ")[0] || "";
   const family = firstAuthor.includes(",")
     ? firstAuthor.split(",")[0]
     : (firstAuthor.trim().split(/\s+/).pop() || "");
@@ -153,7 +155,11 @@ export function toBibtex(rows: Row[], verifiedOnly: boolean): string {
     };
 
     const title = pick("title") || (!verified ? ref.raw : "");
-    const authors = pick("authors");
+    const fromRecord = top?.authors && !top.missing?.includes("authors");
+    const packedInitials = fromRecord
+      ? (top.field_sources?.authors || top.source) === "pubmed"
+      : ref.style === "vancouver" || ref.style === "ama";
+    const authors = formatBibAuthors(pick("authors"), packedInitials);
     const year = pick("year");
     const venue = pick("venue");
     const volume = pick("volume");
@@ -186,7 +192,7 @@ export function toBibtex(rows: Row[], verifiedOnly: boolean): string {
 
     const recordFields: Array<[string, string]> = [
       ["title", title],
-      ["author", formatBibAuthors(authors)],
+      ["author", authors],
       ["year", year],
       [venueField, isPreprint || book ? "" : venue],
       ["publisher", book ? pick("publisher") : ""],

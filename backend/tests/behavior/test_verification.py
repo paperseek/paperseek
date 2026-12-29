@@ -366,6 +366,7 @@ class VerificationTests(unittest.IsolatedAsyncioTestCase):
         for author, cited, field in (
             ("Xu H", venue, ""), ("Xu H R", venue, ""), ("Xu HR", venue, ""),
             ("Helen Xu", venue, "authors"), ("Xu Helen", venue, "authors"),
+            ("Xu H R X", venue, "authors"), ("Xu HELEN", venue, "authors"),
             ("Xu H J", venue, "authors"), ("Xu HJ", venue, "authors"),
             ("Xu H", venue.replace("34th", "33rd"), "venue"),
         ):
@@ -384,6 +385,7 @@ class VerificationTests(unittest.IsolatedAsyncioTestCase):
             ("Mingfeng Hong", "Ming-Feng Hong", True),
             ("Ming-Feng Hong", "Hong, Mingfeng", True),
             ("Mingfeng Hong", "Hong, M.-F.", True),
+            ("Mingfeng Hong", "Hong, M.-X.", False),
             ("Mingfeng Hong", "Ming-Hao Hong", False),
         ):
             rec = paper(author=actual_name).model_copy(
@@ -395,6 +397,34 @@ class VerificationTests(unittest.IsolatedAsyncioTestCase):
             else:
                 self.assertIn(res.verdict, {"metadata_mismatch", "inconclusive"})
                 self.assertIn("authors", res.candidates[0].differences)
+
+    async def test_uppercase_given_names_and_extra_initials_are_not_prefix_matches(self):
+        for supplied, actual, expected in (
+            ("LeCun, YANN", "Yann LeCun", "verified"),
+            ("LeCun, Y.", "Yann LeCun", "verified"),
+            ("LeCun, Yves", "Yann LeCun", "metadata_mismatch"),
+            ("LeCun, YVES", "Yann LeCun", "metadata_mismatch"),
+            ("LeCun, Y. X.", "Yann LeCun", "metadata_mismatch"),
+            ("Smith, John", "JACK SMITH", "metadata_mismatch"),
+            ("Smith, John Michael", "John Smith", "metadata_mismatch"),
+        ):
+            with self.subTest(supplied=supplied, actual=actual):
+                raw = f"@article{{x,author={{{supplied}}},title={{{TITLE}}},year={{2020}},doi={{{DOI}}}}}"
+                ref = preview(raw.encode(), "bibtex").references[0]
+                result = await verify(ref, AsyncMock(return_value=[paper(author=actual)]))
+                self.assertEqual(result.verdict, expected)
+                if expected == "metadata_mismatch":
+                    self.assertIn("authors", result.candidates[0].differences)
+
+    async def test_pubmed_packed_initials_support_full_names(self):
+        record = PubMedSource._to_record("42", {
+            "title": TITLE, "authors": [{"name": "Smith JR"}], "pubdate": "2020",
+        }, "")
+        for name, expected in (("John Robert", "verified"), ("John Peter", "metadata_mismatch")):
+            ref = Reference(row=1, raw="x", style="structured", title=TITLE, pmid="42",
+                            authors="Smith, " + name, year="2020")
+            result = await verify(ref, AsyncMock(return_value=[record]))
+            self.assertEqual(result.verdict, expected)
 
     async def test_order_takes_precedence_over_matching_initials(self):
         ref = parse_line(APA + " " + DOI, 1).model_copy(update={"authors": "Jane Smith; John Smith"})

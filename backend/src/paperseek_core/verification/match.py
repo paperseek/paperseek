@@ -88,12 +88,13 @@ def _partial_authors(record: PaperRecord, authors: list[str]) -> bool:
     return False
 
 
+def _family_initials(name: str, separator: str = ", ") -> str:
+    # Only family-first formats establish that a final uppercase word is packed initials.
+    return re.sub(r"\s+([A-Z]{1,4})$", lambda m: separator + " ".join(m[1]), name)
+
+
 def _given_names(value: str) -> list[str]:
-    # Vancouver initials can be packed into one word ("Smith JR").
-    parts = re.findall(r"[^\W_]+", value)
-    if len(parts) == 1 and re.fullmatch(r"[A-Z]{2,4}", parts[0]):
-        parts = list(parts[0])
-    return [normalized(part) for part in parts]
+    return [normalized(part) for part in re.findall(r"[^\W_]+", value)]
 
 
 def _name_match(supplied: str, actual: str) -> Literal["same", "conflict", "wording"]:
@@ -120,6 +121,9 @@ def _name_match(supplied: str, actual: str) -> Literal["same", "conflict", "word
         return "wording"
     if given != actual:
         left, right = _given_names(names), _given_names(given)
+        # A hyphenated initial pair can abbreviate a joined name (M.-F. for Mingfeng).
+        if len(left) == 2 and len(right) == 1 and "-" in names and len(left[0]) == len(left[1]) == 1:
+            return "same" if right[0].startswith(left[0]) and left[1] in right[0][1:] else "conflict"
         i = j = 0
         while i < len(left) and j < len(right):
             if left[i] == right[j] or (min(len(left[i]), len(right[j])) == 1 and left[i][:1] == right[j][:1]):
@@ -130,6 +134,9 @@ def _name_match(supplied: str, actual: str) -> Literal["same", "conflict", "word
                 i, j = i + 1, j + 2
             else:
                 return "conflict"
+        # Citations may omit middle names, but every supplied part needs evidence.
+        if i < len(left):
+            return "conflict"
     return "same"
 
 
@@ -151,7 +158,7 @@ def _author_match(cited: str, authors: list[str], style: str) -> Literal["same",
         else:
             names = [sub for part in trimmed for sub in re.split(r"[,;、]", part)]
     elif style in {"vancouver", "ama"}:
-        names = [re.sub(r"\s+([A-Z]{1,4})$", r", \1", part.strip()) for part in cited.split(",")]
+        names = cited.split(",")
     elif re.match(r"(?:[^\W\d_]\.[\s-]*)+[^\W\d_]{2,}", names[0].strip()):
         # IEEE puts initials first for every author: "Y. LeCun, Y. Bengio, and G. Hinton".
         names = [part for name in names for part in name.split(",")]
@@ -159,6 +166,9 @@ def _author_match(cited: str, authors: list[str], style: str) -> Literal["same",
         parts = names[0].split(",")
         names = [",".join(parts[:2]), *parts[2:], *names[1:]]
     names = [name.strip(" .,") for name in names if name.strip(" .,")]
+    if style in {"gb", "vancouver", "ama"}:
+        separator = " " if style == "gb" else ", "
+        names = [_family_initials(name, separator) if "," not in name else name for name in names]
     if not names or len(names) > len(authors) or (not shortened and len(names) != len(authors)):
         return "conflict"
     exact = {normalized(name) for name in authors}
@@ -332,7 +342,7 @@ def compare(ref: Reference, record: PaperRecord, source: str, via: FieldName) ->
                 missing.append(name)
                 continue
             # PubMed lists each author as family name and initials: "LeCun Y".
-            listed = [re.sub(r"\s+([A-Z]{1,3})$", r", \1", author) for author in authors] if source == "pubmed" else authors
+            listed = [_family_initials(author) for author in authors] if source == "pubmed" else authors
             result = _author_match(cited, listed, ref.style)
             same = result == "same"
             author_wording = result == "wording"

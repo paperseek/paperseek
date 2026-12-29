@@ -564,11 +564,38 @@ test("long journal author lists survive the verified BibTeX export", async ({ pa
   expect(bib).toContain(authors.join(" and "));
 });
 
+test("verified BibTeX distinguishes uppercase surnames from PubMed initials", async ({ page }) => {
+  await open(page, "/verification");
+  const names = [
+    { authors: "Wei WANG; Mei LI; Wei Wang", source: "crossref" },
+    { authors: "Smith JR", source: "pubmed" },
+    { authors: "Wei WANG", source: "pubmed", field_sources: { authors: "crossref" } },
+    { authors: "Smith JR", source: "crossref", field_sources: { authors: "pubmed" } },
+  ];
+  const references = names.map((_, index) => ({ row: index + 1, raw: "Study " + index, title: "Study " + index }));
+  await page.route("**/verification/preview?*", route => route.fulfill({ json: { references, columns: [], sheets: [] } }));
+  await mockJob(page, () => ({ rows: references.map((citation, index) => ({ citation, result: {
+    reference: citation, verdict: "verified", model: "off", issues: [], checks: [],
+    candidates: [{ ...names[index], title: citation.title, year: "2025", via: "doi", differences: [] }],
+  } })) }));
+  await page.locator("textarea").fill(references.map(row => row.raw).join("\n"));
+  await page.getByRole("button", { name: "预览引文" }).click();
+  await page.getByRole("button", { name: "开始核验" }).click();
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "导出" }).click();
+  await page.getByRole("menuitem", { name: /BibTeX（仅已核实）/ }).click();
+  const bib = await readFile(await (await download).path(), "utf8");
+  expect([...bib.matchAll(/author = \{([^}]+)\}/g)].map(match => match[1])).toEqual([
+    "Wei WANG and Mei LI and Wei Wang", "Smith, J. R.", "Wei WANG", "Smith, J. R.",
+  ]);
+  expect(bib).toContain("@misc{wang2025study,");
+});
+
 test("all-entry BibTeX preserves initialled, truncated and already inverted names", async ({ page }) => {
   await open(page, "/verification");
   const references = [
     "Mindel V, Mathiassen L, Rai A", "von Hippel E, von Krogh G", "戎珂,柳卸林,魏江,等",
-    "Cohen W M, Levinthal D A, et al.", "Smith, John", "Wang, J.; Li, X.",
+    "Cohen W M, Levinthal D A, et al.", "Smith, John", "Wang, J.; Li, X.", "Wei WANG",
   ].map((authors, index) => ({ row: index + 1, authors, raw: authors, title: "Study " + index }));
   await page.route("**/verification/preview?*", route => route.fulfill({ json: { references, columns: [], sheets: [] } }));
   await mockJob(page, () => ({ rows: references.map(citation => ({ citation, result: {
@@ -584,6 +611,6 @@ test("all-entry BibTeX preserves initialled, truncated and already inverted name
   expect([...bib.matchAll(/author = \{([^}]+)\}/g)].map(match => match[1])).toEqual([
     "Mindel, V. and Mathiassen, L. and Rai, A.", "von Hippel, E. and von Krogh, G.",
     "戎珂 and 柳卸林 and 魏江 and others", "Cohen, W. M. and Levinthal, D. A. and others",
-    "Smith, John", "Wang, J. and Li, X.",
+    "Smith, John", "Wang, J. and Li, X.", "Wei WANG",
   ]);
 });
