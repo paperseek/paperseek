@@ -8,6 +8,7 @@ from urllib.parse import SplitResult, urlsplit
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from paperseek_core.key_pool import normalize_api_keys, split_api_keys
 from paperseek_core.verification.web import SEARCH_PROTOCOLS, SEARCH_ROUTES
 from paperseek_app.configuration import (
     DECISION_ROUTE_DEFAULTS,
@@ -306,7 +307,8 @@ def normalize_route(kind: str, provider: str, api_type: str, base_url: str, mode
 
 def key_hint(key: str) -> str:
     """Last four characters of a key long enough not to reveal it."""
-    return key[-4:] if len(key) >= 8 else ""
+    keys = split_api_keys(key)
+    return keys[-1][-4:] if keys and len(keys[-1]) >= 8 else ""
 
 
 def requires_key(kind: str, provider: str, model: str = "") -> bool:
@@ -331,7 +333,7 @@ def connection_value(request: ConnectionInput, retained: str = "") -> str:
         return retained
     if "\x00" in request.api_key:
         raise SettingsError("connection_key_required")
-    return request.api_key.strip()
+    return normalize_api_keys(request.api_key)
 
 
 DUAL_SITE_ENDPOINTS: dict[str, dict[str, dict[str, str]]] = {

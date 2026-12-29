@@ -62,7 +62,7 @@ PaperSeek 集成了 **12 个中英文学术数据库**。不同数据源在学�
   - [Serper 账户（用于 Google Scholar）](https://serper.dev/)
   - [Clarivate Web of Science Starter 申请](https://developer.clarivate.com/apis/wos-starter)
   - [万方数据 AppKey 申请](https://ai.wfdata.com/skills/api)
-- **多密钥自动轮询**：**OpenAlex** 与 **Google Scholar（Serper）** 支持填写以逗号、分号或空白分隔的多个密钥，请求时自动轮换起始密钥。
+- **多密钥轮询**适用于所有可配置 API Key 的数据源。可直接粘贴多行密钥，或用逗号、分号或空白分隔。系统按首次出现的顺序去重，依次轮换每次请求的起始密钥。
 
 ## 零结果自动重试、共享节流与网络代理
 

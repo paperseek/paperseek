@@ -11,6 +11,7 @@ import UiSheet from "../../components/UiSheet.vue";
 import { toast } from "../../components/toast";
 import { useLocale } from "../../locales";
 import { useUi, useUiError } from "../../locales/ui";
+import { pasteApiKeys } from "./key-paste";
 import { useDates } from "../workspace/format";
 import { loadSettings, settingsApi, sourceSetting, workspaceSettings, type Probe } from "./store";
 
@@ -211,9 +212,10 @@ async function testSheet() {
       <div v-if="editing.credential" class="field">
         <label class="label" for="source-key">{{ editing.credential.input_label || u("apiKey") }} <span class="muted" style="font-weight: 400">· {{ sourceSetting(editing.id)?.access === "personal" ? u("personalKey") : u(`req_${editing.api_key}` as "req_optional") }}</span></label>
         <div class="ig">
-          <input id="source-key" v-model="form.api_key" :type="showKey ? 'text' : 'password'" spellcheck="false" :placeholder="sourceSetting(editing.id)?.key_origin === 'settings' && !form.clear ? '••••••••' : ''" :disabled="form.clear" />
+          <input id="source-key" v-model="form.api_key" @paste="pasteApiKeys" :type="showKey ? 'text' : 'password'" spellcheck="false" :placeholder="sourceSetting(editing.id)?.key_origin === 'settings' && !form.clear ? '••••••••' : ''" :disabled="form.clear" />
           <button class="btn btn-ghost btn-icon btn-xs" type="button" :aria-label="u(showKey ? 'hideKey' : 'showKey')" style="margin-right: 4px" @click="showKey = !showKey"><Icon :name="showKey ? 'eye-off' : 'eye'" /></button>
         </div>
+        <p class="help">{{ u("apiKeyPool") }}</p>
         <p class="help">
           <template v-if="sourceSetting(editing.id)?.key_origin === 'settings'">{{ form.clear ? u("clearKeyPending") : u("apiKeyKeep") }} · <button type="button" class="link" @click="form.clear = !form.clear">{{ form.clear ? u("cancel") : u("clearKey") }}</button> · </template>
           <a class="link" :href="editing.credential.guidance_url" target="_blank" rel="noopener">{{ u("getKey") }}</a>

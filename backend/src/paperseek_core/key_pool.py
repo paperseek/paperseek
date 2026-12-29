@@ -2,7 +2,19 @@ from __future__ import annotations
 
 import re
 from collections import deque
+from collections.abc import Iterator
+from functools import lru_cache
+from hashlib import sha256
+from itertools import count
 from threading import Lock
+
+_lock = Lock()
+
+
+@lru_cache(maxsize=1024)
+def _cursor(identity: bytes) -> Iterator[int]:
+    # Share a turn number across short-lived clients without caching plaintext keys.
+    return count()
 
 
 def split_api_keys(value: str) -> tuple[str, ...]:
@@ -15,11 +27,16 @@ def split_api_keys(value: str) -> tuple[str, ...]:
     )
 
 
+def normalize_api_keys(value: str) -> str:
+    return ",".join(split_api_keys(value))
+
+
 class ApiKeyPool:
-    def __init__(self, value: str) -> None:
+    def __init__(self, value: str, *, scope: str = "") -> None:
         self.keys = split_api_keys(value)
-        self._next_index = 0
-        self._lock = Lock()
+        self._local = count()
+        self._identity = (sha256("\0".join((scope, *self.keys)).encode()).digest()
+                          if scope and len(self.keys) > 1 else None)
 
     @property
     def available(self) -> bool:
@@ -29,10 +46,14 @@ class ApiKeyPool:
         if not self.keys:
             return ("",)
         count = min(max(1, int(max_attempts)), len(self.keys))
-        with self._lock:
-            start = self._next_index
-            self._next_index = (self._next_index + 1) % len(self.keys)
+        with _lock:
+            cursor = _cursor(self._identity) if self._identity else self._local
+            start = next(cursor) % len(self.keys)
         return tuple(self.keys[(start + offset) % len(self.keys)] for offset in range(count))
+
+
+def next_api_key(value: str, scope: str) -> str:
+    return ApiKeyPool(value, scope=scope).attempts(max_attempts=1)[0]
 
 
 class RequestKeys:
@@ -52,4 +73,4 @@ class RequestKeys:
         return bool(self._keys)
 
 
-__all__ = ["ApiKeyPool", "RequestKeys", "split_api_keys"]
+__all__ = ["ApiKeyPool", "RequestKeys", "next_api_key", "normalize_api_keys", "split_api_keys"]

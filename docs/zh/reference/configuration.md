@@ -19,10 +19,10 @@ Docker Compose 或服务器部署可复制仓库根目录的 [.env.example](http
 | `PAPERSEEK_LLM_BASE_URL` | 如 `https://api.deepseek.com` | 标准 `http(s)://` API 根地址（不附加 `/chat/completions`，且不含查询参数或认证信息） |
 | `PAPERSEEK_LLM_MODEL` | 如 `deepseek-chat` | 对应服务商支持的模型 ID |
 | `PAPERSEEK_LLM_API_KEY` | *（本地无鉴权 Ollama 留空）* | 默认主模型的 API 密钥 |
-| `PAPERSEEK_OPENALEX_API_KEY` | *（可选，建议配置）* | OpenAlex API Key，支持配置多个密钥轮询 |
+| `PAPERSEEK_OPENALEX_API_KEY` | *（可选，建议配置）* | OpenAlex API Key |
 | `PAPERSEEK_SEMANTIC_SCHOLAR_API_KEY` | *（可选）* | Semantic Scholar API Key |
 | `PAPERSEEK_PUBMED_API_KEY` | *（可选）* | NCBI PubMed E-utilities API Key |
-| `PAPERSEEK_GOOGLE_SCHOLAR_API_KEY` | *（检索 Scholar 必填）* | Serper API Key，支持配置多个密钥轮询 |
+| `PAPERSEEK_GOOGLE_SCHOLAR_API_KEY` | *（检索 Scholar 必填）* | Serper API Key |
 | `PAPERSEEK_WOS_API_KEY` | *（检索 WoS 必填）* | Clarivate Web of Science Starter API Key |
 | `PAPERSEEK_WOS_DB` | `WOS` | Web of Science 数据库代码 |
 | `PAPERSEEK_WANFANG_API_KEY` | *（检索万方必填）* | 万方数据 AppKey |
@@ -60,9 +60,11 @@ paperseek serve
 ```
 :::
 
-### OpenAlex 与 Serper 多密钥轮询
+### API 密钥轮询
 
-`PAPERSEEK_OPENALEX_API_KEY` 与 `PAPERSEEK_GOOGLE_SCHOLAR_API_KEY`（以及 Web 界面对应密钥框）支持填写以逗号、分号或空白分隔的多个不同 API Key。系统在请求时自动轮换起始密钥，并将鉴权错误（HTTP 401/403）与临时限流（HTTP 429）分别处理。
+模型、联网搜索和数据源的 API Key 输入框都支持多把密钥。可直接粘贴多行，也可在输入框或环境变量中用逗号、分号或空白分隔。只将同一服务、同一访问权限的密钥放在一起。保存新内容会替换原有密钥组。
+
+系统按首次出现的顺序去重，依次轮换每次请求的起始密钥。各进程独立计数，重启后从头开始。配置多把密钥不会增加重试次数。
 
 ### 网络代理 {#网络代理}
 

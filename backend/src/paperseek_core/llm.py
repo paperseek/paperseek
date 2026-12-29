@@ -29,7 +29,7 @@ class HttpLLMAdapter:
         self.api_type = api_type
         self.base_url = base_url.rstrip("/")
         self.model = model
-        self.api_keys = ApiKeyPool(api_key)
+        self.api_keys = ApiKeyPool(api_key, scope="llm:" + self.base_url)
         self.require_api_key = require_api_key
 
     async def chat_json(

@@ -99,7 +99,14 @@ test("data sources show key requirement and status; configuring a required key m
   await expect(wos).toContainText("不可用");
   await wos.getByRole("button", { name: "配置密钥" }).click();
   const sheet = page.getByRole("dialog", { name: /配置 Web of Science Starter/ });
-  await sheet.locator("#source-key").fill("wos-test-key");
+  const input = sheet.locator("#source-key");
+  await input.evaluate((el) => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData("text/plain", "wos-one\r\nwos-two");
+    el.dispatchEvent(new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }));
+  });
+  await expect(input).toHaveValue("wos-one,wos-two");
+  await input.fill("wos-test-key");
   await sheet.getByLabel("WoS 数据库").fill("WOK");
   await sheet.getByRole("button", { name: "保存" }).click();
   await expect(sheet).toBeHidden();

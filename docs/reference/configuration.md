@@ -19,10 +19,10 @@ The repository's [.env.example](https://github.com/paperseek/paperseek/blob/main
 | `PAPERSEEK_LLM_BASE_URL` | e.g. `https://api.deepseek.com` | HTTP(S) API root URL (without `/chat/completions`, query parameters, or embedded credentials) |
 | `PAPERSEEK_LLM_MODEL` | e.g. `deepseek-chat` | Model ID supported by the configured provider |
 | `PAPERSEEK_LLM_API_KEY` | *(empty for local Ollama)* | API key for the default LLM connection |
-| `PAPERSEEK_OPENALEX_API_KEY` | *(optional)* | OpenAlex API key or comma/whitespace-separated key pool |
+| `PAPERSEEK_OPENALEX_API_KEY` | *(optional)* | OpenAlex API key |
 | `PAPERSEEK_SEMANTIC_SCHOLAR_API_KEY` | *(optional)* | Semantic Scholar API key |
 | `PAPERSEEK_PUBMED_API_KEY` | *(optional)* | NCBI E-utilities API key |
-| `PAPERSEEK_GOOGLE_SCHOLAR_API_KEY` | *(required for Scholar)* | Serper API key or comma/whitespace-separated key pool |
+| `PAPERSEEK_GOOGLE_SCHOLAR_API_KEY` | *(required for Scholar)* | Serper API key |
 | `PAPERSEEK_WOS_API_KEY` | *(required for WoS)* | Clarivate Web of Science Starter API key |
 | `PAPERSEEK_WOS_DB` | `WOS` | Web of Science database code |
 | `PAPERSEEK_WANFANG_API_KEY` | *(required for Wanfang)* | Wanfang Data AppKey |
@@ -60,9 +60,11 @@ paperseek serve
 ```
 :::
 
-### Key pools for OpenAlex and Google Scholar (Serper)
+### API key rotation
 
-`PAPERSEEK_OPENALEX_API_KEY` and `PAPERSEEK_GOOGLE_SCHOLAR_API_KEY` (as well as their Web UI key inputs) accept multiple distinct keys separated by commas, semicolons, or whitespace. PaperSeek rotates the starting key across requests and handles authentication errors (HTTP 401/403) separately from transient rate limits (HTTP 429).
+Model, search and data source API keys accept multiple values. Paste one key per line, or separate them with commas, semicolons or whitespace in the form or environment variable. Group only keys with equivalent access to the same service. Saving new keys replaces the entire group.
+
+PaperSeek removes duplicates in order and rotates the starting key for each request. Each process keeps its own position and starts over after a restart. Adding keys does not increase the retry budget.
 
 ### Network proxy {#network-proxy}
 

@@ -6,6 +6,7 @@ from collections.abc import Callable
 import httpx
 
 from paperseek_app.settings import SettingsError
+from paperseek_core.key_pool import next_api_key
 from paperseek_core.query_compiler import CHINESE_QUERY_SOURCES
 from paperseek_core.decision_client import decision_request
 from paperseek_core.retrieval_clients import embedding_request, rerank_request
@@ -44,6 +45,7 @@ async def list_models(client: httpx.AsyncClient, kind: str, route: dict, key: st
     """Read a compatible provider catalog only when the user requests it."""
     provider = route["provider"]
     base = route["base_url"].rstrip("/")
+    key = next_api_key(key, "catalog:" + base)
     headers = {"Authorization": f"Bearer {key}"} if key else {}
     path = "/models"
     if provider == "anthropic":
@@ -81,6 +83,7 @@ async def probe_connection(
             return {"ok": False, "latency_ms": int((time.perf_counter() - started) * 1000), "code": _probe_code(exc)}
         return {"ok": True, "latency_ms": int((time.perf_counter() - started) * 1000), "code": ""}
     base = route["base_url"].rstrip("/")
+    api_key = next_api_key(api_key, f"probe:{kind}:{base}")
     headers = {"Content-Type": "application/json", "Accept": "application/json"}
     if api_key:
         headers["Authorization"] = f"Bearer {api_key}"

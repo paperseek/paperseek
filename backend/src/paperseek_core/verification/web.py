@@ -12,6 +12,7 @@ from urllib.parse import parse_qs, quote, unquote, urlsplit
 import httpx
 from pydantic import PrivateAttr
 
+from paperseek_core.key_pool import next_api_key
 from paperseek_core.models import CoreModel, PaperAuthor, PaperIdentifiers, PaperNames, PaperRecord, PaperSource
 from .books import BOOK_DOMAINS, catalogue_url, check_editions, isbn13
 from .match import ModelReview, _author_match, _page_range, combine_doi, compare, normalized, strong_match
@@ -208,10 +209,11 @@ async def search(client: httpx.AsyncClient, route: dict, key: str, query: str, *
     protocol = model if provider == "custom" and model in SEARCH_PROTOCOLS else provider
     if provider == "deepseek" and not route.get("native_search"):
         model = "search"
-    headers = {"Authorization": "Bearer " + key} if key else {}
     domains = tuple(dict.fromkeys(filter(None, map(_host, domains)))) if restricted else ()
     if restricted and not domains:
         return WebEvidence(provider=provider, model=model, checked_at=datetime.now(UTC), calls=0, sources=[])
+    key = next_api_key(key, f"search:{provider}:{base}")
+    headers = {"Authorization": "Bearer " + key} if key else {}
     calls = 1
     try:
         if protocol == "brave":

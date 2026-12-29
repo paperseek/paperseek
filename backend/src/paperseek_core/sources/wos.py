@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import Any
 from urllib.parse import quote
 
+from paperseek_core.key_pool import next_api_key
 from paperseek_core.models import PaperAuthor, PaperCitation, PaperIdentifiers, PaperKeywords, PaperLinks, PaperNames, PaperRecord, PaperSource
 from paperseek_core.sources.contracts import SourceCapabilities, SourceError, SourceSearchMetadata, SourceSearchRequest, SourceSearchResult
 from paperseek_core.sources.http import AsyncHttpTransport
@@ -125,7 +126,7 @@ class WosSource:
             "GET",
             self.BASE_URL,
             params={"q": query, "db": self.db, "limit": limit, "sortField": self.sort_field_for_lane(request.lane)},
-            headers={"Accept": "application/json", "User-Agent": "paperseek-wos-client/0.3", "X-ApiKey": self.api_key},
+            headers={"Accept": "application/json", "User-Agent": "paperseek-wos-client/0.3", "X-ApiKey": next_api_key(self.api_key, self.name)},
             timeout=45.0,
             query=query,
         )
@@ -152,7 +153,7 @@ class WosSource:
             "GET",
             url,
             params=params,
-            headers={"Accept": "application/json", "User-Agent": "paperseek-wos-client/0.3", "X-ApiKey": self.api_key},
+            headers={"Accept": "application/json", "User-Agent": "paperseek-wos-client/0.3", "X-ApiKey": next_api_key(self.api_key, self.name)},
             timeout=45.0,
             query=normalized_uid,
         )
