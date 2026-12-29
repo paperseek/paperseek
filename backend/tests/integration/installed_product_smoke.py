@@ -104,7 +104,7 @@ def main() -> None:
             )
 
     version = _run(executable, "version")
-    if version.returncode != 0 or version.stdout.strip() != "1.2.0rc1":
+    if version.returncode != 0 or version.stdout.strip() != "1.2.0rc2":
         raise AssertionError(version)
 
     doctor = _run(

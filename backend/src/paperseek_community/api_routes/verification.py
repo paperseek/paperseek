@@ -1,13 +1,13 @@
 from __future__ import annotations
 
-from contextlib import closing
+from contextlib import closing, nullcontext
 from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.concurrency import run_in_threadpool
 
 from paperseek_app.settings import requires_key, SettingsError
-from paperseek_app.verification import VerificationRequest, register_verification_routes, web_selection
+from paperseek_app.verification import VerificationRequest, register_verification_routes, verification_client, web_selection
 from paperseek_community.composition import build_source, deployment_source_key
 from paperseek_community.model_transport import create_http_client, is_loopback_model
 from paperseek_community.persistence.sqlite_verification import SQLiteVerificationStore
@@ -71,8 +71,11 @@ def register_community_verification(app: FastAPI, settings: CommunityDeploymentS
             if payload.use_model:
                 _, _, model_route, key, _ = await run_in_threadpool(
                     configuration, payload.model_copy(update={"supplement": False}))
-        async with create_http_client([route, model_route], proxy) as client:
-            transport = AsyncHttpTransport(client=client)
+        async with (
+            verification_client(lambda: create_http_client([], proxy), proxy) as scholarly,
+            create_http_client([route, model_route], proxy) if route or model_route else nullcontext() as client,
+        ):
+            transport = AsyncHttpTransport(client=scholarly)
 
             def source(name: str):
                 key, contacts = sources.get(name, ("", {}))
@@ -87,9 +90,10 @@ def register_community_verification(app: FastAPI, settings: CommunityDeploymentS
             ) if model_route else None
             if previous:
                 return await supplement(previous, client, route, model_key, create_lookup(source),
-                                        restricted=scope == "academic", use_model=payload.use_model, llm=llm)
+                                        restricted=scope == "academic", use_model=payload.use_model, llm=llm,
+                                        doi_client=scholarly, contact_email=settings.contact_email)
             return await verify(payload.reference, create_lookup(source), use_model=payload.use_model, llm=llm,
-                                doi_client=client)
+                                doi_client=scholarly, publisher_client=client)
 
     register_verification_routes(app, lambda: workspace, check, history,
                                  resolve_web=lambda _, original: search_route(original)[0],

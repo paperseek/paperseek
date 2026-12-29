@@ -32,7 +32,7 @@
     },
     "headers": {
       "Accept": "application/json",
-      "User-Agent": "paperseek/1.0 (mailto:fixture@example.org)"
+      "User-Agent": "paperseek/{version} (mailto:fixture@example.org)"
     },
     "timeout": 45
   },
@@ -48,7 +48,7 @@
     },
     "headers": {
       "Accept": "application/atom+xml",
-      "User-Agent": "paperseek/1.0"
+      "User-Agent": "paperseek/{version}"
     },
     "timeout": 45
   },

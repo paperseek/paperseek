@@ -16,6 +16,7 @@ from .parse import ARXIV, DOI, Reference, assist, doi_value
 VERIFICATION_BUDGET = 35.0
 MODEL_BUDGET = 15.0
 LOOKUP_TIMEOUT = 10.0
+SOURCE_TIMEOUTS = {"nssd": 15.0, "datacite": 20.0}
 Verdict = Literal["verified", "identifier_only", "metadata_mismatch", "identifier_conflict",
                   "suspected_not_found", "inconclusive", "parse_failed"]
 
@@ -156,7 +157,7 @@ async def verify(ref: Reference, lookup: Lookup, *, use_model: bool = False, llm
             checks.append(Check(source=source, via=via, status="budget_exhausted", count=0))
             return []
         try:
-            async with asyncio.timeout_at(min(deadline, loop.time() + LOOKUP_TIMEOUT)):
+            async with asyncio.timeout_at(min(deadline, loop.time() + SOURCE_TIMEOUTS.get(source, LOOKUP_TIMEOUT))):
                 hits = await lookup(source, via, query)
                 comparisons = [compare(ref, hit, source, via) for hit in hits]
         except MissingKey:

@@ -18,6 +18,7 @@ from fastapi.testclient import TestClient
 from fixtures.submission import settings
 from pydantic import TypeAdapter, ValidationError
 
+from paperseek_core import __version__
 from paperseek_app.configuration import RunConfigurationSnapshot
 from paperseek_app.services import RunSubmissionService
 from paperseek_app.submission import (
@@ -277,7 +278,7 @@ class SourceContactsContract(unittest.TestCase):
         self.assertEqual(requests[1].url.params["mailto"], CONTACTS["crossref_email"])
         self.assertEqual(requests[2].url.params["email"], CONTACTS["pubmed_email"])
         self.assertEqual(requests[2].url.params["tool"], CONTACTS["pubmed_tool"])
-        self.assertEqual(requests[3].headers["User-Agent"], "paperseek/1.0 (mailto:deployment@example.test)")
+        self.assertEqual(requests[3].headers["User-Agent"], f"paperseek/{__version__} (mailto:deployment@example.test)")
 
 
 def _settings(*, wos_db: str = "WOS") -> CommunityDeploymentSettings:

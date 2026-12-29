@@ -105,7 +105,7 @@ class NssdSource:
         response, self.last_response_info = await self.transport.request(
             self.name, "POST", self.BASE_URL, data=form, query=query,
             # Leave room within the verification budget for a second connection on transient failures.
-            timeout=httpx.Timeout(7, connect=2.5) if title_only else httpx.Timeout(45, connect=5),
+            timeout=httpx.Timeout(7, connect=4) if title_only else httpx.Timeout(45, connect=5),
             attempts=2 if title_only else 3,
             headers={"Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
                      "X-Requested-With": "XMLHttpRequest", "User-Agent": _USER_AGENT},

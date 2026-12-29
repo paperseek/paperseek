@@ -27,7 +27,7 @@ onMounted(() => void loadSettings(true));
 </script>
 
 <template>
-  <main class="page">
+  <main class="page settings-page">
     <nav class="tabs" role="tablist" :aria-label="u('settings')">
       <RouterLink v-for="id in sections" :key="id" class="tab" :class="{ active: section === id }"
         role="tab" :aria-selected="section === id" :to="'/settings/' + id">
@@ -62,8 +62,9 @@ onMounted(() => void loadSettings(true));
 </template>
 
 <style scoped>
+.settings-page { max-width: 1072px; margin-inline: auto; }
 .tabs { align-self: flex-start; }
-.general-settings { max-width: 880px; gap: 16px; }
+.general-settings { gap: 16px; }
 .preferences { padding-block: 6px; }
 .preferences :deep(.setrow .menu-root) { max-width: 216px; flex-shrink: 0; }
 @media (max-width: 640px) {

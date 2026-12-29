@@ -66,6 +66,10 @@ Clicking **Test connection** inside a data-source configuration dialog saves the
 
 ## Zero-hit retries, rate-limit pacing, and network proxies
 
+In Community, `PAPERSEEK_CONTACT_EMAIL` supplies contact information for Crossref, DataCite and Open Library. The Crossref email in Data sources takes precedence. Hosted users with their own keys can also set a Crossref email or leave it blank to use the site contact. Open Library identification is limited to that catalogue.
+
+Within each process, Crossref title and DOI lookups have separate rates and share a concurrency limit. A batch can verify four references at once. NSSD and DataCite each allow two in-flight requests and pause new requests after timeouts or service outages.
+
 - **Zero-hit query retries:** When a search returns zero papers, PaperSeek attempts up to two refined queries using database feedback (such as PubMed unrecognized-phrase diagnostics). Each retry is verified by the model to retain core concepts and required constraints; if no records match, execution finishes with an explanatory notice.
 - **Process-wide rate-limit pacing:** Concurrent tasks in one PaperSeek process share per-source request intervals and `Retry-After` cooldowns (for example, arXiv is paced to one request every 3 seconds across all active searches). If an auxiliary retrieval lane fails mid-run, previously retrieved candidates are retained with a warning.
 - **Network proxy:** When a database or GitHub ranking-table download is unreachable or IP-throttled on your network, configure an HTTP(S) proxy pool under **Settings → General → Network proxy** (or via `PAPERSEEK_PROXY_URLS`). Traffic routing can be scoped across model endpoints, IP-limited sources, and key-authenticated sources — see [Network proxy configuration](../reference/configuration.md#network-proxy).

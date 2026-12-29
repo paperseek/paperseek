@@ -425,3 +425,26 @@ test("custom search connections default to Tavily protocol and editing after tes
   await expect(editSheet).toBeHidden();
   expect(requestsTo(state, "POST", `/settings/connections/${ids.llm}/test`)).toHaveLength(1);
 });
+
+test("settings tabs share a centered 1024px column and shrink on narrow screens", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 928 });
+  await open(page, "/settings/general");
+  for (const tab of ["general", "models", "sources"]) {
+    await page.locator(`main.page .tabs a[href="/settings/${tab}"]`).click();
+    const content = page.locator(tab === "general" ? ".general-settings" : tab === "sources" ? "main .settings-table" : "main .card").first();
+    await expect(content).toBeVisible();
+    const bounds = await content.evaluate(el => {
+      const box = el.getBoundingClientRect();
+      const root = el.closest("main")!;
+      const area = root.parentElement!;
+      const left = box.left - area.getBoundingClientRect().left;
+      return [box.width, left - (area.clientWidth - box.width) / 2, root.querySelector(".tabs")!.getBoundingClientRect().left - box.left];
+    });
+    expect(bounds[0]).toBe(1024);
+    expect(Math.abs(bounds[1])).toBeLessThanOrEqual(1);
+    expect(bounds[2]).toBe(0);
+    await page.setViewportSize({ width: 390, height: 844 });
+    expect(await content.evaluate(el => el.getBoundingClientRect().right)).toBeLessThanOrEqual(390);
+    await page.setViewportSize({ width: 1920, height: 928 });
+  }
+});

@@ -9,6 +9,7 @@ from unittest.mock import patch
 
 import httpx
 
+from paperseek_core import __version__
 from paperseek_core.final_result import FinalResultAssembler
 from paperseek_core.models import PaperRecord
 from paperseek_core.sources import SourceError, SourceSearchRequest, rate_limit
@@ -101,6 +102,9 @@ class M2ProviderHttpContractTest(unittest.IsolatedAsyncioTestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.contracts = load_json("request_contracts.json")
+        for name in ("crossref", "arxiv"):
+            headers = cls.contracts[name]["headers"]
+            headers["User-Agent"] = headers["User-Agent"].format(version=__version__)
 
     def transport(self, routes: dict[str, Any]) -> tuple[AsyncHttpTransport, FakeAsyncClient]:
         # Independent provider fixtures must not inherit another fixture's 429.
@@ -537,7 +541,7 @@ class M2ProviderHttpContractTest(unittest.IsolatedAsyncioTestCase):
         await CrossrefSource(transport=transport).search(SourceSearchRequest(query="governance"))
         self.assertNotIn("mailto", client.calls[0]["params"])
         self.assertNotIn("sort", client.calls[0]["params"])
-        self.assertEqual(client.calls[0]["headers"]["User-Agent"], "paperseek/1.0")
+        self.assertEqual(client.calls[0]["headers"]["User-Agent"], f"paperseek/{__version__}")
 
         transport, client = self.transport(
             {SemanticScholarSource.BASE_URL: (200, b'{"total":0,"data":[]}', "application/json")}

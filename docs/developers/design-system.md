@@ -45,7 +45,7 @@ Paths are relative to `web/src/`.
 
 ## 02 Content widths, breakpoints and scrolling {#s02}
 
-Keep the same width and margins across tabs. Single-column forms for search, analysis, reviews and reference import have a maximum width of 760px including 24px padding on each side (712px content). Allow 920px for verification comparisons. Tables, charts and citation maps use the available panel width.
+Keep the same width and margins across tabs. Single-column forms for search, analysis, reviews and reference import have a maximum width of 760px including 24px padding on each side (712px content). Allow 920px for verification comparisons. Center all three settings tabs in the space beside the sidebar. Align the tabs, cards and tables to the same left edge, with up to 1024px of content and 24px of padding on each side. Other tables, charts and citation maps use the available panel width.
 
 | Condition | Behavior | Check at |
 | --- | --- | --- |

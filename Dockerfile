@@ -41,9 +41,9 @@ RUN uv build --wheel --out-dir /wheels
 FROM python:3.12.13-slim AS runtime
 
 LABEL org.opencontainers.image.title="PaperSeek Community" \
-      org.opencontainers.image.version="1.2.0-rc1" \
+      org.opencontainers.image.version="1.2.0-rc2" \
       org.opencontainers.image.source="https://github.com/paperseek/paperseek" \
-      org.opencontainers.image.ref.name="ghcr.io/paperseek/paperseek:1.2.0-rc1"
+      org.opencontainers.image.ref.name="ghcr.io/paperseek/paperseek:1.2.0-rc2"
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \

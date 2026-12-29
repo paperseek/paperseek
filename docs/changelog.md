@@ -4,7 +4,13 @@ outline: 2
 
 # Changelog
 
-Features, improvements, and upgrade notes, from the first demo to PaperSeek 1.2.0-rc1.
+Features, improvements, and upgrade notes, from the first demo to PaperSeek 1.2.0-rc2.
+
+## 1.2.0-rc2 {#v1-2-0-rc2}
+
+- General, model and data source settings share a centered column up to 1024 pixels wide.
+- Verification reuses academic connections within each batch. Crossref title and DOI requests have separate rates. NSSD and DataCite limit concurrent requests and back off during outages.
+- Open Library requests identify the app when a contact email is configured.
 
 ## 1.2.0-rc1 {#v1-2-0-rc1}
 

@@ -629,7 +629,7 @@ async def _read_candidates(client, evidence, route, key, ref, doi, read_page, ta
     return evidence, [fetched[_source_key(s)] for s in evidence.sources if _source_key(s) in fetched]
 
 
-async def supplement(previous, client, route, key, lookup, *, restricted=True, use_model=False, llm=None, doi_client=None):
+async def supplement(previous, client, route, key, lookup, *, restricted=True, use_model=False, llm=None, doi_client=None, contact_email=""):
     deadline = asyncio.get_running_loop().time() + 80
     ref = previous.reference
     anchor = previous.candidates[0] if previous.candidates and strong_match(previous.candidates[0]) else None
@@ -666,7 +666,7 @@ async def supplement(previous, client, route, key, lookup, *, restricted=True, u
                     url = f"https://books.google.com/books?vid=ISBN{isbn}&hl=en&redir_esc=y"
                     evidence.sources.insert(0, WebSource(url=url, title=f"Google Books · ISBN {isbn}"))
                     del evidence.sources[8:]
-                return await check_editions(previous, evidence, client, pages)
+                return await check_editions(previous, evidence, client, pages, contact_email)
             # Prefer the official issue over multiple abstract, translation and navigation pages.
             records = []
             canonical = journal_url(doi, ref)
