@@ -14,7 +14,7 @@
 .ps-feature-copy ul { list-style: none; padding: 0; margin: 22px 0 24px; display: grid; gap: 10px; }
 .ps-feature-copy li { position: relative; padding-left: 22px; font-size: 14px; line-height: 1.6; }
 .ps-feature-copy li::before { content: ''; position: absolute; left: 2px; top: 8px; width: 7px; height: 7px; border-radius: 50%; background: #3bb8c3; }
-.ps-features-note { grid-column: 1 / -1; text-align: center; font-size: 11px; color: var(--vp-c-text-2); margin-top: -24px !important; }
+.ps-features-note { order: 3; grid-column: 1 / -1; text-align: center; font-size: 11px; color: var(--vp-c-text-2); margin-top: -24px !important; }
 
 /* The demo window */
 .psd { --d-bg: var(--vp-c-bg); --d-soft: var(--vp-c-bg-soft); --d-alt: var(--vp-c-bg-alt); --d-border: var(--vp-c-border); --d-line: var(--vp-c-divider); --d-fg: var(--vp-c-text-1); --d-muted: var(--vp-c-text-2); --d-ink: var(--ps-foreground); --d-inv: var(--ps-inverse); --d-teal: #3bb8c3; --d-blue: #155dfc; --d-mark: rgb(59 184 195 / .32);

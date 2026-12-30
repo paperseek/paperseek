@@ -8,8 +8,8 @@ import unittest
 
 MCP_ROOT = Path(__file__).resolve().parents[1]
 COMMUNITY_ROOT = MCP_ROOT.parents[1]
-VERSION = "1.2.0rc1"
-RELEASE = "1.2.0-rc1"
+VERSION = "1.2.0rc2"
+RELEASE = "1.2.0-rc2"
 SERVER_NAME = "io.github.paperseek/paperseek"
 
 

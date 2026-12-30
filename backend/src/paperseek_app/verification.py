@@ -1,7 +1,8 @@
 from __future__ import annotations
 
 import asyncio
-from contextlib import nullcontext
+from contextlib import AsyncExitStack, asynccontextmanager, nullcontext
+from contextvars import ContextVar
 from hashlib import sha256
 from collections.abc import Callable, Awaitable
 from typing import Any, Literal
@@ -50,6 +51,25 @@ def needs_web(result: VerificationResult) -> bool:
         return False
     best = result.candidates[0] if result.candidates else None
     return result.verdict != "verified" or bool(best and (best.missing or not (best.doi or best.arxiv or best.pmid)))
+
+
+# Only fixed academic endpoints share a client. Models and arbitrary web URLs stay isolated.
+_batch_clients: ContextVar[tuple[AsyncExitStack, dict] | None] = ContextVar("verification_clients", default=None)
+
+
+@asynccontextmanager
+async def verification_client(factory, key=None):
+    batch = _batch_clients.get()
+    if batch is None:
+        async with factory() as client:
+            yield client
+        return
+    stack, clients = batch
+    if key not in clients:
+        client = factory()
+        stack.push_async_callback(client.aclose)
+        clients[key] = client
+    yield clients[key]
 
 
 class VerificationJobs:
@@ -285,6 +305,11 @@ def register_verification_routes(
         async def run(state):
             # Each job runs in a fresh asyncio task. Never share fetched pages with another user or retry.
             batch_pages.set(PageCache())
+            async with AsyncExitStack() as stack:
+                _batch_clients.set((stack, {}))
+                await process_rows(state)
+
+        async def process_rows(state):
             # A request-scoped SQLite store is closed when the response is sent.
             with job_store(store) as worker:
                 width = 1 if payload.serial and not fixed_parallel else 4

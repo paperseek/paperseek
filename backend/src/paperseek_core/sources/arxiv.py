@@ -8,7 +8,7 @@ import xml.etree.ElementTree as ET
 from paperseek_core.models import PaperAuthor, PaperIdentifiers, PaperKeywords, PaperLinks, PaperNames, PaperRecord, PaperSource
 from paperseek_core.disciplines import apply_arxiv_category_filter
 from paperseek_core.sources.contracts import SourceCapabilities, SourceError, SourceSearchMetadata, SourceSearchRequest, SourceSearchResult
-from paperseek_core.sources.http import AsyncHttpTransport
+from paperseek_core.sources.http import AsyncHttpTransport, user_agent
 from paperseek_core.sources.normalization import normalize_doi
 
 
@@ -57,7 +57,7 @@ class ArxivSource:
             "GET",
             self.BASE_URL,
             params=params,
-            headers={"Accept": "application/atom+xml", "User-Agent": "paperseek/1.0"},
+            headers={"Accept": "application/atom+xml", "User-Agent": user_agent()},
             timeout=45,
             min_interval=self.throttle_seconds,
             query=query,

@@ -4,7 +4,6 @@ import re
 from typing import Any
 import xml.etree.ElementTree as ET
 
-from paperseek_core.key_pool import next_api_key
 from paperseek_core.models import PaperAuthor, PaperIdentifiers, PaperKeywords, PaperLinks, PaperNames, PaperRecord, PaperSource
 from paperseek_core.sources.contracts import SourceCapabilities, SourceError, SourceSearchMetadata, SourceSearchRequest, SourceSearchResult
 from paperseek_core.sources.http import AsyncHttpTransport
@@ -104,6 +103,7 @@ class PubMedSource:
             "GET",
             url,
             params={**params, **self._common_params()},
+            api_key=self.api_key,
             headers={"Accept": "application/json", "User-Agent": self._user_agent()},
             timeout=45,
             query=query,
@@ -143,6 +143,7 @@ class PubMedSource:
                 "GET",
                 self.FETCH_URL,
                 params={"db": "pubmed", "id": ",".join(ids), "retmode": "xml", **self._common_params()},
+                api_key=self.api_key,
                 headers={"Accept": "application/xml", "User-Agent": self._user_agent()},
                 timeout=45,
                 query=query,
@@ -173,8 +174,6 @@ class PubMedSource:
         params = {"tool": self.tool}
         if self.email:
             params["email"] = self.email
-        if self.api_key:
-            params["api_key"] = next_api_key(self.api_key, self.name)
         return params
 
     def _user_agent(self) -> str:

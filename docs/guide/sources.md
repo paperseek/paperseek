@@ -62,9 +62,13 @@ Clicking **Test connection** inside a data-source configuration dialog saves the
   - [Serper account (for Google Scholar)](https://serper.dev/)
   - [Clarivate Web of Science Starter](https://developer.clarivate.com/apis/wos-starter)
   - [Wanfang Data AppKey](https://ai.wfdata.com/skills/api)
-- **Key rotation** works for every source that accepts API keys. Paste one per line or separate keys with commas, semicolons or whitespace. PaperSeek removes duplicates in order and rotates the starting key across requests.
+- **Key rotation** works for every source that accepts API keys. Paste one per line or separate keys with commas, semicolons or whitespace. PaperSeek removes duplicates in order and rotates the starting key across requests. Models, web search and academic sources skip keys rejected with 401 or an explicit invalid-key 403. Other 403 responses leave credentials active. A 429 temporarily cools down the key. Timeouts and transient server failures use bounded backoff. Requests stop when no key is eligible. Community keeps this state in memory. Retest a key in Settings to restore it after a successful check.
 
 ## Zero-hit retries, rate-limit pacing, and network proxies
+
+In Community, `PAPERSEEK_CONTACT_EMAIL` supplies contact information for Crossref, DataCite and Open Library. The Crossref email in Data sources takes precedence. Hosted users with their own keys can also set a Crossref email or leave it blank to use the site contact. Open Library identification is limited to that catalogue.
+
+Within each process, Crossref title and DOI lookups have separate rates and share a concurrency limit. A batch can verify four references at once. NSSD and DataCite each allow two in-flight requests and pause new requests after timeouts or service outages.
 
 - **Zero-hit query retries:** When a search returns zero papers, PaperSeek attempts up to two refined queries using database feedback (such as PubMed unrecognized-phrase diagnostics). Each retry is verified by the model to retain core concepts and required constraints; if no records match, execution finishes with an explanatory notice.
 - **Process-wide rate-limit pacing:** Concurrent tasks in one PaperSeek process share per-source request intervals and `Retry-After` cooldowns (for example, arXiv is paced to one request every 3 seconds across all active searches). If an auxiliary retrieval lane fails mid-run, previously retrieved candidates are retained with a warning.

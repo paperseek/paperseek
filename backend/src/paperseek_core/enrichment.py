@@ -7,7 +7,6 @@ from collections.abc import Awaitable, Callable
 import re
 from typing import Any
 
-from paperseek_core.key_pool import next_api_key
 from paperseek_core.acceptance import from_paperhub, merge
 from paperseek_core.journal_metrics import JournalMetricsTable, normalize_issns
 from paperseek_core.models import PaperRecord
@@ -43,10 +42,8 @@ class OpenAlexVenueMetrics:
                       "select": "id,display_name,issn_l,issn,summary_stats"}
             if self.email:
                 params["mailto"] = self.email
-            if self.api_key:
-                params["api_key"] = next_api_key(self.api_key, "openalex")
             response, _ = await self.transport.request("openalex", "GET", self.URL, params=params, timeout=30,
-                                                       query="journal metrics", attempts=2)
+                                                       query="journal metrics", api_key=self.api_key, attempts=2)
             if response.status_code >= 400:
                 raise SourceError("openalex", f"OpenAlex sources returned HTTP {response.status_code}.",
                                   status=response.status_code)

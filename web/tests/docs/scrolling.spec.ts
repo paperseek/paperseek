@@ -11,6 +11,35 @@ test.beforeEach(async ({ page }) => {
 });
 
 for (const prefix of ['/', '/zh/']) {
+  test(`reference verification shows the comparison with reduced motion and links to the guide (${prefix})`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto(prefix);
+    const demo = page.locator('[aria-labelledby="feature-verification-heading"]');
+    await demo.scrollIntoViewIfNeeded();
+    const steps = demo.getByRole('button');
+    await expect(steps).toHaveCount(3);
+    await expect(demo.locator('.vd-results strong')).toContainText('3 / 3');
+    await expect(demo.locator('.vd-verdict')).toHaveText(prefix === '/'
+      ? ['Verified', 'Needs review', 'No match'] : ['已核实', '需人工核对', '无法匹配']);
+    await expect(demo.locator('.psd-mark')).toContainText('2017');
+    for (const [i, selector] of ['.vd-input', '.vd-results', '.vd-source'].entries()) {
+      await steps.nth(i).click();
+      await expect(steps.nth(i)).toHaveAttribute('aria-current', 'step');
+      await expect(demo.locator(selector)).toHaveCSS('opacity', '1');
+    }
+    for (const width of [1440, 320]) {
+      await page.setViewportSize({ width, height: 820 });
+      await expect.poll(() => demo.locator('.psd-frame').evaluate(frame => {
+        const last = frame.querySelector('.vd-row:last-child')!.getBoundingClientRect();
+        const bounds = frame.getBoundingClientRect();
+        return last.bottom <= bounds.bottom && last.right <= bounds.right;
+      })).toBe(true);
+    }
+    await demo.getByRole('link').click();
+    await expect(page).toHaveURL(new RegExp(prefix + 'guide/verification$'));
+    await expect(page.locator('.vp-doc h1')).toContainText(prefix === '/' ? 'Reference Verification' : '文献核验');
+  });
+
   test(`the footer links to PaperSeek and opens policies in the current language (${prefix})`, async ({ page }) => {
     await page.goto(prefix);
     const footer = page.locator('.ps-footer');
@@ -36,7 +65,7 @@ for (const prefix of ['/', '/zh/']) {
     await page.waitForSelector('html.ps-snap');
     await page.evaluate(() => document.fonts.ready);
     const features = page.locator('.ps-feature');
-    await expect(features).toHaveCount(4);
+    await expect(features).toHaveCount(5);
     const setup = features.last();
     await expect.poll(() => features.evaluateAll(items => new Set(items.map(el => el.offsetHeight)).size)).toBe(1);
     await setup.evaluate(el => el.scrollIntoView());

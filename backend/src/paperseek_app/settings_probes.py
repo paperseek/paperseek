@@ -6,7 +6,7 @@ from collections.abc import Callable
 import httpx
 
 from paperseek_app.settings import SettingsError
-from paperseek_core.key_pool import next_api_key
+from paperseek_core.model_http import keyed_request
 from paperseek_core.query_compiler import CHINESE_QUERY_SOURCES
 from paperseek_core.decision_client import decision_request
 from paperseek_core.retrieval_clients import embedding_request, rerank_request
@@ -45,17 +45,18 @@ async def list_models(client: httpx.AsyncClient, kind: str, route: dict, key: st
     """Read a compatible provider catalog only when the user requests it."""
     provider = route["provider"]
     base = route["base_url"].rstrip("/")
-    key = next_api_key(key, "catalog:" + base)
-    headers = {"Authorization": f"Bearer {key}"} if key else {}
+    headers = {}
     path = "/models"
     if provider == "anthropic":
-        headers = {"x-api-key": key, "anthropic-version": "2023-06-01"}
+        headers = {"anthropic-version": "2023-06-01"}
         path = "/v1/models"
     elif provider == "openrouter":
         path = {"embedding": "/embeddings/models", "reranker": "/rerank/models",
                 "decision": "/models?output_modalities=decisions"}.get(kind, path)
     try:
-        response = await client.get(base + path, headers=headers, timeout=PROBE_TIMEOUT, follow_redirects=False)
+        response = await keyed_request(client, "GET", base + path, keys=key, scope="catalog:" + base, probe=True,
+                                       field="x-api-key" if provider == "anthropic" else "Authorization",
+                                       headers=headers, timeout=PROBE_TIMEOUT, follow_redirects=False)
         data = response.raise_for_status().json()
         rows = data.get("data", data.get("models", []))
         names = {row.get("id") or row.get("name") for row in rows}
@@ -78,21 +79,18 @@ async def probe_connection(
         started = time.perf_counter()
         try:
             async with client_factory([route]) as client:
-                await search(client, route, api_key, "DOI 10.2307/2393553 journal publication record")
+                await search(client, route, api_key, "DOI 10.2307/2393553 journal publication record", probe=True)
         except Exception as exc:
             return {"ok": False, "latency_ms": int((time.perf_counter() - started) * 1000), "code": _probe_code(exc)}
         return {"ok": True, "latency_ms": int((time.perf_counter() - started) * 1000), "code": ""}
     base = route["base_url"].rstrip("/")
-    api_key = next_api_key(api_key, f"probe:{kind}:{base}")
+    field = "Authorization"
     headers = {"Content-Type": "application/json", "Accept": "application/json"}
-    if api_key:
-        headers["Authorization"] = f"Bearer {api_key}"
     prompt = "Reply with OK."
     requests: list[tuple[str, dict]] = []
     if kind == "llm" and route["api_type"] == "anthropic_messages":
         headers = {"Content-Type": "application/json", "anthropic-version": "2023-06-01"}
-        if api_key:
-            headers["x-api-key"] = api_key
+        field = "x-api-key"
         requests = [(f"{base}/v1/messages", {"model": route["model"], "max_tokens": 16,
                                             "messages": [{"role": "user", "content": prompt}]})]
     elif kind == "llm" and route["api_type"] == "openai_responses":
@@ -108,9 +106,11 @@ async def probe_connection(
         requests = [embedding_request(*args, ["connectivity check"], query=True) if kind == "embedding"
                     else rerank_request(*args, "connectivity check", ["connectivity check"])]
     else:
+        if route["provider"] == "google":
+            field = "x-goog-api-key"
         url, headers, body = decision_request(
             route["provider"], base, route["model"], decision_state("connectivity check", ""),
-            {"probe": decision_question(PaperRecord(uid="probe", title="Connectivity check"))}, api_key)
+            {"probe": decision_question(PaperRecord(uid="probe", title="Connectivity check"))}, "")
         requests = [(url, body)]
     started = time.perf_counter()
     try:
@@ -118,7 +118,8 @@ async def probe_connection(
             # Ollama may cold-load the model during a probe, just as on the first search.
             timeout = client.timeout if route.get("provider") == "ollama" else PROBE_TIMEOUT
             for index, (url, body) in enumerate(requests):
-                response = await client.post(url, json=body, headers=headers, timeout=timeout)
+                response = await keyed_request(client, "POST", url, keys=api_key, scope=f"{kind}:{base}",
+                                               field=field, json=body, headers=headers, timeout=timeout, probe=True)
                 if response.status_code not in {400, 422} or index == len(requests) - 1:
                     break
     except Exception as exc:
@@ -138,7 +139,7 @@ async def probe_source(
         async with httpx.AsyncClient(timeout=PROBE_TIMEOUT,
                 transport=ProxyPoolTransport(proxy) if proxy and proxy.enabled else None,
                 trust_env=not (proxy and proxy.enabled)) as client:
-            transport = AsyncHttpTransport(client=client, context=RequestContext(
+            transport = AsyncHttpTransport(client=client, probe=True, context=RequestContext(
                 step_key="settings.source_test", deadline_at=time.monotonic() + 30,
             ))
             source = source_factory(transport)

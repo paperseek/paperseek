@@ -5,6 +5,7 @@ import HeroPainting from './HeroPainting.vue'
 import FeatureSection from './features/FeatureSection.vue'
 import SearchDemo from './features/SearchDemo.vue'
 import BiblioDemo from './features/BiblioDemo.vue'
+import VerificationDemo from './features/VerificationDemo.vue'
 import ReviewDemo from './features/ReviewDemo.vue'
 import { pageSnap } from './features/pageSnap'
 
@@ -41,11 +42,11 @@ onBeforeUnmount(() => stripObserver?.disconnect())
       <HeroPainting />
       <div class="ps-hero-body ps-container">
         <div>
-          <a class="ps-release" :href="link('changelog')"><span class="ps-release-dot" />{{ t('Introducing PaperSeek 1.2.0-rc1', '认识 PaperSeek 1.2.0-rc1') }}<span aria-hidden="true">↗</span></a>
+          <a class="ps-release" :href="link('changelog')"><span class="ps-release-dot" />{{ t('Introducing PaperSeek 1.2.0-rc2', '认识 PaperSeek 1.2.0-rc2') }}<span aria-hidden="true">↗</span></a>
           <h1 id="hero-heading">{{ t('Follow the question.', '从问题出发，') }}<br>{{ t('Find the evidence.', '找到研究的线索。') }}</h1>
         </div>
         <div class="ps-hero-side">
-          <p class="ps-hero-description">{{ t('Turn your research question into a reading list, explore how papers connect, and bring the evidence together.', '把研究问题变成值得阅读的文献清单，沿着引用发现新的线索，再将分散的证据整理成综述。') }}</p>
+          <p class="ps-hero-description">{{ t('Build a reading list, explore how papers connect, check your references and draft a literature review.', '从研究问题出发，找到值得阅读的文献，探索引用关系，核对参考文献，再把证据整理成综述。') }}</p>
           <div class="ps-actions">
             <a class="ps-button ps-button-primary" href="https://paperseek.app/">{{ t('Start researching', '开始研究') }}<span aria-hidden="true">↗</span></a>
             <a class="ps-button" :href="link('get-started/local')">{{ t('Run it yourself', '在本地运行') }}<span aria-hidden="true">→</span></a>
@@ -76,7 +77,14 @@ onBeforeUnmount(() => stripObserver?.disconnect())
         :href="link('guide/bibliometrics')" :link-text="t('Explore bibliometrics', '了解文献计量')">
         <BiblioDemo :zh="zh" />
       </FeatureSection>
-      <FeatureSection id="feature-review" index="03" :eyebrow="t('Literature review', '文献综述')" :badge="t('Experimental', '实验性')"
+      <FeatureSection id="feature-verification" index="03" :eyebrow="t('Reference verification', '文献核验')" :badge="t('Experimental', '实验性')"
+        :title="t('Which references need a closer look?', '哪些引文还需要核对？')"
+        :body="t('Paste your references or upload a file. PaperSeek checks each citation against scholarly records and shows you where the details differ.', '粘贴参考文献或上传题录文件，PaperSeek 会逐条查询学术数据源，把引文和来源记录并排展示，标出需要核对的字段。')"
+        :points="[t('Look up papers by title, DOI, PMID or arXiv ID', '按题名、DOI、PMID 或 arXiv 编号查找原文记录'), t('Compare the online year with the journal issue year', '区分在线发表年和正式卷期年'), t('Filter by result and export a report with sources', '按核验结果筛选，导出附有来源的报告')]"
+        :href="link('guide/verification')" :link-text="t('How to check references', '了解文献核验')">
+        <VerificationDemo :zh="zh" />
+      </FeatureSection>
+      <FeatureSection id="feature-review" index="04" :eyebrow="t('Literature review', '文献综述')" :badge="t('Experimental', '实验性')" reverse
         :title="t('From evidence to a draft you can check.', '从证据到可核对的综述初稿。')"
         :body="t('Choose the papers. PaperSeek quotes evidence from each abstract, proposes an outline for you to confirm, then writes section by section. Every citation leads back to the sentence it came from.', '选定文献后，PaperSeek 从每篇摘要中摘取证据，生成供你确认的大纲，再逐节撰写正文。每条引用都能追溯到出处的原句。')"
         :points="[t('Evidence quoted from each abstract and checked against it', '证据摘自每篇摘要，并与原文核对'), t('An outline you review before any writing starts', '先确认大纲，再开始写作'), t('Export to Word, Markdown or BibTeX', '导出为 Word、Markdown 或 BibTeX')]"
@@ -87,7 +95,7 @@ onBeforeUnmount(() => stripObserver?.disconnect())
 
       <section class="ps-feature ps-container reverse ps-start" aria-labelledby="start-heading">
         <div class="ps-feature-copy">
-          <p class="ps-feature-eyebrow"><span>04</span>{{ t('Make it yours', '选择适合你的方式') }}</p>
+          <p class="ps-feature-eyebrow"><span>05</span>{{ t('Make it yours', '选择适合你的方式') }}</p>
           <h2 id="start-heading">{{ t('Your research.', '你的研究，') }}<br>{{ t('Your way of working.', '用你习惯的方式。') }}</h2>
           <p class="ps-feature-body">{{ t('Use PaperSeek in your browser or run it on your own machine. You choose where to keep your work and which models to use.', '在浏览器里使用 PaperSeek，或在自己的设备上运行。由你决定研究成果存在哪里、使用哪些模型。') }}</p>
         </div>

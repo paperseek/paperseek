@@ -5,6 +5,8 @@ from html import unescape
 from typing import Any
 from urllib.parse import quote
 
+import httpx
+
 from paperseek_core.datacite_query import safe_query
 from paperseek_core.models import (
     PaperAuthor, PaperCitation, PaperIdentifiers, PaperKeywords, PaperLinks,
@@ -13,7 +15,7 @@ from paperseek_core.models import (
 from paperseek_core.sources.contracts import (
     SourceCapabilities, SourceError, SourceSearchMetadata, SourceSearchRequest, SourceSearchResult,
 )
-from paperseek_core.sources.http import AsyncHttpTransport
+from paperseek_core.sources.http import AsyncHttpTransport, contact_email, user_agent
 from paperseek_core.sources.normalization import normalize_doi
 
 
@@ -41,7 +43,7 @@ class DataCiteSource:
 
     def __init__(self, *, transport: AsyncHttpTransport, email: str = "") -> None:
         self.transport = transport
-        self.email = email.strip()
+        self.email = contact_email(email)
         self.capabilities = SourceCapabilities(
             source=self.name, lanes=tuple(self.SORTS), max_page_size=100,
             metadata_fields=("title", "names", "source", "identifiers", "abstract", "keywords", "citations"),
@@ -51,12 +53,9 @@ class DataCiteSource:
         self.last_response_info: dict[str, Any] = {}
 
     def _user_agent(self) -> str:
-        agent = "paperseek/1.0"
-        if self.email.isascii() and re.fullmatch(r"[^\s@()]+@[^\s@()]+", self.email):
-            agent += f" (mailto:{self.email})"
-        return agent
+        return user_agent(self.email)
 
-    async def search(self, request: SourceSearchRequest) -> SourceSearchResult:
+    async def search(self, request: SourceSearchRequest, *, verification: bool = False) -> SourceSearchResult:
         query = safe_query(request.query)
         if not query:
             raise SourceError(self.name, "DataCite search query is empty.")
@@ -64,6 +63,7 @@ class DataCiteSource:
         page = max(1, request.page)
         response, self.last_response_info = await self.transport.request(
             self.name, "GET", self.BASE_URL, query=query,
+            timeout=httpx.Timeout(18, connect=4) if verification else 45,
             params={"query": query, "page[size]": limit, "page[number]": page,
                     "sort": self.SORTS.get(request.lane, "relevance")},
             headers={"Accept": "application/vnd.api+json", "User-Agent": self._user_agent()},

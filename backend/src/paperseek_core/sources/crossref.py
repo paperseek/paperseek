@@ -15,7 +15,7 @@ from paperseek_core.models import (
     PaperSource,
 )
 from paperseek_core.sources.contracts import SourceCapabilities, SourceError, SourceSearchMetadata, SourceSearchRequest, SourceSearchResult
-from paperseek_core.sources.http import AsyncHttpTransport
+from paperseek_core.sources.http import AsyncHttpTransport, contact_email, user_agent
 from paperseek_core.sources.normalization import normalize_doi
 
 
@@ -34,7 +34,7 @@ class CrossrefSource:
 
     def __init__(self, *, transport: AsyncHttpTransport, email: str = "") -> None:
         self.transport = transport
-        self.email = str(email or "").strip()
+        self.email = contact_email(email)
         self.capabilities = SourceCapabilities(
             source=self.name,
             lanes=("relevance", "impact", "recent"),
@@ -87,7 +87,7 @@ class CrossrefSource:
 
 
     def _user_agent(self) -> str:
-        return f"paperseek/1.0 (mailto:{self.email})" if self.email else "paperseek/1.0"
+        return user_agent(self.email)
 
     @staticmethod
     def _first(value: Any) -> str:

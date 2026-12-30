@@ -5,6 +5,8 @@ from collections.abc import Awaitable, Callable
 from typing import Literal
 from urllib.parse import quote
 
+import httpx
+
 from paperseek_core.models import PaperRecord
 from paperseek_core.ports import SourcePort
 from paperseek_core.sources.contracts import SourceSearchRequest
@@ -29,7 +31,8 @@ async def _doi(source: CrossrefSource | DataCiteSource, value: str) -> list[Pape
         source.name, "GET", f"{source.BASE_URL}/{quote(value, safe='/')}",
         headers={"Accept": "application/json" if crossref else "application/vnd.api+json",
                  "User-Agent": source._user_agent()},
-        timeout=10, query=value,
+        params={"mailto": source.email} if crossref and source.email else None,
+        timeout=10 if crossref else httpx.Timeout(18, connect=4), query=value,
     )
     if response.status_code == 404:
         return []
@@ -71,6 +74,8 @@ def create_lookup(factory: Callable[[str], SourcePort | None]) -> Lookup:
         request = SourceSearchRequest(query=query, limit=5)
         if isinstance(source, CrossrefSource):
             result = await source.search(request, include_issue_dates=True)
+        elif isinstance(source, DataCiteSource):
+            result = await source.search(request, verification=True)
         elif isinstance(source, NssdSource) and field == "title":
             result = await source.search(request, title_only=True)
         else:

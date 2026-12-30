@@ -12,7 +12,7 @@ from urllib.parse import parse_qs, quote, unquote, urlsplit
 import httpx
 from pydantic import PrivateAttr
 
-from paperseek_core.key_pool import next_api_key
+from paperseek_core.model_http import keyed_request
 from paperseek_core.models import CoreModel, PaperAuthor, PaperIdentifiers, PaperNames, PaperRecord, PaperSource
 from .books import BOOK_DOMAINS, catalogue_url, check_editions, isbn13
 from .match import ModelReview, _author_match, _page_range, combine_doi, compare, normalized, strong_match
@@ -203,7 +203,7 @@ def _ranked(sources, ref: Reference, doi: str):
 
 
 async def search(client: httpx.AsyncClient, route: dict, key: str, query: str, *, restricted=True,
-                 domains=DOMAINS, ref=None, doi="", site_engine="") -> WebEvidence:
+                 domains=DOMAINS, ref=None, doi="", site_engine="", probe=False) -> WebEvidence:
     provider, model = route["provider"], route["model"]
     base = route["base_url"].rstrip("/")
     protocol = model if provider == "custom" and model in SEARCH_PROTOCOLS else provider
@@ -212,16 +212,19 @@ async def search(client: httpx.AsyncClient, route: dict, key: str, query: str, *
     domains = tuple(dict.fromkeys(filter(None, map(_host, domains)))) if restricted else ()
     if restricted and not domains:
         return WebEvidence(provider=provider, model=model, checked_at=datetime.now(UTC), calls=0, sources=[])
-    key = next_api_key(key, f"search:{provider}:{base}")
-    headers = {"Authorization": "Bearer " + key} if key else {}
+    field = {"brave": "X-Subscription-Token", "serper": "X-API-KEY", "exa": "x-api-key"}.get(protocol, "Authorization")
+
+    async def request(method, url, **kwargs):
+        return await keyed_request(client, method, url, keys=key, scope=f"search:{provider}:{base}",
+                                   field=field, probe=probe, health=getattr(client, "key_health", None), **kwargs)
+
     calls = 1
     try:
         if protocol == "brave":
             params = {"q": query, "count": 20}
             if restricted and provider == "brave":
                 params["goggles"] = "$discard\n" + "\n".join("$site=" + domain for domain in domains)
-            response = await client.get(base + "/web/search", params=params,
-                                        headers={"X-Subscription-Token": key}, timeout=25)
+            response = await request("GET", base + "/web/search", params=params, timeout=25)
             data = response.raise_for_status().json()
             if "web" not in data and "query" not in data:
                 raise SearchUnavailable()
@@ -232,15 +235,14 @@ async def search(client: httpx.AsyncClient, route: dict, key: str, query: str, *
                 body["include_raw_content"] = "text"
             if restricted:
                 body["include_domains"] = list(domains)
-            response = await client.post(base + "/search", headers=headers, json=body, timeout=25)
+            response = await request("POST", base + "/search", json=body, timeout=25)
             data = response.raise_for_status().json()
             rows = data["results"]
         elif protocol == "searxng":
             params = {"q": query, "format": "json"}
             if restricted and site_engine in SITE_ENGINES and len(domains) <= 30:
                 params.update(q=_site_query(query, domains), engines=site_engine)
-            response = await client.get(base + "/search", params=params,
-                                        headers=headers, timeout=25)
+            response = await request("GET", base + "/search", params=params, timeout=25)
             data = response.raise_for_status().json()
             rows = data["results"]
         elif provider == "deepseek" and not route.get("native_search"):
@@ -252,16 +254,14 @@ async def search(client: httpx.AsyncClient, route: dict, key: str, query: str, *
                     body = {"query": _site_query(query, ()), "count": 50}
                 else:
                     body["query"] = _site_query(query, domains)
-            response = await client.post(base.removesuffix("/v1") + "/v1/tools/search",
-                                         headers=headers, json=body, timeout=25)
+            response = await request("POST", base.removesuffix("/v1") + "/v1/tools/search", json=body, timeout=25)
             data = response.raise_for_status().json()
             rows = data["results"]
         elif provider == "exa":
             body = {"query": query, "type": "auto", "numResults": 20}
             if restricted:
                 body["includeDomains"] = [item for domain in domains for item in (domain, "*." + domain)]
-            response = await client.post(base + "/search", headers={"x-api-key": key},
-                                         json=body, timeout=25)
+            response = await request("POST", base + "/search", json=body, timeout=25)
             data = response.raise_for_status().json()
             rows = data["results"]
         elif provider == "zhipu":
@@ -270,13 +270,13 @@ async def search(client: httpx.AsyncClient, route: dict, key: str, query: str, *
                 body["count"] = 50
                 if len(domains) == 1:
                     body["search_domain_filter"] = domains[0]
-            response = await client.post(base + "/web_search", headers=headers, json=body, timeout=25)
+            response = await request("POST", base + "/web_search", json=body, timeout=25)
             data = response.raise_for_status().json()
             rows = data["search_result"]
         elif provider == "serper":
             if len(domains) == 1:
                 query = _site_query(query, domains)
-            response = await client.post(base + "/search", headers={"X-API-KEY": key},
+            response = await request("POST", base + "/search",
                                          json={"q": query, "num": 10}, timeout=25)
             data = response.raise_for_status().json()
             rows = data["organic"]
@@ -292,7 +292,7 @@ async def search(client: httpx.AsyncClient, route: dict, key: str, query: str, *
                     tool["filters"] = {"allowed_domains": list(domains)}
                 body.update(tools=[tool], tool_choice="required", include=["web_search_call.action.sources"],
                             max_tool_calls=1, store=False)
-            response = await client.post(base + "/responses", headers=headers, json=body, timeout=35)
+            response = await request("POST", base + "/responses", json=body, timeout=35)
             data = response.raise_for_status().json()
             if data.get("status") in ("failed", "incomplete") or data.get("error"):
                 raise SearchUnavailable("web_response")
@@ -629,7 +629,7 @@ async def _read_candidates(client, evidence, route, key, ref, doi, read_page, ta
     return evidence, [fetched[_source_key(s)] for s in evidence.sources if _source_key(s) in fetched]
 
 
-async def supplement(previous, client, route, key, lookup, *, restricted=True, use_model=False, llm=None, doi_client=None):
+async def supplement(previous, client, route, key, lookup, *, restricted=True, use_model=False, llm=None, doi_client=None, contact_email=""):
     deadline = asyncio.get_running_loop().time() + 80
     ref = previous.reference
     anchor = previous.candidates[0] if previous.candidates and strong_match(previous.candidates[0]) else None
@@ -666,7 +666,7 @@ async def supplement(previous, client, route, key, lookup, *, restricted=True, u
                     url = f"https://books.google.com/books?vid=ISBN{isbn}&hl=en&redir_esc=y"
                     evidence.sources.insert(0, WebSource(url=url, title=f"Google Books · ISBN {isbn}"))
                     del evidence.sources[8:]
-                return await check_editions(previous, evidence, client, pages)
+                return await check_editions(previous, evidence, client, pages, contact_email)
             # Prefer the official issue over multiple abstract, translation and navigation pages.
             records = []
             canonical = journal_url(doi, ref)

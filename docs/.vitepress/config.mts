@@ -38,7 +38,7 @@ const sections: SidebarSection[] = [
   ]],
   ['Self-hosting', '自部署', [
     ['Deployment', '部署与运维', 'self-hosting/'],
-    ['Upgrade to 1.2.0-rc1', '升级至 1.2.0-rc1', 'self-hosting/upgrade']
+    ['Upgrade to 1.2.0-rc2', '升级至 1.2.0-rc2', 'self-hosting/upgrade']
   ]],
   ['Developers', '开发者', [
     ['Integrations', '集成接口', [
